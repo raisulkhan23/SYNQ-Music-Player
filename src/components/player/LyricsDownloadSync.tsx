@@ -1,4 +1,4 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useAction } from "convex/react";
 import { usePlayerStore } from "@/store/player";
 import { api } from "@/convex/_generated/api";
@@ -22,10 +22,25 @@ export function LyricsDownloadSync() {
   const fetchWordLyrics = useAction(api.wordLyrics.fetchWordLyrics);
   const lyricsSource = usePlayerStore((s) => s.lyricsSource);
 
-  // Track ids we have already attempted to cache, so a 2s poll does not
-  // re-issue the same fetches forever.
+  // Track ids whose lyrics were fetched successfully, so a 2s poll does not
+  // re-issue the same fetches forever. A fetch that THREW (offline, network
+  // dropped, Convex unreachable) is deliberately NOT added: it must be retried
+  // on a later poll or when connectivity returns, or that downloaded track
+  // would stay uncached for good.
   const attemptedRef = useRef<Set<string>>(new Set());
+  // Fetches currently running, so overlapping polls cannot double-fire them.
+  const inFlightRef = useRef<Set<string>>(new Set());
   const previousIdsRef = useRef<Set<string>>(new Set());
+  // Bumped when the browser regains connectivity, to retry immediately rather
+  // than waiting for the next poll.
+  const [onlineTick, setOnlineTick] = useState(0);
+
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const onOnline = () => setOnlineTick((n) => n + 1);
+    window.addEventListener("online", onOnline);
+    return () => window.removeEventListener("online", onOnline);
+  }, []);
 
   useEffect(() => {
     const completed = records.filter((r) => r.status === "completed");
@@ -42,7 +57,8 @@ export function LyricsDownloadSync() {
 
     for (const record of completed) {
       if (attemptedRef.current.has(record.trackId)) continue;
-      attemptedRef.current.add(record.trackId);
+      if (inFlightRef.current.has(record.trackId)) continue;
+      inFlightRef.current.add(record.trackId);
 
       const title = record.metadata.title?.trim() ?? "";
       const artist = record.metadata.artist?.trim() ?? "";
@@ -51,6 +67,11 @@ export function LyricsDownloadSync() {
         let lines: unknown = null;
         let synced = true;
         let wordLines: unknown = null;
+        // A throw means the request never completed (offline, network lost,
+        // Convex unreachable), so the track is retryable. A successful request
+        // that simply found no lyrics is final and not worth repeating.
+        let lineFailed = false;
+        let wordFailed = false;
         try {
           const res = await fetchLyrics({
             title: cleanLyricsQuery(title),
@@ -62,7 +83,7 @@ export function LyricsDownloadSync() {
             synced = res.synced ?? true;
           }
         } catch {
-          /* offline at cache time: nothing to store */
+          lineFailed = true;
         }
         if (lyricsSource !== "lrclib") {
           try {
@@ -75,19 +96,41 @@ export function LyricsDownloadSync() {
               wordLines = res.words;
             }
           } catch {
-            /* per-line lyrics remain */
+            /* per-line lyrics remain; retried below */
+            wordFailed = true;
           }
         }
-        await cacheLyrics(record.trackId, {
-          lines: lines as CachedLine[] | null,
-          synced,
-          wordLines: wordLines as CachedWordLine[] | null,
-        });
-      })();
+        // Send only the halves that actually resolved. A failed word lookup
+        // must not overwrite word lines another writer already cached, and a
+        // failed line lookup must not wipe existing lines.
+        const patch: {
+          lines?: CachedLine[];
+          synced?: boolean;
+          wordLines?: CachedWordLine[];
+        } = {};
+        if (lines !== null) {
+          patch.lines = lines as CachedLine[];
+          patch.synced = synced;
+        }
+        if (wordLines !== null) {
+          patch.wordLines = wordLines as CachedWordLine[];
+        }
+        if (patch.lines !== undefined || patch.wordLines !== undefined) {
+          await cacheLyrics(record.trackId, patch);
+        }
+        // Cache what landed, but only mark the track done when every request we
+        // attempted actually completed; otherwise leave it out of the set so
+        // the next poll (or the online event) tries again.
+        if (lineFailed || wordFailed) {
+          attemptedRef.current.delete(record.trackId);
+        } else {
+          attemptedRef.current.add(record.trackId);
+        }
+      })().finally(() => inFlightRef.current.delete(record.trackId));
     }
 
     previousIdsRef.current = currentIds;
-  }, [records, fetchLyrics, fetchWordLyrics, lyricsSource]);
+  }, [records, fetchLyrics, fetchWordLyrics, lyricsSource, onlineTick]);
 
   return null;
 }

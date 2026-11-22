@@ -42,6 +42,18 @@ export interface CachedLyricsPayload {
   cachedAt: number;
 }
 
+/**
+ * The fields a writer may update. A field that is absent is left untouched;
+ * a field present as `null` explicitly clears it.
+ *
+ * Line lyrics and word-timed lyrics arrive from two independent async effects
+ * (one per pipeline) that each only know their own half. They used to
+ * read-modify-write the whole record, so whichever write landed last replaced
+ * the other half with `null` — the two halves raced. Passing only the fields a
+ * writer owns, and merging them inside one transaction, removes the race.
+ */
+export type LyricsCachePatch = Partial<Omit<CachedLyricsPayload, "cachedAt">>;
+
 const DB_NAME = "synq-lyrics";
 const STORE = "lyrics";
 const VERSION = 1;
@@ -105,12 +117,55 @@ function withStore<T>(
 
 export async function cacheLyrics(
   trackId: string,
-  payload: Omit<CachedLyricsPayload, "cachedAt">,
+  patch: LyricsCachePatch,
 ): Promise<void> {
   if (!trackId) return;
-  await withStore("readwrite", (store) =>
-    store.put({ trackId, ...payload, cachedAt: Date.now() }),
-  );
+  const db = await openDb();
+  if (!db) return;
+  await new Promise<void>((resolve) => {
+    let tx: IDBTransaction;
+    try {
+      tx = db.transaction(STORE, "readwrite");
+    } catch {
+      db.close();
+      resolve();
+      return;
+    }
+    const store = tx.objectStore(STORE);
+    // Read the current row, merge our half into it, and put it back — all
+    // inside ONE transaction. IndexedDB serialises readwrite transactions on
+    // the same store, so a concurrent line/word write cannot interleave its
+    // read between our read and our put, and neither can clobber the other.
+    const req = store.get(trackId);
+    req.onsuccess = () => {
+      const existing = req.result as CachedLyricsPayload | undefined;
+      store.put({
+        trackId,
+        lines: patch.lines !== undefined ? patch.lines : (existing?.lines ?? null),
+        synced:
+          patch.synced !== undefined ? patch.synced : (existing?.synced ?? true),
+        wordLines:
+          patch.wordLines !== undefined
+            ? patch.wordLines
+            : (existing?.wordLines ?? null),
+        cachedAt: Date.now(),
+      });
+    };
+    // A failed read aborts the transaction, so nothing is written; onabort
+    // below settles the promise and closes the connection.
+    tx.oncomplete = () => {
+      db.close();
+      resolve();
+    };
+    tx.onerror = tx.onabort = () => {
+      try {
+        db.close();
+      } catch {
+        /* already closed */
+      }
+      resolve();
+    };
+  });
 }
 
 export async function readCachedLyrics(

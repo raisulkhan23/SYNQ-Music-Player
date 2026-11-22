@@ -185,14 +185,9 @@ export function useTrackLyrics(
         const newSynced = res?.synced ?? true;
         setLines(newLines);
         setSynced(newSynced);
-        // Keep any word lines already cached for this track instead of wiping
-        // them; the word effect below fills them in when it runs.
-        const existing = await readCachedLyrics(trackId);
-        await cacheLyrics(trackId, {
-          lines: newLines,
-          synced: newSynced,
-          wordLines: existing?.wordLines ?? null,
-        });
+        // Only our half of the record. The cache merges it atomically, so the
+        // word-lyrics effect writing at the same time cannot be wiped out.
+        await cacheLyrics(trackId, { lines: newLines, synced: newSynced });
       })
       .catch(async () => {
         if (cancelled) return;
@@ -242,12 +237,9 @@ export function useTrackLyrics(
       .then(async (res) => {
         if (cancelled || !res?.words || res.words.length === 0) return;
         setWordLines(res.words);
-        // Merge into the cached payload so an offline replay of this track gets
-        // the karaoke layer too, not just the per-line lyrics.
-        const existing = await readCachedLyrics(current.id);
+        // Only our half of the record; the cache merges it atomically so a
+        // concurrent line-lyrics write keeps its lines.
         await cacheLyrics(current.id, {
-          lines: existing?.lines ?? null,
-          synced: existing?.synced ?? true,
           wordLines: res.words as unknown as CachedWordLine[],
         });
       })
