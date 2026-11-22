@@ -1,6 +1,11 @@
 import { useAction } from "convex/react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { usePlayerStore } from "@/store/player";
+import {
+  cacheLyrics,
+  readCachedLyrics,
+  type CachedWordLine,
+} from "@/lib/lyricsCache";
 import { api } from "@/convex/_generated/api";
 import type { WordLyricLine } from "@/lib/yrcParse";
 
@@ -42,7 +47,7 @@ export interface UseTrackLyrics {
  * providers key on the song name, and "Song Name (Official Video)" misses
  * where "Song Name" hits.
  */
-function cleanLyricsQuery(raw: string | null | undefined): string {
+export function cleanLyricsQuery(raw: string | null | undefined): string {
   return (raw ?? "")
     .replace(/\s*[-–]\s*(Topic|VEVO|Official)\s*$/i, "")
     .replace(
@@ -143,21 +148,66 @@ export function useTrackLyrics(
 
   useEffect(() => {
     if (!enabled || !current) return;
+    const trackId = current.id;
     let cancelled = false;
+
+    // Offline (or no network): never hit Convex; serve whatever we cached for
+    // this track, which exists for downloaded tracks and for anything played
+    // online before. A miss leaves the lines null and stops loading.
+    if (typeof navigator !== "undefined" && navigator.onLine === false) {
+      void readCachedLyrics(trackId).then((cached) => {
+        if (cancelled) return;
+        if (cached) {
+          setLines(cached.lines as TrackLyricLine[] | null);
+          setSynced(cached.synced);
+          if (cached.wordLines) {
+            setWordLines(cached.wordLines as unknown as WordLyricLine[]);
+          }
+        } else {
+          setLines(null);
+        }
+        setLoading(false);
+      });
+      return () => {
+        cancelled = true;
+      };
+    }
+
     fetchLyrics({
       title: cleanLyricsQuery(current.title),
       artist: cleanLyricsQuery(current.artistName),
       album: current.albumName ? cleanLyricsQuery(current.albumName) : undefined,
       duration: current.duration,
     })
-      .then((res) => {
+      .then(async (res) => {
         if (cancelled) return;
         // A cached miss comes back empty rather than null.
-        setLines(res && res.lines.length > 0 ? res.lines : null);
-        setSynced(res?.synced ?? true);
+        const newLines = res && res.lines.length > 0 ? res.lines : null;
+        const newSynced = res?.synced ?? true;
+        setLines(newLines);
+        setSynced(newSynced);
+        // Keep any word lines already cached for this track instead of wiping
+        // them; the word effect below fills them in when it runs.
+        const existing = await readCachedLyrics(trackId);
+        await cacheLyrics(trackId, {
+          lines: newLines,
+          synced: newSynced,
+          wordLines: existing?.wordLines ?? null,
+        });
       })
-      .catch(() => {
-        if (!cancelled) setLines(null);
+      .catch(async () => {
+        if (cancelled) return;
+        // Network dropped mid-request: fall back to the cache, if any.
+        const cached = await readCachedLyrics(trackId);
+        if (cached) {
+          setLines(cached.lines as TrackLyricLine[] | null);
+          setSynced(cached.synced);
+          if (cached.wordLines) {
+            setWordLines(cached.wordLines as unknown as WordLyricLine[]);
+          }
+        } else {
+          setLines(null);
+        }
       })
       .finally(() => {
         if (!cancelled) setLoading(false);
@@ -190,10 +240,17 @@ export function useTrackLyrics(
       artist: cleanLyricsQuery(current.artistName),
       duration: current.duration > 0 ? current.duration * 1000 : undefined,
     })
-      .then((res) => {
-        if (!cancelled && res?.words && res.words.length > 0) {
-          setWordLines(res.words);
-        }
+      .then(async (res) => {
+        if (cancelled || !res?.words || res.words.length === 0) return;
+        setWordLines(res.words);
+        // Merge into the cached payload so an offline replay of this track gets
+        // the karaoke layer too, not just the per-line lyrics.
+        const existing = await readCachedLyrics(current.id);
+        await cacheLyrics(current.id, {
+          lines: existing?.lines ?? null,
+          synced: existing?.synced ?? true,
+          wordLines: res.words as unknown as CachedWordLine[],
+        });
       })
       .catch(() => {
         /* per-line lyrics remain; karaoke stays off */
