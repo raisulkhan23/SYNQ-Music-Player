@@ -11,32 +11,9 @@ import {
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 
-/**
- * Every entry here must correspond to a real handler. The list is kept in sync
- * with `AppShell`'s global `keydown` listener, the sidebar's `Ctrl/Cmd+B`
- * handler, the command palette's `Ctrl/Cmd+K`, and the audio settings panel's
- * `Escape`. If a binding is removed from code, remove it here too — a cheat
- * sheet that lies is worse than none.
- */
-const SHORTCUTS: { keys: string[]; label: string }[] = [
-  { keys: ["Space"], label: "Play / pause" },
-  { keys: ["←"], label: "Seek back 5 seconds" },
-  { keys: ["→"], label: "Seek forward 5 seconds" },
-  { keys: ["↑"], label: "Volume up (Shift for a bigger step)" },
-  { keys: ["↓"], label: "Volume down (Shift for a bigger step)" },
-  { keys: ["M"], label: "Mute / unmute" },
-  { keys: ["N"], label: "Next track" },
-  { keys: ["P"], label: "Previous track" },
-  { keys: ["S"], label: "Cycle shuffle" },
-  { keys: ["R"], label: "Cycle repeat" },
-  { keys: ["Q"], label: "Toggle queue" },
-  { keys: ["F"], label: "Toggle fullscreen" },
-  { keys: ["L"], label: "Like the current track" },
-  { keys: ["/"], label: "Go to search" },
-  { keys: ["Ctrl", "B"], label: "Toggle sidebar (Cmd on macOS)" },
-  { keys: ["Ctrl", "K"], label: "Open command palette (Cmd on macOS)" },
-  { keys: ["Esc"], label: "Close an open panel or dialog" },
-];
+// Every entry corresponds to a real handler. The list lives in `@/lib/shortcuts`
+// so the Melo redesign renders exactly the same cheat sheet.
+import { SHORTCUTS } from "@/lib/shortcuts";
 
 interface ShortcutsDialogProps {
   /** Render your own trigger; otherwise a default keyboard button is shown. */
