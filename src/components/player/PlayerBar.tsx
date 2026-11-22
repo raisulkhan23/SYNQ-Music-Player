@@ -7,6 +7,7 @@ import { TransportControls } from "@/components/player/TransportControls";
 import { VisualizerCanvas } from "@/components/player/VisualizerCanvas";
 import { VolumeControl } from "@/components/player/VolumeControl";
 import { AudioSettingsPanel } from "@/components/player/AudioSettingsPanel";
+import { ShortcutsDialog } from "@/components/player/ShortcutsDialog";
 import { accentFromString, dominantColor } from "@/lib/covers";
 import { formatTime } from "@/lib/format";
 import { toPlayableYoutube } from "@/lib/playable";
@@ -24,6 +25,7 @@ import { usePlayerStore } from "@/store/player";
 import {
   Heart,
   House,
+  Keyboard,
   ListMusic,
   Loader2,
   Maximize2,
@@ -864,6 +866,17 @@ export function PlayerBar({ compact = false }: { compact?: boolean }) {
           >
             <SlidersHorizontal className="size-4" />
           </button>
+          <ShortcutsDialog
+            trigger={
+              <button
+                type="button"
+                aria-label="Keyboard shortcuts"
+                className="hidden rounded-full p-2 text-muted-foreground transition-colors hover:bg-white/[0.06] hover:text-foreground sm:block lg:p-1.5"
+              >
+                <Keyboard className="size-4" />
+              </button>
+            }
+          />
           <button
             type="button"
             aria-label="Open queue"

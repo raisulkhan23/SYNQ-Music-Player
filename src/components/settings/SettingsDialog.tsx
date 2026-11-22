@@ -20,6 +20,7 @@ import {
   LYRICS_SOURCE_META,
 } from "@/lib/lyricsSource";
 import { checkDiscordPresenceAvailable } from "@/lib/discordPresence";
+import { ShortcutsDialog } from "@/components/player/ShortcutsDialog";
 import {
   FONT_SCALE_STEP,
   MAX_FONT_SCALE,
@@ -2818,19 +2819,19 @@ export function SettingsDialog({
             <Keyboard className="size-3.5" />
             Keyboard shortcuts
           </p>
-          <div className="grid grid-cols-2 gap-x-4 gap-y-1 rounded-xl border border-white/[0.07] bg-white/[0.03] px-3 py-2.5">
-            {SHORTCUTS.map(([key, label]) => (
-              <div
-                key={key}
-                className="flex items-center justify-between gap-2 text-xs"
+          <ShortcutsDialog
+            trigger={
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                className="w-full justify-start gap-2"
               >
-                <kbd className="rounded border border-white/10 bg-white/[0.06] px-1.5 py-0.5 font-mono text-[10px] text-foreground">
-                  {key}
-                </kbd>
-                <span className="truncate text-muted-foreground">{label}</span>
-              </div>
-            ))}
-          </div>
+                <Keyboard className="size-4" />
+                View all keyboard shortcuts
+              </Button>
+            }
+          />
         </section>
 
         <Separator className="bg-white/[0.07]" />
