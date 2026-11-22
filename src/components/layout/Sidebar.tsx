@@ -164,7 +164,7 @@ export function Sidebar() {
         </button>
       </nav>
 
-      <div className={cn("my-2 h-px bg-white/[0.06]", "role=\"separator\"")} role="separator" />
+      <div className="my-2 h-px bg-white/[0.06]" role="separator" />
 
       <nav className="flex flex-col gap-0.5" aria-label="Library and sound">
         {/* Audio presets → Settings, where the equalizer and vibe presets
@@ -194,7 +194,7 @@ export function Sidebar() {
         </div>
       </nav>
 
-      <div className={cn("my-2 h-px bg-white/[0.06]", "role=\"separator\"")} role="separator" />
+      <div className="my-2 h-px bg-white/[0.06]" role="separator" />
 
       {/* Secondary group: everything else SYNQ ships, quiet by design. */}
       <nav className="flex flex-col gap-0.5" aria-label="More">
@@ -224,7 +224,7 @@ export function Sidebar() {
         />
       </nav>
 
-      <div className={cn("my-2 h-px bg-white/[0.06]", "role=\"separator\"")} role="separator" />
+      <div className="my-2 h-px bg-white/[0.06]" role="separator" />
 
       <div className="mt-auto flex flex-col gap-0.5">
         {/* The full pill fits the 200px labelled sidebar, and the palette is
