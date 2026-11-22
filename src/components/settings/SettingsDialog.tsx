@@ -1870,6 +1870,7 @@ export function SettingsDialog({
                       : "Not configured — set SYNQ_DISCORD_CLIENT_ID in the desktop app's environment"
                   }
                   on={discordPresence}
+                  disabled={!discordAvailable}
                   onToggle={() => {
                     toggleDiscordPresence();
                     toast(
@@ -3080,17 +3081,26 @@ function ToggleRow({
   description,
   on,
   onToggle,
+  disabled = false,
 }: {
   label: string;
   description: string;
   on: boolean;
   onToggle: () => void;
+  disabled?: boolean;
 }) {
   return (
     <button
       type="button"
-      onClick={onToggle}
-      className="flex items-center justify-between gap-3 rounded-xl border border-white/[0.07] bg-white/[0.03] px-3 py-2.5 text-left transition-colors hover:bg-white/[0.05]"
+      disabled={disabled}
+      onClick={disabled ? undefined : onToggle}
+      aria-disabled={disabled}
+      className={cn(
+        "flex items-center justify-between gap-3 rounded-xl border border-white/[0.07] bg-white/[0.03] px-3 py-2.5 text-left transition-colors",
+        disabled
+          ? "cursor-not-allowed opacity-50"
+          : "hover:bg-white/[0.05]",
+      )}
     >
       <span className="min-w-0">
         <span className="block text-sm font-medium">{label}</span>
