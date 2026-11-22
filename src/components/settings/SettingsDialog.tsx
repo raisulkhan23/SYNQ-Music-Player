@@ -14,6 +14,13 @@ import {
 import { Input } from "@/components/ui/input";
 import { Separator } from "@/components/ui/separator";
 import { Slider } from "@/components/ui/slider";
+import {
+  FONT_SCALE_STEP,
+  MAX_FONT_SCALE,
+  MAX_PANEL_RADIUS,
+  MIN_FONT_SCALE,
+  MIN_PANEL_RADIUS,
+} from "@/lib/interfacePrefs";
 import { DEFAULT_CARD_TRANSPARENCY } from "@/lib/cardTransparency";
 import { publicAsset } from "@/lib/publicAsset";
 import { PresetSelector } from "@/components/settings/PresetSelector";
@@ -229,6 +236,15 @@ export function SettingsDialog({
   const togglePerformanceMode = usePlayerStore((s) => s.togglePerformanceMode);
   const animationLevel = usePlayerStore((s) => s.animationLevel);
   const setAnimationLevel = usePlayerStore((s) => s.setAnimationLevel);
+  const interfacePanelRadius = usePlayerStore((s) => s.interfacePanelRadius);
+  const setInterfacePanelRadius = usePlayerStore(
+    (s) => s.setInterfacePanelRadius,
+  );
+  const interfaceFontScale = usePlayerStore((s) => s.interfaceFontScale);
+  const setInterfaceFontScale = usePlayerStore((s) => s.setInterfaceFontScale);
+  const resetInterfacePreferences = usePlayerStore(
+    (s) => s.resetInterfacePreferences,
+  );
   const artistRepetition = usePlayerStore((s) => s.artistRepetition);
   const setArtistRepetition = usePlayerStore((s) => s.setArtistRepetition);
   const notificationsEnabled = usePlayerStore((s) => s.notificationsEnabled);
@@ -1713,6 +1729,65 @@ export function SettingsDialog({
                   ))}
                 </div>
               </div>
+              {/* Interface personalization — melo's Interface category. Both
+                  controls write CSS variables (through the store, then the
+                  applier), so they take effect instantly, survive a reload,
+                  and are restored before the first paint. */}
+              <div className="rounded-xl border border-white/[0.07] bg-white/[0.03] px-3 py-2.5">
+                <div className="flex items-center justify-between gap-3">
+                  <div>
+                    <p className="text-sm font-medium">Corner radius</p>
+                    <p className="text-xs text-muted-foreground">
+                      The floating panels, player and cover corners
+                    </p>
+                  </div>
+                  <span className="shrink-0 text-xs font-semibold text-muted-foreground tabular-nums">
+                    {interfacePanelRadius}px
+                  </span>
+                </div>
+                <Slider
+                  className="mt-2"
+                  value={[interfacePanelRadius]}
+                  min={MIN_PANEL_RADIUS}
+                  max={MAX_PANEL_RADIUS}
+                  step={2}
+                  onValueChange={([value]) => setInterfacePanelRadius(value)}
+                  aria-label="Corner radius"
+                />
+              </div>
+              <div className="rounded-xl border border-white/[0.07] bg-white/[0.03] px-3 py-2.5">
+                <div className="flex items-center justify-between gap-3">
+                  <div>
+                    <p className="text-sm font-medium">Font scale</p>
+                    <p className="text-xs text-muted-foreground">
+                      Resize the app's text and spacing together
+                    </p>
+                  </div>
+                  <span className="shrink-0 text-xs font-semibold text-muted-foreground tabular-nums">
+                    {interfaceFontScale}%
+                  </span>
+                </div>
+                <Slider
+                  className="mt-2"
+                  value={[interfaceFontScale]}
+                  min={MIN_FONT_SCALE}
+                  max={MAX_FONT_SCALE}
+                  step={FONT_SCALE_STEP}
+                  onValueChange={([value]) => setInterfaceFontScale(value)}
+                  aria-label="Font scale"
+                />
+              </div>
+              <button
+                type="button"
+                onClick={() => {
+                  resetInterfacePreferences();
+                  toast("Interface reset to defaults");
+                }}
+                className="mt-1 inline-flex items-center justify-center gap-1.5 rounded-lg border border-white/10 px-3 py-2 text-xs font-semibold text-muted-foreground transition-colors hover:border-white/25 hover:bg-white/[0.05] hover:text-foreground"
+              >
+                <RotateCcw className="h-3.5 w-3.5" />
+                Reset interface
+              </button>
               <button
                 type="button"
                 onClick={resetVisualPreferences}

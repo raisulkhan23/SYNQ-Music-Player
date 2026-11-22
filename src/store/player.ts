@@ -121,6 +121,13 @@ import {
 } from "@/lib/mediaSession";
 import { useAuthGate, type AuthIntent } from "@/store/authGate";
 import { useShellStore } from "@/lib/shell";
+import {
+  applyInterfacePrefs,
+  readInterfacePrefs,
+  resetInterfacePrefs,
+  FONT_SCALE_KEY,
+  PANEL_RADIUS_KEY,
+} from "@/lib/interfacePrefs";
 
 /**
  * Resolve a direct audio stream URL for a YouTube video via the Convex
@@ -861,6 +868,13 @@ interface PlayerStore {
   /** Spotify-style collapsed sidebar (icon rail). */
   sidebarCollapsed: boolean;
   toggleSidebarCollapsed: () => void;
+  /** melo's Interface category: floating-panel corner, in px. */
+  interfacePanelRadius: number;
+  setInterfacePanelRadius: (value: number) => void;
+  /** Root type size in percent (100 = the browser default). */
+  interfaceFontScale: number;
+  setInterfaceFontScale: (value: number) => void;
+  resetInterfacePreferences: () => void;
   toggleHideSidebarEmail: () => void;
 
   // queue history (previously played, most recent first)
@@ -5499,6 +5513,27 @@ export const usePlayerStore = create<PlayerStore>()((set, get) => {
       }),
 
     liquidGlass: localStorage.getItem("ss.liquidGlass") !== "0",
+    interfacePanelRadius: readInterfacePrefs().panelRadius,
+    interfaceFontScale: readInterfacePrefs().fontScale,
+    setInterfacePanelRadius: (value) => {
+      const next = applyInterfacePrefs({ panelRadius: value });
+      writeSetting(PANEL_RADIUS_KEY, String(next.panelRadius));
+      set({ interfacePanelRadius: next.panelRadius });
+    },
+    setInterfaceFontScale: (value) => {
+      const next = applyInterfacePrefs({ fontScale: value });
+      writeSetting(FONT_SCALE_KEY, String(next.fontScale));
+      set({ interfaceFontScale: next.fontScale });
+    },
+    resetInterfacePreferences: () => {
+      const next = resetInterfacePrefs();
+      writeSetting(PANEL_RADIUS_KEY, String(next.panelRadius));
+      writeSetting(FONT_SCALE_KEY, String(next.fontScale));
+      set({
+        interfacePanelRadius: next.panelRadius,
+        interfaceFontScale: next.fontScale,
+      });
+    },
     cardTransparency: readCardTransparency(),
     setCardTransparency: (value) => {
       const next = applyCardTransparency(value);

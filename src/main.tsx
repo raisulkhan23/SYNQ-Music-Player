@@ -21,6 +21,10 @@ import {
   applyCardTransparency,
   readCardTransparency,
 } from "@/lib/cardTransparency";
+import {
+  applyInterfacePrefs,
+  readInterfacePrefs,
+} from "@/lib/interfacePrefs";
 import { usePlayerStore } from "@/store/player";
 import { applyAnimationLevel, readAnimationLevel } from "@/lib/motion";
 import { installImageFallback } from "@/lib/imageFallback";
@@ -48,6 +52,10 @@ applyAnimationLevel(readAnimationLevel());
 // Restore the saved card transparency before paint so glass panels never flash
 // at the default opacity first.
 applyCardTransparency(readCardTransparency());
+// Interface personalization (floating-panel corner + root type size), restored
+// before paint for the same reason: a saved radius must never flash the default
+// for one frame on the way in.
+applyInterfacePrefs(readInterfacePrefs());
 // Broken remote artwork (expired CDN urls, rate-limited hosts, dead assets)
 // must show the app's neutral placeholder instead of the browser's
 // broken-image glyph. The install is idempotent and lives at module scope for

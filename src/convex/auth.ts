@@ -15,8 +15,8 @@ const TRUSTED_ORIGINS = [
   SITE_URL_ENV,
   "https://synqmusic.com",
   "https://synq-music.com",
-  "https://frugal-lobster-91.convex.site",
-  "https://frugal-lobster-91.convex.cloud",
+  "https://graceful-jaguar-949.convex.site",
+  "https://graceful-jaguar-949.convex.cloud",
   "https://freebuff.com",
   "https://www.freebuff.com",
   // The Pages deployments. Sign-in sends an ABSOLUTE return URL
