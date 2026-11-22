@@ -122,7 +122,7 @@ derivable from the source with certainty).
 |---|---|---|---|
 | Line lyrics | lyrics pane | `useTrackLyrics` | **Existing** |
 | Word karaoke + gradient fill | `karaoke_words`, `melo_lyrics_word_style` | `lib/yrcParse.ts`, `RightPanel` | **Existing** |
-| Lyrics source preference | `melo_lyrics_source` | — | **Missing** (fixed pipeline) |
+| Lyrics source preference | `melo_lyrics_source` | `lib/lyricsSource.ts`, `useTrackLyrics` | **Existing** — auto / LRCLIB / NetEase, persisted |
 | Word source preference | `melo_word_source` | — | **Missing** |
 | Lyrics translation | `melo_tr_*`, `TRANSLATION_LANGUAGES` | — | **Missing** |
 | TV karaoke visualizer | `melo_tvk*` | — | **Missing** |
@@ -171,8 +171,8 @@ Melo: `theme`, `interface`, `banners`, `tracks`, `integrations`, `storage`,
 | Tray + close-to-tray | `melo_tray_on_close` | `electron/tray.cjs` | **Existing** |
 | Auto-update | `updater.js`, electron-updater | `electron-builder` + release workflow | **Partial** — no in-app update check UI |
 | Deep links | — | `electron/oauth-deep-link.cjs` | **SYNQ-only** |
-| Discord Rich Presence | `src/main/discord.js`, `discord-rpc` | — | **Missing** |
-| Global shortcuts | `globalShortcut` | — | **Missing** |
+| Discord Rich Presence | `src/main/discord.js`, `discord-rpc` | `electron/discord-presence.cjs` | **Existing, inert** — no dependency, needs `SYNQ_DISCORD_CLIENT_ID` |
+| Global shortcuts | `globalShortcut` | `electron/media-keys.cjs` | **Existing** — media keys only, opt-in |
 | App icon selection | `melo_app_icon` | — | **Missing** |
 | Plugins host | `src/main/plugins.js` | — | **Missing** |
 
@@ -218,32 +218,60 @@ parity was not audited** — no device session was available.
 - Settings → Appearance: both sliders with live values and "Reset interface".
 - `tests/interface-prefs.test.js` — 7 tests.
 
+**Stage 4 — lyrics source + Discord presence**
+
+- `src/lib/lyricsSource.ts` + store field + Settings radio group. `auto` keeps
+  the old "line lyrics, upgrade to word timing" flow; `lrclib` never contacts
+  NetEase; `netease` fetches word timings before the panel opens. No Convex
+  change, so no redeploy and no credentials.
+- `electron/discord-presence.cjs` — dependency-free IPC (frame encoding,
+  activity payload, pipe discovery). The payload is built in MAIN from a
+  validated track shape, so the renderer cannot inject an arbitrary activity.
+  Inert without `SYNQ_DISCORD_CLIENT_ID`; the setting says "not configured".
+- Verification in a real browser: 36px radius / 115% scale / 70% text alpha all
+  resolve (`--radius-panel: 36px`, root `font-size: 18.4px`, muted text
+  `oklch(… / 0.7)`). The Settings *panel* itself could not be looked at — it is
+  behind auth and this session has no account.
+
 ---
 
 ## 5. Remaining gap list, ranked by user-visible value
 
-1. **UI alpha / text alpha / progress style** (Interface) — extends the control
-   family shipped above.
-2. **Discord Rich Presence** — new Electron main-process module + renderer IPC;
-   needs a client id, so it must degrade to off when unset.
-3. **Global media keys** — `globalShortcut` registration in main + IPC; must not
-   register when the window owns focus.
-4. **Last.fm scrobbling** — requires API key + secret from the user; implement
-   the safe foundation and leave it disabled until configured.
-5. **Lyrics source preference + translation** — translation needs a provider;
-   the source preference (LRCLIB/NetEase) is implementable without one.
-6. **Custom CSS editor** — sandboxed into a `<style>` element, no eval.
-7. **Download format selector** — SYNQ's native agents pick the container from
+1. **Last.fm scrobbling** — requires an API key + secret from the owner;
+   implement the safe foundation and leave it disabled until configured.
+2. **Lyrics translation** — needs a translation provider; the word/line
+   pipelines are internal, a translator is not.
+3. **Lyric timing controls** — speed/ease/gradient tightness plus a manual
+   offset. Offsets are the cheap half and fix genuinely wrong files.
+4. **Custom CSS editor** — sandboxed into a `<style>` element, no eval.
+5. **Download format selector** — SYNQ's native agents pick the container from
    the bytes, so this must be honest about what it can actually control.
-8. **Track rename** — local override table; affects display only.
-9. **Resizable right panel / mini player** — layout work.
+6. **Word source preference** (`melo_word_source`) — word timings currently come
+   from NetEase only, so a preference needs a second provider first.
+7. **TV karaoke visualizer** — self-contained view; no new provider.
+8. **Mini player + mini lyrics** — layout work over the existing shell.
+9. **App icon selection** — Electron `nativeImage` + a bundled icon set.
 10. **In-app update check UI** — the updater plumbing exists in Electron.
-11. **Plugins** — Melo's plugin host is a large subsystem; needs its own design
+11. **Track rename** — local override table; affects display only.
+12. **Plugins** — Melo's plugin host is a large subsystem; needs its own design
     decision (SYNQ runs in a browser too, so a plugin host must be sandboxed).
 
 ## 6. Honest status of this program
 
-Stage 1 (discovery + inventory) and Stage 2 (one settings area) are done and
-committed. **Stages 3–7 of the brief are NOT done.** No parity claim is made:
-16 of the rows above are still Missing, 11 Partial, and Android parity is
-unaudited. Each remaining row has a plan in §5.
+Stages 1–4 are done and committed on `feat/melo-parity`. **The brief's later
+stages are NOT done.** No parity claim is made: rows above are still Missing or
+Partial, and Android parity is unaudited — there was no device session.
+
+What was verified this session, in a real browser against the dev server:
+
+- the `.ts`/`.tsx` build, the full `bun test` suite, and eslint on every changed
+  file;
+- corner radius, font scale and text opacity resolving on real computed styles,
+  including the pre-paint restore path (values were seeded, reloaded, then read
+  back from `getComputedStyle`);
+- no console errors beyond the pre-existing `web-share` permissions warning.
+
+What was NOT verified: the Settings panel itself (behind auth, no account in
+this session), any pixel-level screenshot (the app window is not drawn, so
+capture is blocked), a live Discord handshake (needs a client id and a running
+Discord), the Electron shell end to end (no packaged build run), and Android.
