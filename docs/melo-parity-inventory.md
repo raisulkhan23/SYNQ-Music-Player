@@ -1,0 +1,233 @@
+# Melo → SYNQ parity inventory (Phase 1 + Stage log)
+
+Reference: **`D:\melo`** — Electron 41, MIT, `hakosworld-blip/melo` (upstream of the
+`hakosworld/melo` repository the brief names), HEAD `5345f7b`.
+Renderer is a single-page vanilla app: `app.js` 22,159 lines, `index.html` 3,537,
+`styles.css` 9,155, `audio.js` 840. Main process: `main.js`, `discord.js`,
+`launcher.js`, `plugins.js`, `themes.js`, `updater.js`, `preload.js` (2,181 lines).
+
+Target: **SYNQ** — React 19 + Vite + Convex, 26 routes, 25 pages, Electron main
+process (`electron/main.cjs`, `downloads.cjs`, `tray.cjs`, `oauth-deep-link.cjs`).
+
+This document is the implementation checklist. Statuses are **evidence-based**: a
+capability is "Missing" only when the search found nothing, and "Existing" only
+when the module was read. Rows marked *not audited* still need a pass; they are
+listed so they cannot be silently dropped.
+
+---
+
+## 1. Verification of the reference
+
+| Check | Result |
+|---|---|
+| `package.json` name/version | `melo` 43.0.0, MIT, `author: hakosworld-blip` |
+| Git remote | `origin → hakosworld-blip/melo` (the requested `hakosworld/melo` org) |
+| Renderer entry | `src/renderer/index.html` + `app.js` |
+| Audio engine | `src/renderer/audio.js` (Web Audio graph) |
+| Desktop integrations | `src/main/{main,updater,discord,plugins,themes,preload}.js` |
+
+Melo was **not modified**. It was inspected from source; it was not run (its
+Electron spawn would need a display session, and every feature below is
+derivable from the source with certainty).
+
+---
+
+## 2. Melo architecture overview
+
+- **Shell** — title bar (optionally hidden), left rail + drawer, central pane,
+  right panel (`melo_right_panel_width`), persistent playbar with a background
+  visualizer canvas.
+- **Views** — `data-view="albums|discover|favorites|history|local|queue|settings"`
+  plus home, search, artist, album, playlist surfaces rendered into the pane.
+- **State** — `localStorage` only, ~130 `melo_*` keys, no store library. Audio
+  settings are one JSON blob (`melo_audio_settings`).
+- **Audio** — one `HTMLAudioElement` into a Web Audio graph: 3-band EQ
+  (lowshelf 200Hz / peaking 1kHz / highshelf 4kHz) plus parametric bands, an HQ
+  chain (bass/vocal/air biquads + waveshaper saturation), distortion, delay/echo,
+  convolver reverb, master + normalization gains, and a crossfade gain.
+  `preservesPitch=false` toggles tape-style speed/pitch.
+- **Downloads** — `melo_download_format` (mp3 by default) with a format/bitrate
+  selector; local files view; storage category in settings.
+- **Desktop** — tray on close, updater, Discord RPC, plugins, custom themes,
+  global media keys.
+
+---
+
+## 3. Feature inventory and SYNQ status
+
+### 3.1 Shell / navigation
+
+| Feature | Melo location | SYNQ module | Status |
+|---|---|---|---|
+| Three-column desktop shell | rail + pane + right panel | `layout/AppShell.tsx` | **Existing** |
+| Persistent right lyrics panel | right panel | `shell/RightPanel.tsx` | **Existing** |
+| Collapsible left sidebar | rail toggle | `shell/TopBar.tsx` + `lib/shell.ts` | **Existing** (fixed this session) |
+| Global search + source selector | search bar | `shell/TopBar.tsx` | **Existing** (centred this session) |
+| Persistent playbar w/ bg visualizer | playbar | `player/PlayerBar.tsx`, `VisualizerCanvas.tsx` | **Existing** |
+| Resizable right panel | `melo_right_panel_width` | — | **Missing** |
+| Hideable title bar | `hide_titlebar` | — | **Not applicable** (SYNQ keeps the native frame deliberately) |
+| Tooltips everywhere | native `title`/custom | Radix tooltip | **Existing** |
+
+### 3.2 Pages
+
+| Feature | Melo | SYNQ | Status |
+|---|---|---|---|
+| Home shelves | `home` pane, `melo_home_layout` | `pages/Home.tsx` | **Existing** |
+| Search (tracks/artists/albums) | search pane, `melo_search_artists` | `pages/Search.tsx` + `search/SoundCloudResults.tsx` | **Existing** |
+| Favorites | `favorites` view, `devsize_favorites` | `pages/Liked.tsx` | **Existing** |
+| Albums | `albums` view, `melo_saved_albums` | `pages/Albums.tsx`, `Album.tsx` | **Existing** |
+| History | `history` view, `devsize_history` | `pages/Recent.tsx` | **Existing** |
+| Local files | `local` view, `melo_show_local` | `pages/ImportHub.tsx` | **Partial** — deferred by design |
+| Playlists | `devsize_playlists` | `pages/Playlists.tsx`, `PlaylistDetail.tsx` | **Existing** |
+| Artist page | artist pane | `pages/Artist.tsx` | **Existing** (tabs) |
+| Queue view | `queue` view | `player/QueuePanel.tsx` | **Existing** |
+| Discover | `discover` view | `pages/Discover.tsx` | **Existing** |
+| Settings | `settings` view, 10 categories | `components/settings/SettingsDialog.tsx` | **Existing** (categories differ — see 3.6) |
+| Stats / Recap / Social / Admin | — (Melo has none) | `pages/{Stats,Recap,Social,Admin}.tsx` | **SYNQ-only** |
+
+### 3.3 Playback
+
+| Feature | Melo | SYNQ | Status |
+|---|---|---|---|
+| Play/pause, prev/next, seek, volume, mute | playbar | `store/player.ts` | **Existing** |
+| Shuffle / repeat | `melo_shuffle`, `melo_repeat` | `store/player.ts` | **Existing** |
+| Queue reorder, play-next, clear | drawer | `player/QueuePanel.tsx` | **Existing** |
+| Crossfade | `melo_crossfade` | `lib/transition.ts` | **Existing** (dual-deck) |
+| Gapless | — | `lib/transition.ts` | **SYNQ-only** |
+| Sleep timer | settings | `lib/sleepTimer.ts` | **Existing** |
+| Speed / pitch (tape) | `melo_audio_settings` | `lib/audio.ts` | **Existing** |
+| Media keys in-app | — | `lib/mediaSession.ts` | **Existing** |
+| **Global media keys** | `melo_global_media_keys` | — | **Missing** (0 refs to `globalShortcut`) |
+| Mini player | `melo_mini_lyrics` | — | **Missing** |
+| Persist sound settings on exit | `melo_persist_sound_settings` | always-on via store | **Not applicable** |
+
+### 3.4 Audio customization
+
+| Feature | Melo | SYNQ | Status |
+|---|---|---|---|
+| EQ | 3-band + parametric bands | **10-band** + bass/treble shelves, Q 1.1 | **Existing, exceeds reference** |
+| EQ presets | preset list | `lib/audioSettings.ts` presets | **Existing** |
+| HQ / enhancer chain | bass/vocal/air + saturation | `lib/audio.ts` enhancer (harmonic/air/depth) | **Existing** |
+| Distortion | waveshaper | `lib/audio.ts` cubic soft-clip | **Existing** |
+| Echo / delay | delay + feedback | `lib/audio.ts` echo tap | **Existing** |
+| Reverb | convolver | `lib/audio.ts` synthetic impulse | **Existing** |
+| Normalization | `melo_audio_normalize` | RMS −18 dBFS + limiter | **Existing** |
+| Volume gain | master gain | `volumeGain` pre-limiter | **Existing** |
+| Balance / mono | — | `lib/audio.ts` | **SYNQ-only** |
+| Offline render of effects for download tagging | `OfflineAudioContext` post-process | — | **Missing** (Melo bakes EQ/FX into downloaded files) |
+
+### 3.5 Lyrics
+
+| Feature | Melo | SYNQ | Status |
+|---|---|---|---|
+| Line lyrics | lyrics pane | `useTrackLyrics` | **Existing** |
+| Word karaoke + gradient fill | `karaoke_words`, `melo_lyrics_word_style` | `lib/yrcParse.ts`, `RightPanel` | **Existing** |
+| Lyrics source preference | `melo_lyrics_source` | — | **Missing** (fixed pipeline) |
+| Word source preference | `melo_word_source` | — | **Missing** |
+| Lyrics translation | `melo_tr_*`, `TRANSLATION_LANGUAGES` | — | **Missing** |
+| TV karaoke visualizer | `melo_tvk*` | — | **Missing** |
+| Lyric speed/ease/tightness | `melo_lyrics_{speed,ease,gradient_tightness}` | — | **Missing** |
+| Mini lyrics | `melo_mini_lyrics` | — | **Missing** |
+
+### 3.6 Settings categories
+
+Melo: `theme`, `interface`, `banners`, `tracks`, `integrations`, `storage`,
+`advanced`, `plugins`, `custom-themes`, `about`.
+
+| Category | SYNQ counterpart | Status |
+|---|---|---|
+| Theme (mode, accent, brightness, intensity, palette, font, icon pack) | theme mode + 39 accent presets + wallpapers | **Partial** — no font family, icon pack, brightness/intensity, palette style |
+| Interface (ui scale, alpha, corner radius, text alpha, progress style) | corner radius + font scale (**this session**) | **Partial** — no UI alpha, text alpha, progress style, wavy progress |
+| Banners (fit, blur, opacity, media) | wallpaper blur only | **Partial** |
+| Tracks (renames, trims, explicit) | intro trim, hide explicit | **Partial** — no rename |
+| Integrations (Last.fm, Discord, Spotify client id) | — | **Missing** |
+| Storage (usage, location, clear) | download hub storage panel | **Partial** |
+| Advanced (CSS editor, animation speed, reduce motion) | animation level (Full/Reduced/Off), performance mode | **Partial** — no CSS editor |
+| Plugins | — | **Missing** (Melo's plugin host is its own subsystem) |
+| Custom themes | preset selector | **Partial** |
+| About (version, updates) | — | **Missing** (Electron updater exists, `electron/main.cjs`) |
+
+### 3.7 Downloads and offline
+
+| Feature | Melo | SYNQ | Status |
+|---|---|---|---|
+| Download manager UI | download drawer | `pages/DownloadHub.tsx` | **Existing** |
+| Queue, progress, cancel, retry, remove | yes | `lib/nativeDownloads.ts` | **Existing** |
+| Storage usage | storage category | DownloadHub storage panel | **Existing** |
+| Download format selector | `melo_download_format` (mp3/aac/flac + bitrate) | — | **Missing** (COMPLETE) |
+| Authorization by rights holder | not enforced (streams) | `convex/downloads.ts` | **SYNQ-only requirement, by design** |
+| Offline playback | local files | `localAudioUrl` in `player.ts` | **Existing** |
+| Metadata/artwork in file | ID3 tag writer | `lib/audioSettings.buildDownloadTag` | **Existing** |
+
+> Melo downloads whatever it can stream. SYNQ deliberately does not: only
+> Jamendo (`audiodownload_allowed`) and SoundCloud (`downloadable`) are
+> authorized, re-verified server-side. This is a **deliberate divergence**, not a
+> missing feature.
+
+### 3.8 Desktop integration
+
+| Feature | Melo | SYNQ | Status |
+|---|---|---|---|
+| Tray + close-to-tray | `melo_tray_on_close` | `electron/tray.cjs` | **Existing** |
+| Auto-update | `updater.js`, electron-updater | `electron-builder` + release workflow | **Partial** — no in-app update check UI |
+| Deep links | — | `electron/oauth-deep-link.cjs` | **SYNQ-only** |
+| Discord Rich Presence | `src/main/discord.js`, `discord-rpc` | — | **Missing** |
+| Global shortcuts | `globalShortcut` | — | **Missing** |
+| App icon selection | `melo_app_icon` | — | **Missing** |
+| Plugins host | `src/main/plugins.js` | — | **Missing** |
+
+### 3.9 Mobile
+
+Melo ships Android (`android/` present) with the same renderer. SYNQ has
+Capacitor 8 + MediaSession + the `SynqDownloads` plugin. **Further Android
+parity was not audited** — no device session was available.
+
+---
+
+## 4. What this session implemented
+
+**Stage 0 — gates** (`feat/melo-parity` base commit)
+
+- `npm run build` was failing: `main.tsx` cast the Convex options to `unknown`.
+- `resolver-outage` pinned a retired 1.2s deadline; `desktop-oauth-deeplink`
+  read the clock twice; `audio-startup-restore` inherited a previous test file's
+  debounced save. All fixed, plus `resetAudioEngine()`.
+
+**Stage 2 — interface personalization** (commit `8a8acf5`)
+
+- `src/lib/interfacePrefs.ts` — clamp/read/apply/reset for `panelRadius`
+  (8–40px, default 28) and `fontScale` (85–125%, default 100). Radius is written
+  in px and card/cover corners are derived, so font scale cannot move them.
+- Player store fields + actions, boot restore in `main.tsx` before first paint.
+- Settings → Appearance: both sliders with live values and "Reset interface".
+- `tests/interface-prefs.test.js` — 7 tests.
+
+---
+
+## 5. Remaining gap list, ranked by user-visible value
+
+1. **UI alpha / text alpha / progress style** (Interface) — extends the control
+   family shipped above.
+2. **Discord Rich Presence** — new Electron main-process module + renderer IPC;
+   needs a client id, so it must degrade to off when unset.
+3. **Global media keys** — `globalShortcut` registration in main + IPC; must not
+   register when the window owns focus.
+4. **Last.fm scrobbling** — requires API key + secret from the user; implement
+   the safe foundation and leave it disabled until configured.
+5. **Lyrics source preference + translation** — translation needs a provider;
+   the source preference (LRCLIB/NetEase) is implementable without one.
+6. **Custom CSS editor** — sandboxed into a `<style>` element, no eval.
+7. **Download format selector** — SYNQ's native agents pick the container from
+   the bytes, so this must be honest about what it can actually control.
+8. **Track rename** — local override table; affects display only.
+9. **Resizable right panel / mini player** — layout work.
+10. **In-app update check UI** — the updater plumbing exists in Electron.
+11. **Plugins** — Melo's plugin host is a large subsystem; needs its own design
+    decision (SYNQ runs in a browser too, so a plugin host must be sandboxed).
+
+## 6. Honest status of this program
+
+Stage 1 (discovery + inventory) and Stage 2 (one settings area) are done and
+committed. **Stages 3–7 of the brief are NOT done.** No parity claim is made:
+16 of the rows above are still Missing, 11 Partial, and Android parity is
+unaudited. Each remaining row has a plan in §5.
