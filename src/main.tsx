@@ -133,6 +133,10 @@ import Terms from "./pages/Terms.tsx";
 // arriving in a browser — see `RootRoute` below, which sends the packaged
 // shells and an installed PWA straight to /home instead.
 import Landing from "./pages/Landing.tsx";
+// The Melo redesign surface. Mounted at /melo on the redesign branch so it can
+// be reviewed without disturbing the existing shell; see
+// docs/melo-reverse-engineering.md for the blueprint it implements.
+import MeloPreview from "./melo/MeloPreview.tsx";
 
 // Simple loading fallback for route transitions
 function RouteLoading() {
@@ -669,6 +673,14 @@ createRoot(document.getElementById("root")!).render(
                     }
                   />
                 </Route>
+                <Route
+                  path="/melo"
+                  element={
+                    <PageBoundary>
+                      <MeloPreview />
+                    </PageBoundary>
+                  }
+                />
                 <Route path="/support" element={<Support />} />
                 <Route path="/privacy" element={<Privacy />} />
                 <Route path="/terms" element={<Terms />} />

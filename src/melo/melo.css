@@ -1,0 +1,993 @@
+/* Melo design system, scoped to .melo-app so it never leaks into the rest of SYNQ. */
+
+.melo-app {
+  --m-primary: rgb(var(--tint, 203 244 143));
+  --m-primary-ink: #10130c;
+  --m-surface: rgba(18, 20, 24, 0.72);
+  --m-surface-strong: rgba(24, 26, 31, 0.9);
+  --m-surface-soft: rgba(255, 255, 255, 0.045);
+  --m-line: rgba(255, 255, 255, 0.09);
+  --m-line-soft: rgba(255, 255, 255, 0.055);
+  --m-text: #f2f3f5;
+  --m-muted: rgba(242, 243, 245, 0.6);
+  --m-faint: rgba(242, 243, 245, 0.38);
+  --m-radius-xl: 28px;
+  --m-radius-lg: 20px;
+  --m-radius-md: 14px;
+  --m-radius-sm: 10px;
+  --m-ease: cubic-bezier(0.2, 0, 0, 1);
+  --m-titlebar: 48px;
+  --m-topnav: 64px;
+  --m-playbar: 92px;
+  --m-rail: 76px;
+
+  position: fixed;
+  inset: 0;
+  display: grid;
+  grid-template-rows: var(--m-titlebar) var(--m-topnav) 1fr var(--m-playbar);
+  background:
+    radial-gradient(1200px 600px at 15% -10%, rgba(var(--tint, 203 244 143) / 0.14), transparent 60%),
+    radial-gradient(900px 520px at 100% 0%, rgba(120, 140, 255, 0.12), transparent 55%),
+    linear-gradient(180deg, #0a0b0e 0%, #0d0f12 45%, #090a0c 100%);
+  color: var(--m-text);
+  font-family: "Google Sans", "Google Sans Text", system-ui, -apple-system, "Segoe UI", sans-serif;
+  overflow: hidden;
+  isolation: isolate;
+}
+
+.melo-app *,
+.melo-app *::before,
+.melo-app *::after {
+  box-sizing: border-box;
+}
+
+.melo-app button {
+  font: inherit;
+  color: inherit;
+  background: none;
+  border: 0;
+  cursor: pointer;
+}
+
+.melo-app input {
+  font: inherit;
+  color: inherit;
+}
+
+/* ---------- titlebar ---------- */
+
+.melo-titlebar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 12px 0 18px;
+  -webkit-app-region: drag;
+  user-select: none;
+}
+
+.melo-titlebar-logo {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  color: var(--m-muted);
+}
+
+.melo-titlebar-logo span.dot {
+  width: 18px;
+  height: 18px;
+  border-radius: 6px;
+  background: var(--m-primary);
+  box-shadow: 0 0 18px rgba(var(--tint, 203 244 143) / 0.5);
+}
+
+.melo-titlebar-actions {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  -webkit-app-region: no-drag;
+}
+
+.melo-window-btn {
+  width: 34px;
+  height: 30px;
+  display: grid;
+  place-items: center;
+  border-radius: 8px;
+  color: var(--m-muted);
+  transition: background 160ms var(--m-ease), color 160ms var(--m-ease);
+}
+
+.melo-window-btn:hover {
+  background: var(--m-surface-soft);
+  color: var(--m-text);
+}
+
+.melo-window-btn.close:hover {
+  background: #c93a3a;
+  color: #fff;
+}
+
+/* ---------- top nav ---------- */
+
+.melo-topnav {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 6px 20px 12px;
+}
+
+.melo-search {
+  flex: 1;
+  max-width: 560px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: 46px;
+  padding: 0 6px 0 16px;
+  border-radius: 999px;
+  background: var(--m-surface-soft);
+  border: 1px solid var(--m-line-soft);
+  transition: border-color 180ms var(--m-ease), background 180ms var(--m-ease);
+}
+
+.melo-search:focus-within {
+  background: rgba(255, 255, 255, 0.07);
+  border-color: rgba(var(--tint, 203 244 143) / 0.5);
+}
+
+.melo-search input {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  font-size: 14px;
+}
+
+.melo-search input::placeholder {
+  color: var(--m-faint);
+}
+
+.melo-platform {
+  margin-left: auto;
+  display: flex;
+  gap: 4px;
+  padding: 4px;
+  border-radius: 999px;
+  background: var(--m-surface-soft);
+  border: 1px solid var(--m-line-soft);
+}
+
+.melo-platform button {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  height: 36px;
+  padding: 0 14px;
+  border-radius: 999px;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--m-muted);
+  transition: background 180ms var(--m-ease), color 180ms var(--m-ease);
+}
+
+.melo-platform button:hover {
+  color: var(--m-text);
+}
+
+.melo-platform button.active {
+  background: var(--m-primary);
+  color: var(--m-primary-ink);
+}
+
+/* ---------- workspace ---------- */
+
+.melo-workspace {
+  display: grid;
+  grid-template-columns: var(--m-rail) minmax(0, 1fr) var(--m-panel, 360px);
+  gap: 14px;
+  padding: 0 14px 14px;
+  min-height: 0;
+}
+
+.melo-workspace.panel-closed {
+  grid-template-columns: var(--m-rail) minmax(0, 1fr) 0;
+}
+
+/* ---------- rail ---------- */
+
+.melo-rail {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  padding: 10px 0;
+  border-radius: var(--m-radius-xl);
+  background: var(--m-surface);
+  border: 1px solid var(--m-line-soft);
+  backdrop-filter: blur(24px) saturate(150%);
+  overflow: hidden auto;
+}
+
+.melo-rail-item {
+  position: relative;
+  width: 52px;
+  height: 46px;
+  display: grid;
+  place-items: center;
+  border-radius: 16px;
+  color: var(--m-muted);
+  transition: background 180ms var(--m-ease), color 180ms var(--m-ease), transform 120ms var(--m-ease);
+}
+
+.melo-rail-item:hover {
+  background: var(--m-surface-soft);
+  color: var(--m-text);
+}
+
+.melo-rail-item:active {
+  transform: scale(0.94);
+}
+
+.melo-rail-item.active {
+  background: rgba(var(--tint, 203 244 143) / 0.16);
+  color: var(--m-primary);
+}
+
+.melo-rail-item.active::before {
+  content: "";
+  position: absolute;
+  left: -10px;
+  width: 3px;
+  height: 22px;
+  border-radius: 999px;
+  background: var(--m-primary);
+  box-shadow: 0 0 12px rgba(var(--tint, 203 244 143) / 0.7);
+}
+
+.melo-rail-badge {
+  position: absolute;
+  top: 4px;
+  right: 5px;
+  min-width: 16px;
+  height: 16px;
+  padding: 0 4px;
+  border-radius: 999px;
+  background: var(--m-primary);
+  color: var(--m-primary-ink);
+  font-size: 9.5px;
+  font-weight: 700;
+  display: grid;
+  place-items: center;
+  line-height: 1;
+}
+
+.melo-rail-spacer {
+  flex: 1;
+}
+
+.melo-rail-divider {
+  width: 26px;
+  height: 1px;
+  background: var(--m-line);
+  margin: 4px 0;
+}
+
+/* ---------- content ---------- */
+
+.melo-main {
+  min-width: 0;
+  overflow: hidden auto;
+  padding: 2px 6px 24px 6px;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(255, 255, 255, 0.16) transparent;
+}
+
+.melo-main::-webkit-scrollbar {
+  width: 8px;
+}
+
+.melo-main::-webkit-scrollbar-thumb {
+  background: rgba(255, 255, 255, 0.14);
+  border-radius: 999px;
+}
+
+.melo-view-head {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 14px 10px 18px;
+}
+
+.melo-view-head h2 {
+  margin: 0;
+  font-size: 30px;
+  font-weight: 700;
+  letter-spacing: -0.03em;
+  line-height: 1.05;
+}
+
+.melo-view-sub {
+  display: block;
+  margin-top: 6px;
+  font-size: 13px;
+  color: var(--m-muted);
+}
+
+.melo-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  height: 36px;
+  padding: 0 16px;
+  border-radius: 999px;
+  font-size: 12.5px;
+  font-weight: 600;
+  border: 1px solid var(--m-line);
+  color: var(--m-text);
+  transition: background 160ms var(--m-ease), border-color 160ms var(--m-ease), transform 120ms var(--m-ease);
+}
+
+.melo-pill:hover {
+  background: var(--m-surface-soft);
+}
+
+.melo-pill:active {
+  transform: scale(0.96);
+}
+
+.melo-pill.primary {
+  background: var(--m-primary);
+  border-color: transparent;
+  color: var(--m-primary-ink);
+}
+
+.melo-pill.primary:hover {
+  filter: brightness(1.06);
+  background: var(--m-primary);
+}
+
+.melo-section {
+  margin: 6px 0 22px;
+}
+
+.melo-section-head {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 0 10px 12px;
+}
+
+.melo-section-head h3 {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 650;
+  letter-spacing: -0.01em;
+}
+
+.melo-section-head .spacer {
+  flex: 1;
+}
+
+.melo-carousel {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: 172px;
+  gap: 14px;
+  overflow: auto hidden;
+  padding: 2px 10px 8px;
+  scrollbar-width: none;
+}
+
+.melo-carousel::-webkit-scrollbar {
+  display: none;
+}
+
+.melo-card {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 10px;
+  border-radius: var(--m-radius-lg);
+  border: 1px solid transparent;
+  background: transparent;
+  text-align: left;
+  transition: background 180ms var(--m-ease), border-color 180ms var(--m-ease), transform 160ms var(--m-ease);
+}
+
+.melo-card:hover {
+  background: var(--m-surface-soft);
+  border-color: var(--m-line-soft);
+}
+
+.melo-card:active {
+  transform: scale(0.985);
+}
+
+.melo-art {
+  position: relative;
+  aspect-ratio: 1;
+  width: 100%;
+  border-radius: var(--m-radius-md);
+  overflow: hidden;
+  background: linear-gradient(135deg, rgba(255, 255, 255, 0.12), rgba(255, 255, 255, 0.03));
+  display: grid;
+  place-items: center;
+  color: var(--m-faint);
+}
+
+.melo-art img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.melo-card-title {
+  font-size: 13.5px;
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.melo-card-sub {
+  font-size: 12px;
+  color: var(--m-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* ---------- track list ---------- */
+
+.melo-list {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 0 4px;
+}
+
+.melo-row {
+  display: grid;
+  grid-template-columns: 34px 46px minmax(0, 1.6fr) minmax(0, 1fr) 54px 40px;
+  align-items: center;
+  gap: 12px;
+  padding: 7px 12px;
+  border-radius: var(--m-radius-sm);
+  text-align: left;
+  transition: background 150ms var(--m-ease);
+}
+
+.melo-row:hover {
+  background: var(--m-surface-soft);
+}
+
+.melo-row.playing {
+  background: rgba(var(--tint, 203 244 143) / 0.1);
+}
+
+.melo-row-index {
+  font-size: 12px;
+  color: var(--m-faint);
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+}
+
+.melo-row-art {
+  width: 46px;
+  height: 46px;
+  border-radius: 10px;
+  overflow: hidden;
+  background: var(--m-surface-soft);
+  display: grid;
+  place-items: center;
+  color: var(--m-faint);
+}
+
+.melo-row-art img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.melo-row-title {
+  min-width: 0;
+}
+
+.melo-row-title strong {
+  display: block;
+  font-size: 13.5px;
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.melo-row-title span {
+  display: block;
+  margin-top: 2px;
+  font-size: 12px;
+  color: var(--m-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.melo-row-album {
+  font-size: 12px;
+  color: var(--m-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.melo-row-time {
+  font-size: 12px;
+  color: var(--m-faint);
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+.melo-icon-btn {
+  width: 34px;
+  height: 34px;
+  display: grid;
+  place-items: center;
+  border-radius: 999px;
+  color: var(--m-muted);
+  transition: background 150ms var(--m-ease), color 150ms var(--m-ease), transform 120ms var(--m-ease);
+}
+
+.melo-icon-btn:hover {
+  background: var(--m-surface-soft);
+  color: var(--m-text);
+}
+
+.melo-icon-btn:active {
+  transform: scale(0.92);
+}
+
+.melo-icon-btn.liked {
+  color: var(--m-primary);
+}
+
+.melo-empty {
+  margin: 26px 10px;
+  padding: 46px 22px;
+  border-radius: var(--m-radius-lg);
+  border: 1px dashed var(--m-line);
+  text-align: center;
+  color: var(--m-muted);
+  font-size: 13.5px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+}
+
+.melo-empty strong {
+  color: var(--m-text);
+  font-size: 15px;
+}
+
+/* ---------- right panel ---------- */
+
+.melo-panel {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  border-radius: var(--m-radius-xl);
+  background: var(--m-surface);
+  border: 1px solid var(--m-line-soft);
+  backdrop-filter: blur(28px) saturate(150%);
+  overflow: hidden;
+  transition: opacity 200ms var(--m-ease);
+}
+
+.melo-workspace.panel-closed .melo-panel {
+  display: none;
+}
+
+.melo-panel-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 12px 14px;
+}
+
+.melo-panel-head .grow {
+  flex: 1;
+}
+
+.melo-panel-art {
+  margin: 0 18px;
+  aspect-ratio: 1;
+  border-radius: var(--m-radius-lg);
+  overflow: hidden;
+  background: linear-gradient(135deg, rgba(255, 255, 255, 0.14), rgba(255, 255, 255, 0.03));
+  display: grid;
+  place-items: center;
+  color: var(--m-faint);
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.45);
+}
+
+.melo-panel-art img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.melo-panel-meta {
+  padding: 16px 18px 10px;
+}
+
+.melo-panel-meta h3 {
+  margin: 0;
+  font-size: 18px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.melo-panel-meta span {
+  display: block;
+  margin-top: 4px;
+  font-size: 12.5px;
+  color: var(--m-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.melo-lyrics {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  padding: 8px 18px 24px;
+  scrollbar-width: none;
+}
+
+.melo-lyrics::-webkit-scrollbar {
+  display: none;
+}
+
+.melo-lyric {
+  display: block;
+  width: 100%;
+  text-align: left;
+  padding: 7px 0;
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 1.35;
+  color: var(--m-faint);
+  transition: color 220ms var(--m-ease), transform 220ms var(--m-ease);
+  transform-origin: left center;
+}
+
+.melo-lyric:hover {
+  color: var(--m-muted);
+}
+
+.melo-lyric.active {
+  color: var(--m-text);
+  transform: scale(1.04);
+}
+
+.melo-lyric.blank {
+  pointer-events: none;
+  opacity: 0.3;
+}
+
+/* ---------- playbar ---------- */
+
+.melo-playbar {
+  display: grid;
+  grid-template-columns: minmax(220px, 1fr) minmax(320px, 1.4fr) minmax(220px, 1fr);
+  align-items: center;
+  gap: 18px;
+  margin: 0 14px 14px;
+  padding: 0 18px;
+  border-radius: var(--m-radius-xl);
+  background: var(--m-surface-strong);
+  border: 1px solid var(--m-line-soft);
+  backdrop-filter: blur(30px) saturate(160%);
+}
+
+.melo-playbar-left {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+
+.melo-playbar-art {
+  width: 56px;
+  height: 56px;
+  border-radius: 14px;
+  overflow: hidden;
+  background: var(--m-surface-soft);
+  display: grid;
+  place-items: center;
+  color: var(--m-faint);
+  flex: none;
+}
+
+.melo-playbar-art img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.melo-playbar-meta {
+  min-width: 0;
+}
+
+.melo-playbar-meta strong {
+  display: block;
+  font-size: 13.5px;
+  font-weight: 650;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.melo-playbar-meta span {
+  display: block;
+  margin-top: 2px;
+  font-size: 12px;
+  color: var(--m-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.melo-playbar-center {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+}
+
+.melo-transport {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.melo-transport .melo-icon-btn {
+  width: 38px;
+  height: 38px;
+}
+
+.melo-transport .melo-icon-btn.on {
+  color: var(--m-primary);
+}
+
+.melo-play {
+  width: 46px;
+  height: 46px;
+  display: grid;
+  place-items: center;
+  border-radius: 999px;
+  background: var(--m-primary);
+  color: var(--m-primary-ink);
+  transition: transform 120ms var(--m-ease), filter 160ms var(--m-ease);
+}
+
+.melo-play:hover {
+  filter: brightness(1.07);
+}
+
+.melo-play:active {
+  transform: scale(0.94);
+}
+
+.melo-scrub {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.melo-scrub span {
+  font-size: 11px;
+  color: var(--m-faint);
+  font-variant-numeric: tabular-nums;
+  min-width: 34px;
+}
+
+.melo-scrub span:last-child {
+  text-align: right;
+}
+
+.melo-range {
+  flex: 1;
+  height: 4px;
+  appearance: none;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.14);
+  outline: 0;
+  cursor: pointer;
+}
+
+.melo-range::-webkit-slider-thumb {
+  appearance: none;
+  width: 12px;
+  height: 12px;
+  border-radius: 999px;
+  background: var(--m-primary);
+  box-shadow: 0 0 0 4px rgba(var(--tint, 203 244 143) / 0.18);
+  opacity: 0;
+  transition: opacity 160ms var(--m-ease);
+}
+
+.melo-scrub:hover .melo-range::-webkit-slider-thumb,
+.melo-volume:hover .melo-range::-webkit-slider-thumb {
+  opacity: 1;
+}
+
+.melo-playbar-right {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.melo-volume {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 132px;
+}
+
+/* ---------- settings ---------- */
+
+.melo-settings {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 4px 8px 20px;
+}
+
+.melo-settings-group {
+  border-radius: var(--m-radius-lg);
+  border: 1px solid var(--m-line-soft);
+  background: var(--m-surface-soft);
+  overflow: hidden;
+}
+
+.melo-settings-group h3 {
+  margin: 0;
+  padding: 14px 18px 8px;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--m-faint);
+}
+
+.melo-setting {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 13px 18px;
+  border-top: 1px solid var(--m-line-soft);
+}
+
+.melo-setting:first-of-type {
+  border-top: 0;
+}
+
+.melo-setting-text {
+  flex: 1;
+  min-width: 0;
+}
+
+.melo-setting-text strong {
+  display: block;
+  font-size: 13.5px;
+  font-weight: 600;
+}
+
+.melo-setting-text span {
+  display: block;
+  margin-top: 3px;
+  font-size: 12px;
+  color: var(--m-muted);
+}
+
+.melo-switch {
+  position: relative;
+  width: 46px;
+  height: 26px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.14);
+  flex: none;
+  transition: background 200ms var(--m-ease);
+}
+
+.melo-switch::after {
+  content: "";
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: 20px;
+  height: 20px;
+  border-radius: 999px;
+  background: #fff;
+  transition: transform 220ms var(--m-ease);
+}
+
+.melo-switch.on {
+  background: var(--m-primary);
+}
+
+.melo-switch.on::after {
+  transform: translateX(20px);
+  background: var(--m-primary-ink);
+}
+
+.melo-seg {
+  display: inline-flex;
+  gap: 3px;
+  padding: 3px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.07);
+  flex: none;
+}
+
+.melo-seg button {
+  height: 28px;
+  padding: 0 12px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--m-muted);
+  transition: background 180ms var(--m-ease), color 180ms var(--m-ease);
+}
+
+.melo-seg button.on {
+  background: var(--m-primary);
+  color: var(--m-primary-ink);
+}
+
+/* ---------- motion / accessibility ---------- */
+
+@media (prefers-reduced-motion: reduce) {
+  .melo-app *,
+  .melo-app *::before,
+  .melo-app *::after {
+    transition-duration: 1ms !important;
+    animation-duration: 1ms !important;
+  }
+}
+
+@media (max-width: 1120px) {
+  .melo-workspace {
+    grid-template-columns: var(--m-rail) minmax(0, 1fr);
+  }
+  .melo-panel {
+    display: none;
+  }
+}
+
+@media (max-width: 760px) {
+  .melo-platform button span {
+    display: none;
+  }
+  .melo-platform button {
+    padding: 0 10px;
+  }
+  .melo-playbar {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+  .melo-playbar-center {
+    display: none;
+  }
+}
