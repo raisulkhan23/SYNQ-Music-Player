@@ -105,17 +105,39 @@ export function Sidebar() {
   const setQueueOpen = usePlayerStore((s) => s.setQueueOpen);
   const queueOpen = usePlayerStore((s) => s.queueOpen);
   const sidebarCollapsed = useShellStore((s) => s.sidebarCollapsed);
+  const setSidebarCollapsed = useShellStore((s) => s.setSidebarCollapsed);
 
   return (
     <aside
       aria-label="Primary navigation"
       className={cn(
-        "hidden shrink-0 flex-col gap-0.5 border-r border-white/[0.06] bg-[var(--surface-low)] py-4 transition-all duration-200 lg:flex",
+        // `overflow-y-auto` + `min-h-0`: on a short window (a resized desktop
+        // window, a laptop in landscape) the nav is taller than the rail, and
+        // without this it painted straight through the player bar instead of
+        // scrolling.
+        "hidden min-h-0 shrink-0 flex-col gap-0.5 overflow-x-hidden overflow-y-auto border-r border-white/[0.06] bg-[var(--surface-low)] py-4 transition-all duration-200 lg:flex",
         sidebarCollapsed ? "w-[56px] px-1" : "w-[200px] px-3",
       )}
     >
-      <div className={cn("px-2 pb-4", "transition-opacity duration-200")}>
-        <Logo to="/home" />
+      {/* Collapsed is a 56px icon rail, so the wordmark + BETA chip cannot
+          live there: they overflowed the rail and printed over the content
+          panel. The mark alone is the rail's logo, and clicking it expands —
+          matching the `onToggle` contract the Logo documents. */}
+      <div
+        className={cn(
+          "pb-4 transition-opacity duration-200",
+          sidebarCollapsed ? "flex justify-center px-0" : "px-2",
+        )}
+      >
+        {sidebarCollapsed ? (
+          <Logo
+            to="/home"
+            iconOnly
+            onToggle={() => setSidebarCollapsed(false)}
+          />
+        ) : (
+          <Logo to="/home" />
+        )}
       </div>
 
       <nav className="flex flex-col gap-0.5" aria-label="Main">
@@ -207,8 +229,10 @@ export function Sidebar() {
       <div className="mt-auto flex flex-col gap-0.5">
         {/* The full pill fits the 200px labelled sidebar, and the palette is
             the fastest path to anything in the app — keep it discoverable. */}
+        {/* `compact` is why it exists: the full "Search ⌘K" pill does not fit
+            a 56px rail and its kbd spilled past the border. */}
         <div className={cn("px-2 pb-2", sidebarCollapsed && "px-0")}>
-          <CommandPaletteHint />
+          <CommandPaletteHint compact={sidebarCollapsed} />
         </div>
         <NavLink to="/settings" className={({ isActive }) => itemCls(isActive)}>
           <Indicator active={location.pathname === "/settings"} />

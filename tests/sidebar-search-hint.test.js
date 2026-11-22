@@ -9,32 +9,35 @@ import { readSource } from "./helpers/tailwind-css.js";
  *
  * It was originally mounted ONLY in a 72px collapsed rail, where it overflowed
  * and was sliced off; the fix introduced a width-aware `compact` form. The
- * sidebar has since been reconstructed into the reference's single labelled
- * layout (one 200px sidebar, no rail variants), so the invariant is simpler
- * now: the sidebar is wide enough for the FULL pill, mounts exactly one
- * hint, and never re-introduces a fixed-width rail that cannot fit it.
- *
- * The invariant that still matters: **the palette must be discoverable in the
- * shell, and the hint must drive the same store as the ⌘K hotkey.**
+ * sidebar was then reconstructed into a single 200px labelled layout, and the
+ * rail came BACK (56px) — which re-opened the same bug: the full pill was
+ * mounted again and its `⌘K` badge spilled past the rail's border. The mount
+ * is now width-aware, so this file pins the invariant instead of a layout:
+ * **the palette must be discoverable in the shell, the hint must drive the
+ * same store as the ⌘K hotkey, and any rail narrower than the pill must use
+ * the compact form.**
  */
 
 const sidebar = readSource("src/components/layout/Sidebar.tsx");
 const palette = readSource("src/components/core/CommandPalette.tsx");
 
 describe("the ⌘K hint in the labelled sidebar", () => {
-  test("the sidebar mounts exactly one full-width hint", () => {
-    // One 200px sidebar, one mount, and it is NOT the compact icon-only
-    // form — the labelled sidebar genuinely fits the full pill.
+  test("the sidebar mounts exactly one hint, compact whenever the rail is narrow", () => {
+    // One mount, and it is bound to the collapsed state rather than always
+    // rendering the full pill. That binding is the fix: the full `Search ⌘K`
+    // pill cannot fit the 56px rail.
     const mounts = sidebar.match(/<CommandPaletteHint[^>]*\/>/g) ?? [];
     expect(mounts.length).toBe(1);
-    expect(mounts[0]).not.toMatch(/\bcompact\b/);
+    expect(mounts[0]).toMatch(/compact=\{sidebarCollapsed\}/);
   });
 
-  test("no fixed-width rail narrower than the pill exists in the sidebar", () => {
-    // The old bug: a 110px pill inside a 72px rail. The reconstructed
-    // sidebar must not contain any width utility below ~110px for its own
-    // container, so the clipping failure mode cannot return.
-    expect(sidebar).not.toMatch(/w-\[7[0-9]px\]|w-\[6[0-9]px\]/);
+  test("the narrow rail and the compact form stay paired", () => {
+    // The old bug: a ~110px pill inside a 56px rail. If a width below the
+    // pill's own size exists, the mount above is what keeps it from clipping.
+    const railWidth = /w-\[(\d+)px\]/.exec(sidebar);
+    expect(railWidth).toBeTruthy();
+    expect(Number(railWidth[1])).toBeLessThan(110);
+    expect(sidebar).toMatch(/compact=\{sidebarCollapsed\}/);
   });
 
   test("the hint is placed above the account row, inside the sidebar", () => {

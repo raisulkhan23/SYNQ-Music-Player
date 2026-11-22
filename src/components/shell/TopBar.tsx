@@ -1,6 +1,13 @@
 import { useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router";
-import { PanelRight, Search, X, ChevronLeft, ChevronRight } from "lucide-react";
+import {
+  PanelRight,
+  Search,
+  X,
+  ChevronLeft,
+  ChevronRight,
+  Repeat,
+} from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useShellStore, type SearchSource } from "@/lib/shell";
 
@@ -136,9 +143,30 @@ export function TopBar() {
         </button>
 
         {/* Source selector — the active pill writes the shell store; the search
-            page reads the same value, so this is the one source of truth. */}
+            page reads the same value, so this is the one source of truth.
+
+            Two labelled pills only where there is room for them. At `lg` the
+            right grid column is ~200px (half of what the 36rem search leaves),
+            while the pills plus the panel toggle need ~240px, so "SoundCloud"
+            was clipped by the window edge. Below `xl` the same choice is a
+            single cycling button instead of a truncated one. */}
+        <button
+          type="button"
+          onClick={() => {
+            const next = searchSource === "youtube" ? "soundcloud" : "youtube";
+            setSearchSource(next);
+            const q = query.trim();
+            navigate(q ? `/search?q=${encodeURIComponent(q)}` : "/search");
+          }}
+          aria-label={`Music source: ${searchSource === "youtube" ? "YouTube Music" : "SoundCloud"}. Switch source`}
+          title={`Music source: ${searchSource === "youtube" ? "YouTube Music" : "SoundCloud"}`}
+          className="flex shrink-0 items-center gap-1.5 rounded-full border border-white/[0.08] px-2.5 py-1.5 text-xs font-semibold text-muted-foreground transition-colors hover:border-white/25 hover:text-foreground xl:hidden"
+        >
+          <Repeat className="size-3.5" aria-hidden="true" />
+          {searchSource === "youtube" ? "YouTube" : "SoundCloud"}
+        </button>
         <div
-          className="flex shrink-0 items-center gap-1"
+          className="hidden shrink-0 items-center gap-1 xl:flex"
           role="group"
           aria-label="Music source"
         >
