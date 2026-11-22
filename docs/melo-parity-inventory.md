@@ -97,7 +97,7 @@ derivable from the source with certainty).
 | Sleep timer | settings | `lib/sleepTimer.ts` | **Existing** |
 | Speed / pitch (tape) | `melo_audio_settings` | `lib/audio.ts` | **Existing** |
 | Media keys in-app | — | `lib/mediaSession.ts` | **Existing** |
-| **Global media keys** | `melo_global_media_keys` | — | **Missing** (0 refs to `globalShortcut`) |
+| Global media keys | `melo_global_media_keys` | `electron/media-keys.cjs`, `lib/desktopMediaKeys.ts` | **Existing** — opt-in, OFF by default, releases on quit |
 | Mini player | `melo_mini_lyrics` | — | **Missing** |
 | Persist sound settings on exit | `melo_persist_sound_settings` | always-on via store | **Not applicable** |
 
@@ -137,7 +137,7 @@ Melo: `theme`, `interface`, `banners`, `tracks`, `integrations`, `storage`,
 | Category | SYNQ counterpart | Status |
 |---|---|---|
 | Theme (mode, accent, brightness, intensity, palette, font, icon pack) | theme mode + 39 accent presets + wallpapers | **Partial** — no font family, icon pack, brightness/intensity, palette style |
-| Interface (ui scale, alpha, corner radius, text alpha, progress style) | corner radius + font scale (**this session**) | **Partial** — no UI alpha, text alpha, progress style, wavy progress |
+| Interface (ui scale, alpha, corner radius, text alpha, progress style) | corner radius + font scale + text opacity (this session) | **Partial** — no UI scale, progress-bar colour/knob, wavy progress |
 | Banners (fit, blur, opacity, media) | wallpaper blur only | **Partial** |
 | Tracks (renames, trims, explicit) | intro trim, hide explicit | **Partial** — no rename |
 | Integrations (Last.fm, Discord, Spotify client id) | — | **Missing** |
@@ -192,6 +192,22 @@ parity was not audited** — no device session was available.
 - `resolver-outage` pinned a retired 1.2s deadline; `desktop-oauth-deeplink`
   read the clock twice; `audio-startup-restore` inherited a previous test file's
   debounced save. All fixed, plus `resetAudioEngine()`.
+
+**Stage 2b — text opacity** (same commit family)
+
+- `textOpacity` (55–100%, default 100) added to `interfacePrefs`, applied as
+  `--ui-text-alpha` on the four `--muted-foreground` tokens, so ONLY secondary
+  text dims; titles keep full contrast.
+
+**Stage 3 — global media keys**
+
+- `electron/media-keys.cjs` — dependency-free registrar over an injected
+  `globalShortcut`; reports keys another app already owns instead of failing.
+- Main IPC `desktop:media-keys` + `media:action` push, preload `mediaKeys` /
+  `onMediaKeyAction` (frozen bridge, action strings validated renderer-side).
+- `DesktopMediaKeys` component forwards the preference and routes actions onto
+  the player store; releases the keys on unmount and on quit.
+- Setting is desktop-only and OFF by default.
 
 **Stage 2 — interface personalization** (commit `8a8acf5`)
 

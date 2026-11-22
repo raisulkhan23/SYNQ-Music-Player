@@ -64,12 +64,25 @@ describe("interface preferences", () => {
     expect(win.document.documentElement.style.fontSize).toBe("110%");
   });
 
+  test("secondary text opacity reaches the muted-foreground variable", () => {
+    prefs.applyInterfacePrefs({ textOpacity: 70 });
+    expect(
+      win.document.documentElement.style.getPropertyValue("--ui-text-alpha"),
+    ).toBe("0.7");
+    // Clamped, never an invalid CSS value.
+    prefs.applyInterfacePrefs({ textOpacity: 5 });
+    expect(
+      win.document.documentElement.style.getPropertyValue("--ui-text-alpha"),
+    ).toBe(String(prefs.MIN_TEXT_OPACITY / 100));
+  });
+
   test("stored preferences are read back, and a corrupt entry falls back to the default", () => {
     win.localStorage.setItem(prefs.PANEL_RADIUS_KEY, "18");
     win.localStorage.setItem(prefs.FONT_SCALE_KEY, "95");
     expect(prefs.readInterfacePrefs()).toEqual({
       panelRadius: 18,
       fontScale: 95,
+      textOpacity: 100,
     });
 
     win.localStorage.setItem(prefs.FONT_SCALE_KEY, "not-a-number");
@@ -79,7 +92,7 @@ describe("interface preferences", () => {
   test("reset returns both values to the defaults on the DOM", () => {
     prefs.applyInterfacePrefs({ panelRadius: 40, fontScale: 125 });
     const reset = prefs.resetInterfacePrefs();
-    expect(reset).toEqual({ panelRadius: 28, fontScale: 100 });
+    expect(reset).toEqual({ panelRadius: 28, fontScale: 100, textOpacity: 100 });
     expect(
       win.document.documentElement.style.getPropertyValue("--radius-panel"),
     ).toBe("28px");

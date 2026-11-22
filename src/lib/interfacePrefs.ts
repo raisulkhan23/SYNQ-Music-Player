@@ -23,6 +23,7 @@
 
 export const PANEL_RADIUS_KEY = "ss.interface.panelRadius";
 export const FONT_SCALE_KEY = "ss.interface.fontScale";
+export const TEXT_OPACITY_KEY = "ss.interface.textOpacity";
 
 /** melo's slider spans a barely-there 8px up to a soft 40px pill. */
 export const MIN_PANEL_RADIUS = 8;
@@ -34,14 +35,22 @@ export const MAX_FONT_SCALE = 125;
 export const FONT_SCALE_STEP = 5;
 export const DEFAULT_FONT_SCALE = 100;
 
+/** Secondary text opacity. 100% is the design default; below ~55% the
+ *  metadata (durations, counts, hints) stops being readable at a glance. */
+export const MIN_TEXT_OPACITY = 55;
+export const MAX_TEXT_OPACITY = 100;
+export const DEFAULT_TEXT_OPACITY = 100;
+
 export interface InterfacePrefs {
   panelRadius: number;
   fontScale: number;
+  textOpacity: number;
 }
 
 export const DEFAULT_INTERFACE_PREFS: InterfacePrefs = {
   panelRadius: DEFAULT_PANEL_RADIUS,
   fontScale: DEFAULT_FONT_SCALE,
+  textOpacity: DEFAULT_TEXT_OPACITY,
 };
 
 /** Clamp to the slider's range. A non-number is the default, never NaN. */
@@ -58,6 +67,14 @@ export function clampFontScale(value: number): number {
   return Math.min(MAX_FONT_SCALE, Math.max(MIN_FONT_SCALE, Math.round(value)));
 }
 
+export function clampTextOpacity(value: number): number {
+  if (!Number.isFinite(value)) return DEFAULT_TEXT_OPACITY;
+  return Math.min(
+    MAX_TEXT_OPACITY,
+    Math.max(MIN_TEXT_OPACITY, Math.round(value)),
+  );
+}
+
 /**
  * The stored preferences.
  *
@@ -69,6 +86,7 @@ export function readInterfacePrefs(): InterfacePrefs {
   try {
     const radius = localStorage.getItem(PANEL_RADIUS_KEY);
     const scale = localStorage.getItem(FONT_SCALE_KEY);
+    const text = localStorage.getItem(TEXT_OPACITY_KEY);
     return {
       panelRadius:
         radius === null
@@ -76,6 +94,8 @@ export function readInterfacePrefs(): InterfacePrefs {
           : clampPanelRadius(Number(radius)),
       fontScale:
         scale === null ? DEFAULT_FONT_SCALE : clampFontScale(Number(scale)),
+      textOpacity:
+        text === null ? DEFAULT_TEXT_OPACITY : clampTextOpacity(Number(text)),
     };
   } catch {
     return { ...DEFAULT_INTERFACE_PREFS };
@@ -104,6 +124,7 @@ export function applyInterfacePrefs(
   const merged: InterfacePrefs = {
     panelRadius: clampPanelRadius(next.panelRadius ?? base.panelRadius),
     fontScale: clampFontScale(next.fontScale ?? base.fontScale),
+    textOpacity: clampTextOpacity(next.textOpacity ?? base.textOpacity),
   };
   applied = merged;
 
@@ -119,6 +140,12 @@ export function applyInterfacePrefs(
     // a user who raised their own browser default font size keeps it.
     root.style.fontSize =
       merged.fontScale === DEFAULT_FONT_SCALE ? "" : `${merged.fontScale}%`;
+    // Secondary text only: the muted-foreground tokens carry this alpha, so
+    // titles and body copy keep full contrast while metadata dims.
+    root.style.setProperty(
+      "--ui-text-alpha",
+      String(merged.textOpacity / 100),
+    );
   }
 
   return merged;

@@ -30,6 +30,7 @@ const { contextBridge, ipcRenderer } = require("electron");
 const authResultListeners = new Set();
 const trayActionListeners = new Set();
 const downloadListeners = new Set();
+const mediaKeyListeners = new Set();
 
 contextBridge.exposeInMainWorld(
   "synqDesktop",
@@ -85,6 +86,22 @@ contextBridge.exposeInMainWorld(
       };
     },
 
+    // --- Global media keys --------------------------------------------------
+    // Opt-in: the main process takes the keys from every other application, so
+    // the renderer sends the user's explicit choice and nothing else.
+    mediaKeys: Object.freeze({
+      setEnabled: (enabled) => {
+        ipcRenderer.send("desktop:media-keys", Boolean(enabled));
+      },
+    }),
+    onMediaKeyAction: (listener) => {
+      if (typeof listener !== "function") return () => {};
+      mediaKeyListeners.add(listener);
+      return () => {
+        mediaKeyListeners.delete(listener);
+      };
+    },
+
     // --- Tray ---------------------------------------------------------------
     minimizeToTray: (enable) => {
       ipcRenderer.send("desktop:minimize-to-tray", Boolean(enable));
@@ -118,6 +135,17 @@ ipcRenderer.on("tray:action", (_event, action) => {
       listener(action);
     } catch (err) {
       console.error("[SYNQ] tray action handler threw", err);
+    }
+  }
+});
+
+ipcRenderer.on("media:action", (_event, action) => {
+  if (typeof action !== "string") return;
+  for (const listener of mediaKeyListeners) {
+    try {
+      listener(action);
+    } catch (err) {
+      console.error("[SYNQ] media key handler threw", err);
     }
   }
 });

@@ -108,7 +108,9 @@
   --secondary: oklch(0.23 0.002 270);
   --secondary-foreground: oklch(0.955 0 0);
   --muted: oklch(0.215 0.002 270);
-  --muted-foreground: oklch(0.665 0.005 275);
+  /* Alpha is a variable so Settings → Interface can dim SECONDARY text only:
+     titles keep full contrast while durations, counts and hints fade back. */
+  --muted-foreground: oklch(0.665 0.005 275 / var(--ui-text-alpha, 1));
   --accent: oklch(0.24 0.003 270);
   --accent-foreground: oklch(0.955 0 0);
   --destructive: oklch(0.7 0.19 22);
@@ -199,7 +201,7 @@ html.light {
   --secondary: oklch(0.94 0.007 85);
   --secondary-foreground: oklch(0.28 0.012 72);
   --muted: oklch(0.945 0.006 85);
-  --muted-foreground: oklch(0.46 0.012 72);
+  --muted-foreground: oklch(0.46 0.012 72 / var(--ui-text-alpha, 1));
   --accent: oklch(0.925 0.01 85);
   --accent-foreground: oklch(0.25 0.012 72);
   --border: oklch(0.25 0.02 72 / 12%);
@@ -231,7 +233,9 @@ html.light img {
   --secondary: oklch(0.23 0.002 270);
   --secondary-foreground: oklch(0.955 0 0);
   --muted: oklch(0.215 0.002 270);
-  --muted-foreground: oklch(0.665 0.005 275);
+  /* Alpha is a variable so Settings → Interface can dim SECONDARY text only:
+     titles keep full contrast while durations, counts and hints fade back. */
+  --muted-foreground: oklch(0.665 0.005 275 / var(--ui-text-alpha, 1));
   --accent: oklch(0.24 0.003 270);
   --accent-foreground: oklch(0.955 0 0);
   --destructive: oklch(0.7 0.19 22);
@@ -692,7 +696,7 @@ html,
   --card: oklch(0.14 0.016 275);
   --popover: oklch(0.15 0.016 275);
   --sidebar: oklch(0.12 0.014 275);
-  --muted-foreground: oklch(0.58 0.014 275);
+  --muted-foreground: oklch(0.58 0.014 275 / var(--ui-text-alpha, 1));
   background:
     radial-gradient(
       80% 65% at 50% 0%,

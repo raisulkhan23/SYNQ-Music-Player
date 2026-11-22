@@ -20,12 +20,23 @@
  * listeners actually share.
  */
 
-const { app, BrowserWindow, Menu, dialog, ipcMain, net, protocol, shell } = require("electron");
+const {
+  app,
+  BrowserWindow,
+  Menu,
+  dialog,
+  globalShortcut,
+  ipcMain,
+  net,
+  protocol,
+  shell,
+} = require("electron");
 const fs = require("node:fs/promises");
 const path = require("node:path");
 const { pathToFileURL } = require("node:url");
 const oauth = require("./oauth-deep-link.cjs");
 const tray = require("./tray.cjs");
+const mediaKeys = require("./media-keys.cjs");
 const {
   NativeDownloadStore,
   handleMediaRequest,
@@ -502,6 +513,27 @@ if (!app.requestSingleInstanceLock()) {
       tray.setMinimizeToTray(enable);
     });
 
+    // Global media keys (off by default). An OS-level shortcut is taken from
+    // every other application, so only the renderer's explicit choice enables
+    // it — and a key another app already owns is reported, not fought over.
+    ipcMain.on("desktop:media-keys", (_event, enable) => {
+      const result = mediaKeys.apply(
+        globalShortcut,
+        (action) => {
+          if (mainWindow && !mainWindow.isDestroyed()) {
+            mainWindow.webContents.send("media:action", action);
+          }
+        },
+        enable === true,
+      );
+      if (result.failures.length > 0) {
+        console.warn(
+          "[SYNQ] media keys already owned by another app:",
+          result.failures.join(", "),
+        );
+      }
+    });
+
     createWindow();
 
     // Tray. Optional by design: without a usable icon (or a platform without
@@ -522,6 +554,9 @@ if (!app.requestSingleInstanceLock()) {
     // Enable real closes now, or the close-to-tray interceptor below would
     // cancel the very quit this event announces.
     quitting = true;
+    // Never leave the machine's media keys captured by a process that is
+    // about to exit.
+    mediaKeys.unregister(globalShortcut);
     // Remove the tray icon BEFORE teardown so it cannot survive the process.
     tray.unload();
   });

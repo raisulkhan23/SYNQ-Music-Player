@@ -127,6 +127,7 @@ import {
   resetInterfacePrefs,
   FONT_SCALE_KEY,
   PANEL_RADIUS_KEY,
+  TEXT_OPACITY_KEY,
 } from "@/lib/interfacePrefs";
 
 /**
@@ -874,7 +875,17 @@ interface PlayerStore {
   /** Root type size in percent (100 = the browser default). */
   interfaceFontScale: number;
   setInterfaceFontScale: (value: number) => void;
+  /** Secondary (muted) text opacity, 55–100%. */
+  interfaceTextOpacity: number;
+  setInterfaceTextOpacity: (value: number) => void;
   resetInterfacePreferences: () => void;
+  /**
+   * Desktop-only: capture the keyboard's media keys while SYNQ is in the
+   * background (melo's `global_media_keys`). OFF by default — a global
+   * shortcut is taken from every other application on the machine.
+   */
+  desktopMediaKeys: boolean;
+  toggleDesktopMediaKeys: () => void;
   toggleHideSidebarEmail: () => void;
 
   // queue history (previously played, most recent first)
@@ -5515,6 +5526,7 @@ export const usePlayerStore = create<PlayerStore>()((set, get) => {
     liquidGlass: localStorage.getItem("ss.liquidGlass") !== "0",
     interfacePanelRadius: readInterfacePrefs().panelRadius,
     interfaceFontScale: readInterfacePrefs().fontScale,
+    interfaceTextOpacity: readInterfacePrefs().textOpacity,
     setInterfacePanelRadius: (value) => {
       const next = applyInterfacePrefs({ panelRadius: value });
       writeSetting(PANEL_RADIUS_KEY, String(next.panelRadius));
@@ -5525,13 +5537,27 @@ export const usePlayerStore = create<PlayerStore>()((set, get) => {
       writeSetting(FONT_SCALE_KEY, String(next.fontScale));
       set({ interfaceFontScale: next.fontScale });
     },
+    setInterfaceTextOpacity: (value) => {
+      const next = applyInterfacePrefs({ textOpacity: value });
+      writeSetting(TEXT_OPACITY_KEY, String(next.textOpacity));
+      set({ interfaceTextOpacity: next.textOpacity });
+    },
+    desktopMediaKeys: localStorage.getItem("ss.desktopMediaKeys") === "1",
+    toggleDesktopMediaKeys: () =>
+      set((state) => {
+        const next = !state.desktopMediaKeys;
+        writeSetting("ss.desktopMediaKeys", next ? "1" : "0");
+        return { desktopMediaKeys: next };
+      }),
     resetInterfacePreferences: () => {
       const next = resetInterfacePrefs();
       writeSetting(PANEL_RADIUS_KEY, String(next.panelRadius));
       writeSetting(FONT_SCALE_KEY, String(next.fontScale));
+      writeSetting(TEXT_OPACITY_KEY, String(next.textOpacity));
       set({
         interfacePanelRadius: next.panelRadius,
         interfaceFontScale: next.fontScale,
+        interfaceTextOpacity: next.textOpacity,
       });
     },
     cardTransparency: readCardTransparency(),

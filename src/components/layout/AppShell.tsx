@@ -19,6 +19,7 @@ import { QueuePanel } from "@/components/player/QueuePanel";
 import { useIntroTrim } from "@/components/player/useIntroTrim";
 import { Sidebar } from "@/components/layout/Sidebar";
 import { TopBar } from "@/components/shell/TopBar";
+import { DesktopMediaKeys } from "@/components/player/DesktopMediaKeys";
 import { RightPanel } from "@/components/shell/RightPanel";
 import { useShellStore } from "@/lib/shell";
 import { MobileMoreMenu } from "@/components/layout/MobileMoreMenu";
@@ -881,6 +882,10 @@ export function AppShell() {
       <div className="hidden shrink-0 lg:block">
         <TopBar />
       </div>
+
+      {/* Desktop-only: forwards the global-media-keys preference to the shell
+          and routes the keys it delivers onto the player store. Renders null. */}
+      <DesktopMediaKeys />
 
       <div className="flex min-h-0 min-w-0 flex-1">
       <Sidebar />

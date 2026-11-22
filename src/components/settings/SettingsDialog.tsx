@@ -14,12 +14,15 @@ import {
 import { Input } from "@/components/ui/input";
 import { Separator } from "@/components/ui/separator";
 import { Slider } from "@/components/ui/slider";
+import { isDesktopShell } from "@/lib/pwa";
 import {
   FONT_SCALE_STEP,
   MAX_FONT_SCALE,
   MAX_PANEL_RADIUS,
+  MAX_TEXT_OPACITY,
   MIN_FONT_SCALE,
   MIN_PANEL_RADIUS,
+  MIN_TEXT_OPACITY,
 } from "@/lib/interfacePrefs";
 import { DEFAULT_CARD_TRANSPARENCY } from "@/lib/cardTransparency";
 import { publicAsset } from "@/lib/publicAsset";
@@ -242,6 +245,14 @@ export function SettingsDialog({
   );
   const interfaceFontScale = usePlayerStore((s) => s.interfaceFontScale);
   const setInterfaceFontScale = usePlayerStore((s) => s.setInterfaceFontScale);
+  const interfaceTextOpacity = usePlayerStore((s) => s.interfaceTextOpacity);
+  const setInterfaceTextOpacity = usePlayerStore(
+    (s) => s.setInterfaceTextOpacity,
+  );
+  const desktopMediaKeys = usePlayerStore((s) => s.desktopMediaKeys);
+  const toggleDesktopMediaKeys = usePlayerStore(
+    (s) => s.toggleDesktopMediaKeys,
+  );
   const resetInterfacePreferences = usePlayerStore(
     (s) => s.resetInterfacePreferences,
   );
@@ -1777,6 +1788,30 @@ export function SettingsDialog({
                   aria-label="Font scale"
                 />
               </div>
+              {/* Secondary text only, like melo's text alpha: titles and body
+                  copy keep full contrast, metadata fades back. */}
+              <div className="rounded-xl border border-white/[0.07] bg-white/[0.03] px-3 py-2.5">
+                <div className="flex items-center justify-between gap-3">
+                  <div>
+                    <p className="text-sm font-medium">Secondary text</p>
+                    <p className="text-xs text-muted-foreground">
+                      How far durations, counts and hints fade back
+                    </p>
+                  </div>
+                  <span className="shrink-0 text-xs font-semibold text-muted-foreground tabular-nums">
+                    {interfaceTextOpacity}%
+                  </span>
+                </div>
+                <Slider
+                  className="mt-2"
+                  value={[interfaceTextOpacity]}
+                  min={MIN_TEXT_OPACITY}
+                  max={MAX_TEXT_OPACITY}
+                  step={5}
+                  onValueChange={([value]) => setInterfaceTextOpacity(value)}
+                  aria-label="Secondary text opacity"
+                />
+              </div>
               <button
                 type="button"
                 onClick={() => {
@@ -1788,6 +1823,24 @@ export function SettingsDialog({
                 <RotateCcw className="h-3.5 w-3.5" />
                 Reset interface
               </button>
+              {/* Desktop-only. A global shortcut is taken from every other
+                  application on the machine, so this is opt-in and says so. */}
+              {isDesktopShell() ? (
+                <ToggleRow
+                  label="Global media keys"
+                  description="Play, pause and skip with the keyboard's media keys while SYNQ is in the background"
+                  on={desktopMediaKeys}
+                  onToggle={() => {
+                    const next = !desktopMediaKeys;
+                    toggleDesktopMediaKeys();
+                    toast(
+                      next
+                        ? "Media keys captured while SYNQ runs"
+                        : "Media keys released",
+                    );
+                  }}
+                />
+              ) : null}
               <button
                 type="button"
                 onClick={resetVisualPreferences}
