@@ -207,6 +207,58 @@ describe("the server-side honesty rules (source contract)", () => {
   });
 });
 
+describe("SoundCloud resolve and queue persistence (regressions)", () => {
+  const store = readSource("src/store/player.ts");
+
+  test("a cached 'nothing on disk' answer does not end resolution", () => {
+    // `localAudioUrls` stores `null` for "we looked and the track is not
+    // downloaded". Treating that as the answer made EVERY SoundCloud track
+    // stop playing on its second attempt, with "SoundCloud is unavailable."
+    // and no network request.
+    const resolve = store.slice(
+      store.indexOf("function scResolve("),
+      store.indexOf("function invalidateScResolve("),
+    );
+    expect(resolve).not.toMatch(/if \(local !== undefined\) \{\s*return Promise\.resolve\(\{ url: local/);
+    expect(resolve).toMatch(/if \(local\) \{/);
+    expect(resolve).toMatch(/local === null/);
+  });
+
+  test("the local lookup uses the same key downloads are stored under", () => {
+    // Native downloads are stored by SYNQ track id (`sc:<id>`), while the
+    // resolver is handed the bare numeric id. Keying the map with the bare id
+    // meant a downloaded SoundCloud track never found its own file.
+    expect(store).toMatch(/const localKey = `sc:\$\{rawId\}`/);
+    expect(store).toMatch(/primeLocalAudio\(localKey\)/);
+    // The network call still uses the bare id the API expects.
+    expect(store).toMatch(/trackId: rawId/);
+  });
+
+  test("the saved queue round-trips SoundCloud tracks", () => {
+    // `persistPlayable` used to drop `source`/`soundcloudId`, and the restore
+    // only rebuilt rows with a `youtubeId` — so reloading the app silently
+    // deleted every SoundCloud track from the queue.
+    expect(store).toMatch(/source: p\.source,/);
+    expect(store).toMatch(/soundcloudId: p\.soundcloudId,/);
+    expect(store).toMatch(/p\.source === "soundcloud" && scId/);
+    expect(store).toMatch(/audioUrl: SOUNDCLOUD_RESOLVE_MARKER/);
+  });
+
+  test("a deferred-auth intent keeps the SoundCloud source", () => {
+    // Forcing `source: "youtube"` turned a SoundCloud play interrupted by the
+    // auth gate into a YouTube load with no video id. That failed, and the
+    // YouTube rescue chain then blamed the listener's blocker for a track they
+    // had picked from SoundCloud.
+    const intent = store.slice(
+      store.indexOf("const intentPlayable ="),
+      store.indexOf("function saveQueue("),
+    );
+    expect(intent).toMatch(/source: p\.source/);
+    expect(intent).not.toMatch(/source: "youtube"/);
+    expect(intent).toMatch(/soundcloudId/);
+  });
+});
+
 describe("official SoundCloud download endpoint", () => {
   test("accepts only the official API's track download resource", () => {
     expect(

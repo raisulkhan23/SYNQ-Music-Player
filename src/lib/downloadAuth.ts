@@ -218,7 +218,11 @@ export function authorizedFilename(
 
 /** Messages for every way a download can be refused, in SYNQ's own voice. */
 export const DOWNLOAD_MESSAGES: Record<DownloadRefusalCode, string> = {
-  "not-authorized": "Downloads aren't available for this track.",
+  // Says WHAT the rule is, not just that the press failed: YouTube uploads are
+  // playable but never downloadable, and a SoundCloud track is only
+  // downloadable when its artist turned downloads on.
+  "not-authorized":
+    "SYNQ can only save music the artist released for download — this track can be played, not downloaded.",
   "not-found": "That track is no longer available for download.",
   "not-configured": "Downloads aren't set up on this deployment yet.",
   "rate-limited": "Too many download requests just now. Try again shortly.",

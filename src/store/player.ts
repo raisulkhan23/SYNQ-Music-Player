@@ -453,6 +453,12 @@ function soundcloudResolveFailure(error: unknown): string {
   if (/no longer available|not a SoundCloud track/i.test(message)) {
     return "This track is no longer available on SoundCloud.";
   }
+  // The resolver reports a restricted or login-only upload with this exact
+  // phrasing. It used to fall through to "check your connection", which sent
+  // the listener to debug a network that was working.
+  if (/authentication|restricted/i.test(message)) {
+    return "This SoundCloud upload is restricted and can't be streamed.";
+  }
   if (/couldn't provide|temporarily unavailable/i.test(message)) {
     return "SoundCloud's stream is temporarily unavailable.";
   }
@@ -473,16 +479,29 @@ function soundcloudResolveFailure(error: unknown): string {
  * that lets Web Audio tap them.
  */
 function scResolve(trackId: string): Promise<ScResolvedSource> {
-  const local = localAudioUrls.get(trackId);
-  if (local !== undefined) {
+  const rawId = trackId.trim().replace(/^sc:/, "");
+  // Native downloads are stored under the SYNQ track id (`sc:<id>`) — see
+  // `requestAuthorizedDownload`'s storage key — while callers here pass the
+  // bare SoundCloud id. Looking up the bare id never found the file, so a
+  // downloaded SoundCloud track still streamed (or, offline, failed).
+  const localKey = `sc:${rawId}`;
+  const local = localAudioUrls.get(localKey);
+  // `null` is the "we looked, there is nothing on disk" marker, NOT an answer.
+  // Returning it as a resolved source is what made every SoundCloud track stop
+  // playing on its second attempt with "SoundCloud is unavailable." and no
+  // network request at all.
+  if (local) {
     return Promise.resolve({ url: local, error: null });
   }
-  const cached = scResolveCache.get(trackId);
+  const cached = scResolveCache.get(rawId);
   if (cached) return cached;
-  const pending = primeLocalAudio(trackId).then((onDisk) => {
+  const pending = (local === null
+    ? Promise.resolve(null)
+    : primeLocalAudio(localKey)
+  ).then((onDisk) => {
     if (onDisk) return { url: onDisk, error: null };
     if (typeof navigator !== "undefined" && !navigator.onLine) {
-      noteOfflineUnavailable(trackId);
+      noteOfflineUnavailable(localKey);
       return {
         url: null,
         error: "You're offline. Connect to the internet to stream this track.",
@@ -495,7 +514,7 @@ function scResolve(trackId: string): Promise<ScResolvedSource> {
           new ConvexClient(import.meta.env.VITE_CONVEX_URL as string);
         const res = await scResolveClient.action(
           api.soundcloud.resolveSoundcloudStream,
-          { trackId },
+          { trackId: rawId },
         );
         if (!res?.url) {
           return {
@@ -514,18 +533,25 @@ function scResolve(trackId: string): Promise<ScResolvedSource> {
       }
     })();
   });
-  scResolveCache.set(trackId, pending);
+  scResolveCache.set(rawId, pending);
   pending
     .then((result) => {
-      if (!result.url) scResolveCache.delete(trackId);
+      if (!result.url) scResolveCache.delete(rawId);
     })
-    .catch(() => scResolveCache.delete(trackId));
+    .catch(() => scResolveCache.delete(rawId));
   return pending;
 }
 
 /** Forget a SoundCloud resolution (the stream died mid-play, say). */
 function invalidateScResolve(trackId: string): void {
+  // Callers pass either form (`sc:123` from a queue id, `123` from the
+  // resolver), so every spelling has to be dropped.
+  const raw = trackId.trim().replace(/^sc:/, "");
+  scResolveCache.delete(raw);
   scResolveCache.delete(trackId);
+  // And forget the cached "nothing on disk" answer: a download may have
+  // landed, or been deleted, since it was recorded.
+  localAudioUrls.delete(`sc:${raw}`);
 }
 
 export type RepeatMode = "off" | "all" | "one";
@@ -1076,6 +1102,14 @@ interface PlayerStore {
 interface PersistedPlayable {
   id: string;
   youtubeId?: string;
+  /**
+   * Without the source, a saved SoundCloud track was written with no
+   * `youtubeId` and then SILENTLY DROPPED by `readSavedQueue`, which only knew
+   * how to rebuild YouTube rows. Reloading the app therefore erased every
+   * SoundCloud track from the queue.
+   */
+  source?: "youtube" | "soundcloud";
+  soundcloudId?: string;
   title?: string;
   artistName?: string;
   coverUrl?: string;
@@ -1115,6 +1149,8 @@ function removeSetting(key: string): void {
 const persistPlayable = (p: Playable): PersistedPlayable => ({
   id: p.id,
   youtubeId: p.youtubeId,
+  source: p.source,
+  soundcloudId: p.soundcloudId,
   title: p.title,
   artistName: p.artistName,
   coverUrl: p.coverUrl,
@@ -1142,8 +1178,13 @@ const intentPlayable = (p: Playable): IntentPlayable => ({
   coverUrl: p.coverUrl ?? "",
   audioUrl: p.audioUrl,
   duration: p.duration ?? 0,
-  source: "youtube",
+  // The source has to survive the OAuth round-trip too. Forcing "youtube"
+  // turned a deferred SoundCloud play into a YouTube load with no video id:
+  // it failed, and the YouTube rescue chain then blamed the listener's
+  // blocker for a track they had chosen from SoundCloud.
+  source: p.source,
   ...(p.youtubeId ? { youtubeId: p.youtubeId } : {}),
+  ...(p.soundcloudId ? { soundcloudId: p.soundcloudId } : {}),
 });
 
 function saveQueue(
@@ -1180,7 +1221,26 @@ function readSavedQueue(): { items: Playable[]; queueIndex: number } | null {
     };
     const items: Playable[] = [];
     for (const p of parsed.items ?? []) {
-      if (p.youtubeId && p.title) {
+      if (!p?.title) continue;
+      // SoundCloud rows are rebuilt as SoundCloud tracks. They used to be
+      // dropped entirely, so a reload emptied the queue of every one of them.
+      const scId = p.soundcloudId ??
+        (p.source === "soundcloud" ? p.id.replace(/^sc:/, "") : undefined);
+      if (p.source === "soundcloud" && scId) {
+        items.push({
+          id: p.id || `sc:${scId}`,
+          source: "soundcloud",
+          soundcloudId: scId,
+          title: p.title,
+          artistName: p.artistName ?? "",
+          albumName: "",
+          coverUrl: p.coverUrl ?? "",
+          duration: p.duration ?? 0,
+          audioUrl: SOUNDCLOUD_RESOLVE_MARKER,
+        } as Playable);
+        continue;
+      }
+      if (p.youtubeId) {
         items.push({
           id: p.id,
           source: "youtube",
