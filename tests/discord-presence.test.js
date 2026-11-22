@@ -1,5 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { Window } from "happy-dom";
+import { readSource } from "./helpers/tailwind-css.js";
 
 /**
  * Discord Rich Presence foundation.
@@ -148,5 +149,40 @@ describe("discord presence — renderer contract", () => {
     expect(renderer.discordPresenceSupported()).toBe(false);
     expect(renderer.pushDiscordPresence(TRACK)).toBe(false);
     expect(await renderer.checkDiscordPresenceAvailable()).toBe(false);
+  });
+
+  test("availability is asked once and shared by both callers", async () => {
+    // The settings row and the publisher both ask. One IPC round trip, not one
+    // per mount — the answer is an environment fact that cannot change.
+    let calls = 0;
+    win.synqDesktop = {
+      isDesktop: true,
+      presence: {
+        isAvailable: async () => {
+          calls += 1;
+          return true;
+        },
+        set: () => {},
+      },
+    };
+    expect(await renderer.checkDiscordPresenceAvailable()).toBe(true);
+    expect(await renderer.checkDiscordPresenceAvailable()).toBe(true);
+    expect(calls).toBe(1);
+    delete win.synqDesktop;
+  });
+});
+
+describe("discord presence — the socket is replaceable", () => {
+  test("a closed pipe is dropped so presence can come back", () => {
+    // Discord quitting closes the pipe. Keeping the dead socket meant every
+    // later publish wrote into nothing and presence stayed gone until restart.
+    const source = readSource("electron/discord-presence.cjs");
+    expect(source).toMatch(/candidate\.once\("close"/);
+    const close = source.slice(
+      source.indexOf('candidate.once("close"'),
+      source.indexOf('candidate.once("close"') + 500,
+    );
+    expect(close).toMatch(/socket = null/);
+    expect(close).toMatch(/scheduleRetry\(\)/);
   });
 });

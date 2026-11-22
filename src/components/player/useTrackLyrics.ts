@@ -132,19 +132,18 @@ export function useTrackLyrics(
     setLoading(true);
   }, [enabled, key]);
 
-  // Word lyrics reset when the track changes, whatever the panel is doing.
+  // Word lyrics are per-track AND per-source, so one effect owns both resets.
+  //
+  // It also has to clear `wordTriedRef`: that marker means "this track's
+  // NetEase lookup already ran". Switching to LRCLIB cleared the lines but left
+  // the marker behind, so switching back to Automatic for the same song found
+  // `wordTriedRef === key`, skipped the fetch, and left karaoke off until the
+  // next track.
   useEffect(() => {
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- reset when a new track loads
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- track or source changed
     setWordLines(null);
-  }, [key]);
-
-  // Switching to LRCLIB must drop NetEase lines already on screen, or the
-  // choice would only take effect on the next track.
-  useEffect(() => {
-    if (lyricsSource !== "lrclib") return;
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- the choice changed
-    setWordLines(null);
-  }, [lyricsSource]);
+    wordTriedRef.current = "";
+  }, [key, lyricsSource]);
 
   useEffect(() => {
     if (!enabled || !current) return;

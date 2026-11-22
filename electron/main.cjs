@@ -166,10 +166,14 @@ let downloads = null;
  * webContents identity AND the frame's actual app:// origin, so an injected
  * iframe or a redirected page cannot reach filesystem-writing operations.
  */
-function isTrustedDownloadSender(event) {
+function isTrustedAppSender(event) {
   if (!mainWindow || event.sender !== mainWindow.webContents) return false;
   const frameUrl = event.senderFrame?.url ?? "";
   return frameUrl.startsWith(`${APP_ORIGIN}/`) || frameUrl === APP_ORIGIN;
+}
+
+function isTrustedDownloadSender(event) {
+  return isTrustedAppSender(event);
 }
 
 function trustedDownloadHandler(operation) {
@@ -542,8 +546,13 @@ if (!app.requestSingleInstanceLock()) {
       clientId: process.env.SYNQ_DISCORD_CLIENT_ID || "",
       logger: console,
     });
-    ipcMain.handle("desktop:presence-available", () => presence.isEnabled());
-    ipcMain.on("desktop:presence", (_event, track) => {
+    // Same origin check as the download bridge: a page embedded in this window
+    // must not be able to write presence under the app's Discord identity.
+    ipcMain.handle("desktop:presence-available", (event) =>
+      isTrustedAppSender(event) ? presence.isEnabled() : false,
+    );
+    ipcMain.on("desktop:presence", (event, track) => {
+      if (!isTrustedAppSender(event)) return;
       if (track === null) {
         presence.clear();
         return;

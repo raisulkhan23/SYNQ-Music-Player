@@ -15,6 +15,8 @@ globalThis.window = win;
 globalThis.document = win.document;
 globalThis.localStorage = win.localStorage;
 
+import { readSource } from "./helpers/tailwind-css.js";
+
 const source = await import("../src/lib/lyricsSource.ts");
 
 beforeEach(() => {
@@ -40,6 +42,19 @@ describe("lyrics source preference", () => {
     expect(source.readLyricsSource()).toBe("auto");
     expect(source.isLyricsSource("spotify")).toBe(false);
     expect(source.isLyricsSource(null)).toBe(false);
+  });
+
+  test("switching sources re-arms the word-lyrics lookup", () => {
+    // `wordTriedRef` means "this track's NetEase lookup already ran". Leaving it
+    // set when the listener switched away and back meant karaoke stayed off for
+    // the rest of the song.
+    const hook = readSource("src/components/player/useTrackLyrics.ts");
+    const reset = hook.slice(
+      hook.indexOf("Word lyrics are per-track AND per-source"),
+      hook.indexOf("Word lyrics are per-track AND per-source") + 700,
+    );
+    expect(reset).toMatch(/wordTriedRef\.current = ""/);
+    expect(reset).toMatch(/\[key, lyricsSource\]/);
   });
 
   test("every selectable source has a label and a description", () => {

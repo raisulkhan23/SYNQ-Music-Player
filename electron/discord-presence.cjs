@@ -210,6 +210,16 @@ function createPresence({
         } catch {
           /* the handshake failed; the socket will emit close */
         }
+        // Discord quitting or restarting closes the pipe. Without this the
+        // module kept a dead socket forever: every later publish wrote into
+        // nothing and presence stayed gone until the app itself restarted.
+        candidate.once("close", () => {
+          if (socket !== candidate) return;
+          socket = null;
+          if (destroyed || !pending) return;
+          retries = 0;
+          scheduleRetry();
+        });
         if (pending) send(pending);
       }
       candidate.once("error", onError);

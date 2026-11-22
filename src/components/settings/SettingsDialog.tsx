@@ -139,20 +139,6 @@ type WallpaperLibraryEntry = StoredWallpaper & {
   kind: WallpaperKind;
 };
 
-const SHORTCUTS: [string, string][] = [
-  ["Space", "Play / pause"],
-  ["← / →", "Seek ±5s"],
-  ["↑ / ↓", "Volume"],
-  ["N / P", "Next / previous"],
-  ["S", "Shuffle"],
-  ["R", "Repeat"],
-  ["M", "Mute"],
-  ["Q", "Queue"],
-  ["F", "Full-screen player"],
-  ["L", "Like current song"],
-  ["/", "Search"],
-];
-
 const FOCUS_LAYOUTS = [
   { id: "off", name: "No session", detail: "Standard navigation" },
   { id: "study", name: "Study", detail: "Wide and calm" },
@@ -264,7 +250,9 @@ export function SettingsDialog({
   const discordPresence = usePlayerStore((s) => s.discordPresence);
   const toggleDiscordPresence = usePlayerStore((s) => s.toggleDiscordPresence);
   // Only the shell knows whether SYNQ_DISCORD_CLIENT_ID was configured.
-  const [discordAvailable, setDiscordAvailable] = useState(false);
+  // `null` is "not answered yet": rendering it as "not configured" made the row
+  // flash a permanent-looking verdict for the first frame of every open.
+  const [discordAvailable, setDiscordAvailable] = useState<boolean | null>(null);
   useEffect(() => {
     let cancelled = false;
     void checkDiscordPresenceAvailable().then((ok) => {
@@ -1866,12 +1854,14 @@ export function SettingsDialog({
                 <ToggleRow
                   label="Discord Rich Presence"
                   description={
-                    discordAvailable
-                      ? "Show what you're listening to on your Discord profile"
-                      : "Not configured — set SYNQ_DISCORD_CLIENT_ID in the desktop app's environment"
+                    discordAvailable === null
+                      ? "Checking…"
+                      : discordAvailable
+                        ? "Show what you're listening to on your Discord profile"
+                        : "Not configured — set SYNQ_DISCORD_CLIENT_ID in the desktop app's environment"
                   }
                   on={discordPresence}
-                  disabled={!discordAvailable}
+                  disabled={discordAvailable !== true}
                   onToggle={() => {
                     toggleDiscordPresence();
                     toast(
@@ -1890,34 +1880,39 @@ export function SettingsDialog({
                 <p className="text-xs text-muted-foreground">
                   {LYRICS_SOURCE_META[lyricsSource].description}
                 </p>
-                <div
-                  role="radiogroup"
-                  aria-label="Lyrics source"
-                  className="mt-2 flex gap-1 rounded-lg border border-white/10 bg-white/[0.02] p-1"
-                >
+                {/* Native radios under the segmented styling: `role="radio"`
+                    buttons needed their own arrow-key handling and tab-stop
+                    management to be usable, which is exactly what an
+                    <input type="radio"> group gives for free. */}
+                <fieldset className="mt-2 flex gap-1 rounded-lg border border-white/10 bg-white/[0.02] p-1">
+                  <legend className="sr-only">Lyrics source</legend>
                   {LYRICS_SOURCES.map((id) => (
-                    <button
+                    <label
                       key={id}
-                      type="button"
-                      role="radio"
-                      aria-checked={lyricsSource === id}
-                      onClick={() => {
-                        setLyricsSource(id);
-                        toast(
-                          `Lyrics: ${LYRICS_SOURCE_META[id].label.toLowerCase()}`,
-                        );
-                      }}
                       className={cn(
-                        "flex-1 rounded-md px-2 py-1.5 text-xs font-semibold transition-colors",
+                        "flex-1 cursor-pointer rounded-md px-2 py-1.5 text-center text-xs font-semibold transition-colors has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-white/40",
                         lyricsSource === id
                           ? "bg-[rgb(var(--tint))] text-black"
                           : "text-muted-foreground hover:bg-white/[0.05] hover:text-foreground",
                       )}
                     >
+                      <input
+                        type="radio"
+                        name="lyrics-source"
+                        value={id}
+                        checked={lyricsSource === id}
+                        onChange={() => {
+                          setLyricsSource(id);
+                          toast(
+                            `Lyrics: ${LYRICS_SOURCE_META[id].label.toLowerCase()}`,
+                          );
+                        }}
+                        className="sr-only"
+                      />
                       {LYRICS_SOURCE_META[id].label}
-                    </button>
+                    </label>
                   ))}
-                </div>
+                </fieldset>
               </div>
               <button
                 type="button"
