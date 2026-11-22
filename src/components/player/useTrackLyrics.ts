@@ -89,6 +89,9 @@ export function useTrackLyrics(
 ): UseTrackLyrics {
   const current = usePlayerStore((s) => s.current);
   const currentTime = usePlayerStore((s) => s.currentTime);
+  // Which pipeline the listener chose. "lrclib" means NetEase is never
+  // contacted; "netease" fetches word timings even before the panel opens.
+  const lyricsSource = usePlayerStore((s) => s.lyricsSource);
   const fetchLyrics = useAction(api.lyrics.fetchLyrics);
   const fetchWordLyrics = useAction(api.wordLyrics.fetchWordLyrics);
 
@@ -130,6 +133,14 @@ export function useTrackLyrics(
     setWordLines(null);
   }, [key]);
 
+  // Switching to LRCLIB must drop NetEase lines already on screen, or the
+  // choice would only take effect on the next track.
+  useEffect(() => {
+    if (lyricsSource !== "lrclib") return;
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- the choice changed
+    setWordLines(null);
+  }, [lyricsSource]);
+
   useEffect(() => {
     if (!enabled || !current) return;
     let cancelled = false;
@@ -165,7 +176,12 @@ export function useTrackLyrics(
   // karaoke layer is the sole consumer). A null result is final for this
   // track — the per-line lyrics stay, karaoke simply never lights up.
   useEffect(() => {
-    if (!enabled || !panelOpen || !current) return;
+    if (!enabled || !current) return;
+    // LRCLIB-only: never contact NetEase.
+    if (lyricsSource === "lrclib") return;
+    // Otherwise the karaoke layer is only worth its request when it will be
+    // used — unless the listener explicitly asked NetEase to lead.
+    if (!panelOpen && lyricsSource !== "netease") return;
     if (wordLines !== null || wordTriedRef.current === key) return;
     wordTriedRef.current = key;
     let cancelled = false;
@@ -186,7 +202,7 @@ export function useTrackLyrics(
       cancelled = true;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [enabled, panelOpen, key, fetchWordLyrics]);
+  }, [enabled, panelOpen, key, lyricsSource, fetchWordLyrics]);
 
   // Word-timed lines REPLACE per-line lyrics when present: one consistent
   // line set for every consumer (the karaoke fill, the active-line search and

@@ -44,7 +44,7 @@ beforeEach(() => {
 describe("global media keys (main process)", () => {
   test("the default is OFF — nothing is captured from other applications", () => {
     const sent = [];
-    const result = mediaKeys.apply(active, (a) => sent.push(a), false);
+    const result = mediaKeys.setEnabled(active, (a) => sent.push(a), false);
     expect(result.registered).toBe(false);
     expect(active.handlers.size).toBe(0);
     expect(sent).toEqual([]);
@@ -52,7 +52,7 @@ describe("global media keys (main process)", () => {
 
   test("enabling registers every media key and routes it to the renderer", () => {
     const sent = [];
-    const result = mediaKeys.apply(active, (a) => sent.push(a), true);
+    const result = mediaKeys.setEnabled(active, (a) => sent.push(a), true);
     expect(result.registered).toBe(true);
     expect(result.failures).toEqual([]);
     expect([...active.handlers.keys()].sort()).toEqual(
@@ -67,7 +67,7 @@ describe("global media keys (main process)", () => {
 
   test("a key another app already owns is reported, not fought over", () => {
     active = fakeShortcut({ refuse: ["MediaPlayPause"] });
-    const result = mediaKeys.apply(active, () => {}, true);
+    const result = mediaKeys.setEnabled(active, () => {}, true);
     expect(result.registered).toBe(true);
     expect(result.failures).toEqual(["play-pause"]);
     // The rest still work.
@@ -75,19 +75,19 @@ describe("global media keys (main process)", () => {
   });
 
   test("turning it off, or quitting, releases every accelerator", () => {
-    mediaKeys.apply(active, () => {}, true);
+    mediaKeys.setEnabled(active, () => {}, true);
     expect(active.handlers.size).toBe(4);
     mediaKeys.unregister(active);
     expect(active.handlers.size).toBe(0);
 
     // …and re-enabling still works afterwards.
-    const again = mediaKeys.apply(active, () => {}, true);
+    const again = mediaKeys.setEnabled(active, () => {}, true);
     expect(again.registered).toBe(true);
     expect(active.handlers.size).toBe(4);
   });
 
   test("a throwing send never takes the shortcut host down", () => {
-    mediaKeys.apply(
+    mediaKeys.setEnabled(
       active,
       () => {
         throw new Error("window is gone");

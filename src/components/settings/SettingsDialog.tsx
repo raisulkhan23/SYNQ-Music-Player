@@ -16,6 +16,11 @@ import { Separator } from "@/components/ui/separator";
 import { Slider } from "@/components/ui/slider";
 import { isDesktopShell } from "@/lib/pwa";
 import {
+  LYRICS_SOURCES,
+  LYRICS_SOURCE_META,
+} from "@/lib/lyricsSource";
+import { checkDiscordPresenceAvailable } from "@/lib/discordPresence";
+import {
   FONT_SCALE_STEP,
   MAX_FONT_SCALE,
   MAX_PANEL_RADIUS,
@@ -253,6 +258,21 @@ export function SettingsDialog({
   const toggleDesktopMediaKeys = usePlayerStore(
     (s) => s.toggleDesktopMediaKeys,
   );
+  const lyricsSource = usePlayerStore((s) => s.lyricsSource);
+  const setLyricsSource = usePlayerStore((s) => s.setLyricsSource);
+  const discordPresence = usePlayerStore((s) => s.discordPresence);
+  const toggleDiscordPresence = usePlayerStore((s) => s.toggleDiscordPresence);
+  // Only the shell knows whether SYNQ_DISCORD_CLIENT_ID was configured.
+  const [discordAvailable, setDiscordAvailable] = useState(false);
+  useEffect(() => {
+    let cancelled = false;
+    void checkDiscordPresenceAvailable().then((ok) => {
+      if (!cancelled) setDiscordAvailable(ok);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
   const resetInterfacePreferences = usePlayerStore(
     (s) => s.resetInterfacePreferences,
   );
@@ -1841,6 +1861,62 @@ export function SettingsDialog({
                   }}
                 />
               ) : null}
+              {isDesktopShell() ? (
+                <ToggleRow
+                  label="Discord Rich Presence"
+                  description={
+                    discordAvailable
+                      ? "Show what you're listening to on your Discord profile"
+                      : "Not configured — set SYNQ_DISCORD_CLIENT_ID in the desktop app's environment"
+                  }
+                  on={discordPresence}
+                  onToggle={() => {
+                    toggleDiscordPresence();
+                    toast(
+                      discordPresence
+                        ? "Discord presence off"
+                        : "Discord presence on",
+                    );
+                  }}
+                />
+              ) : null}
+              {/* Lyrics source — melo's lyrics_source. The two pipelines are
+                  genuinely different (line timings vs NetEase word timings),
+                  so the choice is described by what it does, not by a brand. */}
+              <div className="rounded-xl border border-white/[0.07] bg-white/[0.03] px-3 py-2.5">
+                <p className="text-sm font-medium">Lyrics source</p>
+                <p className="text-xs text-muted-foreground">
+                  {LYRICS_SOURCE_META[lyricsSource].description}
+                </p>
+                <div
+                  role="radiogroup"
+                  aria-label="Lyrics source"
+                  className="mt-2 flex gap-1 rounded-lg border border-white/10 bg-white/[0.02] p-1"
+                >
+                  {LYRICS_SOURCES.map((id) => (
+                    <button
+                      key={id}
+                      type="button"
+                      role="radio"
+                      aria-checked={lyricsSource === id}
+                      onClick={() => {
+                        setLyricsSource(id);
+                        toast(
+                          `Lyrics: ${LYRICS_SOURCE_META[id].label.toLowerCase()}`,
+                        );
+                      }}
+                      className={cn(
+                        "flex-1 rounded-md px-2 py-1.5 text-xs font-semibold transition-colors",
+                        lyricsSource === id
+                          ? "bg-[rgb(var(--tint))] text-black"
+                          : "text-muted-foreground hover:bg-white/[0.05] hover:text-foreground",
+                      )}
+                    >
+                      {LYRICS_SOURCE_META[id].label}
+                    </button>
+                  ))}
+                </div>
+              </div>
               <button
                 type="button"
                 onClick={resetVisualPreferences}

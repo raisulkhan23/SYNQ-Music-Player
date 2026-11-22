@@ -102,6 +102,17 @@ contextBridge.exposeInMainWorld(
       };
     },
 
+    // --- Discord Rich Presence ---------------------------------------------
+    // `isAvailable` is the shell's own answer about whether a client id was
+    // configured; the renderer never guesses. `set(null)` clears presence.
+    presence: Object.freeze({
+      isAvailable: () => ipcRenderer.invoke("desktop:presence-available"),
+      set: (track) => {
+        if (track !== null && typeof track !== "object") return;
+        ipcRenderer.send("desktop:presence", track);
+      },
+    }),
+
     // --- Tray ---------------------------------------------------------------
     minimizeToTray: (enable) => {
       ipcRenderer.send("desktop:minimize-to-tray", Boolean(enable));

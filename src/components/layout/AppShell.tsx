@@ -20,6 +20,7 @@ import { useIntroTrim } from "@/components/player/useIntroTrim";
 import { Sidebar } from "@/components/layout/Sidebar";
 import { TopBar } from "@/components/shell/TopBar";
 import { DesktopMediaKeys } from "@/components/player/DesktopMediaKeys";
+import { DiscordPresence } from "@/components/player/DiscordPresence";
 import { RightPanel } from "@/components/shell/RightPanel";
 import { useShellStore } from "@/lib/shell";
 import { MobileMoreMenu } from "@/components/layout/MobileMoreMenu";
@@ -886,6 +887,9 @@ export function AppShell() {
       {/* Desktop-only: forwards the global-media-keys preference to the shell
           and routes the keys it delivers onto the player store. Renders null. */}
       <DesktopMediaKeys />
+      {/* Desktop-only: publishes the current track to Discord when enabled and
+          the shell was configured with a client id. Renders null. */}
+      <DiscordPresence />
 
       <div className="flex min-h-0 min-w-0 flex-1">
       <Sidebar />

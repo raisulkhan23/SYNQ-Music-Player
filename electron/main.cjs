@@ -37,6 +37,7 @@ const { pathToFileURL } = require("node:url");
 const oauth = require("./oauth-deep-link.cjs");
 const tray = require("./tray.cjs");
 const mediaKeys = require("./media-keys.cjs");
+const discord = require("./discord-presence.cjs");
 const {
   NativeDownloadStore,
   handleMediaRequest,
@@ -517,7 +518,7 @@ if (!app.requestSingleInstanceLock()) {
     // every other application, so only the renderer's explicit choice enables
     // it — and a key another app already owns is reported, not fought over.
     ipcMain.on("desktop:media-keys", (_event, enable) => {
-      const result = mediaKeys.apply(
+      const result = mediaKeys.setEnabled(
         globalShortcut,
         (action) => {
           if (mainWindow && !mainWindow.isDestroyed()) {
@@ -533,6 +534,27 @@ if (!app.requestSingleInstanceLock()) {
         );
       }
     });
+
+    // Discord Rich Presence. Inert unless SYNQ_DISCORD_CLIENT_ID is set — a
+    // presence needs an application id the owner registered, and inventing one
+    // would either fail or publish under someone else's app.
+    const presence = discord.createPresence({
+      clientId: process.env.SYNQ_DISCORD_CLIENT_ID || "",
+      logger: console,
+    });
+    ipcMain.handle("desktop:presence-available", () => presence.isEnabled());
+    ipcMain.on("desktop:presence", (_event, track) => {
+      if (track === null) {
+        presence.clear();
+        return;
+      }
+      // The payload is built HERE, from a validated track shape, so the
+      // renderer cannot inject an arbitrary Discord activity object.
+      const activity = discord.buildActivity(track, Date.now());
+      if (activity) presence.update(activity);
+      else presence.clear();
+    });
+    app.on("before-quit", () => presence.destroy());
 
     createWindow();
 

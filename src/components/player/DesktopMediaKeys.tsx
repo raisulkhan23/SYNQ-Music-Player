@@ -20,14 +20,24 @@ import {
 export function DesktopMediaKeys() {
   const enabled = usePlayerStore((s) => s.desktopMediaKeys);
 
+  // Apply the preference whenever it changes. Kept separate from the unmount
+  // cleanup below on purpose: a shared effect would run `false` as the cleanup
+  // of every toggle and then immediately `true`, unregistering and re-registering
+  // four global shortcuts to change nothing.
   useEffect(() => {
     setDesktopMediaKeysEnabled(enabled);
-    return () => {
-      // Releasing on unmount is unconditional: if this component goes away the
-      // keys must not stay captured by a window that stopped routing them.
-      setDesktopMediaKeysEnabled(false);
-    };
   }, [enabled]);
+
+  // Unmount only. A global shortcut outlives the component, so it must never
+  // stay captured by a window that stopped routing it.
+  useEffect(
+    () => () => {
+      // Block body: the helper reports success, and a cleanup must return
+      // nothing (React treats a returned value as a destructor).
+      setDesktopMediaKeysEnabled(false);
+    },
+    [],
+  );
 
   useEffect(
     () =>

@@ -36,7 +36,7 @@ let registered = false;
  * accelerator was refused, so the caller can log honestly instead of claiming
  * every key works.
  */
-function apply(globalShortcut, send, enabled) {
+function setEnabled(globalShortcut, send, enabled) {
   if (!globalShortcut) return { registered: false, failures: [] };
   if (!enabled) {
     unregister(globalShortcut);
@@ -76,4 +76,4 @@ function unregister(globalShortcut) {
   registered = false;
 }
 
-module.exports = { ACCELERATORS, apply, unregister };
+module.exports = { ACCELERATORS, setEnabled, unregister };

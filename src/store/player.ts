@@ -122,6 +122,11 @@ import {
 import { useAuthGate, type AuthIntent } from "@/store/authGate";
 import { useShellStore } from "@/lib/shell";
 import {
+  readLyricsSource,
+  LYRICS_SOURCE_KEY,
+  type LyricsSource,
+} from "@/lib/lyricsSource";
+import {
   applyInterfacePrefs,
   readInterfacePrefs,
   resetInterfacePrefs,
@@ -886,6 +891,15 @@ interface PlayerStore {
    */
   desktopMediaKeys: boolean;
   toggleDesktopMediaKeys: () => void;
+  /** Which lyric pipeline SYNQ contacts (melo's `lyrics_source`). */
+  lyricsSource: LyricsSource;
+  setLyricsSource: (source: LyricsSource) => void;
+  /**
+   * Desktop-only: publish the current track to Discord. Inert unless the shell
+   * was configured with SYNQ_DISCORD_CLIENT_ID.
+   */
+  discordPresence: boolean;
+  toggleDiscordPresence: () => void;
   toggleHideSidebarEmail: () => void;
 
   // queue history (previously played, most recent first)
@@ -5548,6 +5562,18 @@ export const usePlayerStore = create<PlayerStore>()((set, get) => {
         const next = !state.desktopMediaKeys;
         writeSetting("ss.desktopMediaKeys", next ? "1" : "0");
         return { desktopMediaKeys: next };
+      }),
+    lyricsSource: readLyricsSource(),
+    setLyricsSource: (source) => {
+      writeSetting(LYRICS_SOURCE_KEY, source);
+      set({ lyricsSource: source });
+    },
+    discordPresence: localStorage.getItem("ss.discordPresence") === "1",
+    toggleDiscordPresence: () =>
+      set((state) => {
+        const next = !state.discordPresence;
+        writeSetting("ss.discordPresence", next ? "1" : "0");
+        return { discordPresence: next };
       }),
     resetInterfacePreferences: () => {
       const next = resetInterfacePrefs();
