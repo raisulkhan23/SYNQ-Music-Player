@@ -227,10 +227,23 @@ const resolveYoutubeStream = async (
         net?.effectiveType === "2g" ||
         net?.effectiveType === "slow-2g" ||
         net?.effectiveType === "3g";
-      const res = await ytResolveClient.action(api.youtube.resolveStream, {
-        videoId,
-        quality: slow ? "low" : "high",
-      });
+      // The action has no timeout of its own, and `firstResolved` waits for
+      // EVERY branch before it will report "no stream". A Convex action that
+      // never answers therefore held the verdict open for ever. Bound it here
+      // so the resolver can always conclude and the caller can move on.
+      type StreamUrl = { url?: string } | null;
+      const res = await Promise.race<StreamUrl>([
+        ytResolveClient
+          .action(api.youtube.resolveStream, {
+            videoId,
+            quality: slow ? "low" : "high",
+          })
+          .then((r) => r as StreamUrl)
+          .catch(() => null),
+        new Promise<StreamUrl>((resolve) =>
+          setTimeout(() => resolve(null), 4_000),
+        ),
+      ]);
       if (res?.url) return `${audioProxyBase}?u=${encodeURIComponent(res.url)}`;
       return null;
     } catch {
@@ -4033,6 +4046,19 @@ export const usePlayerStore = create<PlayerStore>()((set, get) => {
       // silently degraded to a cut. Asking for a crossfade now routes playback
       // the same way an effect preset already did.
       const wantDeckEngine = wantFilter || get().crossfade > 0 || get().gapless;
+      // Gapless and crossfade are about the hand-off to the NEXT track, so they
+      // must not spend the first play's silence on a stream lookup. Measured
+      // here: 8.7s of buffering with no sound, and the URL that finally
+      // arrived was the instance's own slow proxy. A cold track starts on the
+      // embed now, and the resolve still runs so the deck has a URL cached by
+      // the time a hand-off is actually due (`prefetchTrack` warms it too).
+      // EQ is different: Web Audio cannot tap the cross-origin IFrame, so an
+      // active effect still requires the deck up front.
+      const deckHasStream =
+        wantFilter || (!!track.youtubeId && !!getCachedStream(track.youtubeId));
+      if (!deckHasStream && track.youtubeId) {
+        void ytResolve(track.youtubeId).catch(() => undefined);
+      }
       // The decks need a RUNNING AudioContext before a blend is possible, and
       // the context is only ever created lazily. Build it here, inside the
       // gesture that started playback, so a crossfade is not permanently
@@ -4041,7 +4067,7 @@ export const usePlayerStore = create<PlayerStore>()((set, get) => {
       // Mobile browsers are much more likely to keep a mounted HTML audio
       // element alive when the tab is minimized than a YouTube IFrame. The
       // resolver still falls back to the IFrame if the stream is unavailable.
-      if (wantDeckEngine && track.youtubeId) {
+      if (wantDeckEngine && deckHasStream && track.youtubeId) {
         const videoId = track.youtubeId;
         // Resolve the stream FIRST and play it on the decks. Do NOT start the
         // YouTube IFrame alongside it "so effects never delay the first sound":

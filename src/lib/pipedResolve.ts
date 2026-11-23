@@ -175,6 +175,23 @@ export async function resolveViaPiped(
     // Cancelled between instances: stop before starting another request.
     if (signal?.aborted) break;
 
+    let data: {
+      audioStreams?: { url: string; bitrate?: number; mimeType?: string }[];
+      videoStreams?: {
+        url: string;
+        quality?: string;
+        videoOnly?: boolean;
+        mimeType?: string;
+      }[];
+    } & { proxyUrl?: string };
+    // The timeout covers the BODY too, not just the headers.
+    //
+    // It used to be cleared the moment `fetch` resolved, and the JSON was read
+    // afterwards with no deadline at all. An instance that answered headers
+    // and then dribbled its body was therefore unbounded: measured 8.7s against
+    // an 8s budget, with the per-instance 4s already spent. Since the player
+    // waits for this before it can start a deck track, that unbounded read IS
+    // the cold-start silence.
     let res: Response;
     try {
       const ctrl = new AbortController();
@@ -189,38 +206,23 @@ export async function resolveViaPiped(
         res = await fetch(`${base}/streams/${videoId}`, {
           signal: ctrl.signal,
         });
+        if (!res.ok) {
+          failures.push({ instance: host, detail: `HTTP ${res.status}` });
+          continue;
+        }
+        data = (await res.json()) as typeof data;
       } finally {
         clearTimeout(timer);
         signal?.removeEventListener("abort", onOuterAbort);
       }
     } catch (err) {
-      // A network error, a DNS failure, an aborted timeout, or a CORS block —
-      // all indistinguishable from here, and all "this instance is no use".
+      // A network error, a DNS failure, an aborted timeout, a CORS block or a
+      // body that never finished — all indistinguishable from here, and all
+      // "this instance is no use".
       failures.push({
         instance: host,
         detail: err instanceof Error ? err.message : "network error",
       });
-      continue;
-    }
-
-    if (!res.ok) {
-      failures.push({ instance: host, detail: `HTTP ${res.status}` });
-      continue;
-    }
-
-    let data: {
-      audioStreams?: { url: string; bitrate?: number; mimeType?: string }[];
-      videoStreams?: {
-        url: string;
-        quality?: string;
-        videoOnly?: boolean;
-        mimeType?: string;
-      }[];
-    } & { proxyUrl?: string };
-    try {
-      data = (await res.json()) as typeof data;
-    } catch {
-      failures.push({ instance: host, detail: "malformed JSON" });
       continue;
     }
 
