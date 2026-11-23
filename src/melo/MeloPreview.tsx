@@ -5,6 +5,7 @@ import {
   useRef,
   useState,
   useSyncExternalStore,
+  type CSSProperties,
 } from "react";
 import { useAction, useConvexAuth, useMutation, useQuery } from "convex/react";
 import { useNavigate } from "react-router";
@@ -51,8 +52,12 @@ import { useAuthGate } from "@/store/authGate";
 import type { Playable } from "@/lib/playable";
 import { useShellStore } from "@/lib/shell";
 import { useTrackLyrics } from "@/components/player/useTrackLyrics";
-import { LYRICS_SOURCES, LYRICS_SOURCE_META } from "@/lib/lyricsSource";
-import { ANIMATION_LEVELS, ANIMATION_LEVEL_META } from "@/lib/motion";
+import {
+  getWallpaperKey,
+  getWallpaperUrl,
+  saveWallpaperLibraryFile,
+  wallpaperMarker,
+} from "@/lib/wallpaperStorage";
 import { buildTrackShareUrl } from "@/lib/shareLink";
 import { downloadTargetId } from "@/lib/downloadAuth";
 import { requestAuthorizedDownload } from "@/lib/authorizedDownload";
@@ -95,6 +100,11 @@ import {
   type MeloToast as ToastEntry,
 } from "./MeloModal";
 import { MeloAudioSheet, type MeloAudioTab } from "./MeloAudio";
+import {
+  MeloSettingsSheet,
+  type MeloBannerPrefs,
+  type MeloSettingsCategory,
+} from "./MeloSettings";
 import "./melo.css";
 
 /**
@@ -404,6 +414,37 @@ function buildTrackMenuItems(args: {
   ];
 }
 
+/** The shell paints itself from `--m-accent`; these are the tints SYNQ's
+ * accent setting already offers, expressed as the space-separated RGB triples
+ * the token expects. "auto" falls back to the shell's brass until a track
+ * palette arrives. */
+const ACCENT_RGB: Record<string, string> = {
+  auto: "214 197 160",
+  lime: "203 244 143",
+  violet: "167 139 250",
+  blue: "96 165 250",
+  rose: "251 113 133",
+  amber: "251 191 36",
+  teal: "45 212 191",
+  orange: "251 146 60",
+};
+
+function clampPref(raw: string | null, fallback: number, min: number, max: number) {
+  if (raw === null) return fallback;
+  const value = Number(raw);
+  if (!Number.isFinite(value)) return fallback;
+  return Math.min(max, Math.max(min, value));
+}
+
+/** Melo's background-media row drives SYNQ's wallpaper: the same stored file,
+ * opacity and blur the main shell reads, so both surfaces agree after reload. */
+function readBannerPrefs(): MeloBannerPrefs {
+  return {
+    opacity: clampPref(localStorage.getItem("ss.wallpaperOpacity"), 100, 20, 100),
+    blur: clampPref(localStorage.getItem("ss.wallpaperBlurAmount"), 0, 0, 40),
+  };
+}
+
 export default function MeloPreview() {
   const navigate = useNavigate();
 
@@ -441,18 +482,17 @@ export default function MeloPreview() {
   const removeFromQueue = usePlayerStore((s) => s.removeFromQueue);
   const clearQueue = usePlayerStore((s) => s.clearQueue);
 
-  const themeMode = usePlayerStore((s) => s.themeMode);
-  const setThemeMode = usePlayerStore((s) => s.setThemeMode);
-  const performanceMode = usePlayerStore((s) => s.performanceMode);
-  const togglePerformanceMode = usePlayerStore((s) => s.togglePerformanceMode);
-  const animationLevel = usePlayerStore((s) => s.animationLevel);
-  const setAnimationLevel = usePlayerStore((s) => s.setAnimationLevel);
   const lyricsSource = usePlayerStore((s) => s.lyricsSource);
   const setLyricsSource = usePlayerStore((s) => s.setLyricsSource);
-  const discordPresence = usePlayerStore((s) => s.discordPresence);
-  const toggleDiscordPresence = usePlayerStore((s) => s.toggleDiscordPresence);
-
   const setSearchSource = useShellStore((s) => s.setSearchSource);
+  const accentTheme = usePlayerStore((s) => s.accentTheme);
+  const wallpaper = usePlayerStore((s) => s.wallpaper);
+  const wallpaperRef = usePlayerStore((s) => s.wallpaperRef);
+  const wallpaperType = usePlayerStore((s) => s.wallpaperType);
+  const setWallpaper = usePlayerStore((s) => s.setWallpaper);
+  const setWallpaperSessionOnly = usePlayerStore(
+    (s) => s.setWallpaperSessionOnly,
+  );
 
   const { isAuthenticated } = useConvexAuth();
   const playlists = useQuery(api.playlists.myPlaylists) as
@@ -475,6 +515,11 @@ export default function MeloPreview() {
   // page. The sheet is mounted per open, so it always starts on the tab that
   // asked for it and re-reads the engine's failure flag.
   const [audioTab, setAudioTab] = useState<MeloAudioTab | null>(null);
+  // Settings follows the same model: mounted per open, starting on the
+  // category that asked for it, closed back to the shell you came from.
+  const [settingsCategory, setSettingsCategory] =
+    useState<MeloSettingsCategory | null>(null);
+  const [bannerPrefs, setBannerPrefsState] = useState(readBannerPrefs);
 
   // The menu's contents are built when it opens, not on every render: they
   // depend on the row's liked state and the moment's queue position, and a
@@ -513,6 +558,56 @@ export default function MeloPreview() {
       setToasts((list) => list.filter((entry) => entry.id !== id));
     }, 4200);
   }, []);
+
+  // Wallpapers picked in an earlier session are persisted as an IndexedDB
+  // marker, not a URL, so the runtime slot has to be re-resolved on entry.
+  useEffect(() => {
+    const key = getWallpaperKey(wallpaperRef);
+    if (!key || wallpaper) return;
+    let alive = true;
+    void getWallpaperUrl(key)
+      .then((url) => {
+        if (alive && url) setWallpaperSessionOnly(url, wallpaperType);
+      })
+      .catch(() => undefined);
+    return () => {
+      alive = false;
+    };
+  }, [wallpaperRef, wallpaper, wallpaperType, setWallpaperSessionOnly]);
+
+  const setBannerPrefs = useCallback((patch: Partial<MeloBannerPrefs>) => {
+    setBannerPrefsState((previous) => {
+      const next = { ...previous, ...patch };
+      localStorage.setItem("ss.wallpaperOpacity", String(next.opacity));
+      localStorage.setItem("ss.wallpaperBlurAmount", String(next.blur));
+      return next;
+    });
+  }, []);
+
+  const chooseWallpaper = useCallback(
+    async (file: File) => {
+      try {
+        const record = await saveWallpaperLibraryFile(file);
+        const url = await getWallpaperUrl(record.key);
+        if (!url) throw new Error("wallpaper url unavailable");
+        setWallpaper(
+          url,
+          record.type.startsWith("video/") ? "video" : "image",
+          wallpaperMarker(record.key),
+        );
+        localStorage.setItem("ss.wallpaperEnabled", "1");
+        pushToast("Background media updated", "success");
+      } catch {
+        pushToast("That image could not be stored", "error");
+      }
+    },
+    [pushToast, setWallpaper],
+  );
+
+  const clearWallpaper = useCallback(() => {
+    setWallpaper(null);
+    pushToast("Background media removed", "info");
+  }, [pushToast, setWallpaper]);
 
   const { lines, activeIndex, loading: lyricsLoading } = useTrackLyrics(
     true,
@@ -1001,7 +1096,22 @@ export default function MeloPreview() {
                   : "Make SYNQ yours";
 
   return (
-    <div className="melo-app">
+    <div
+      className="melo-app"
+      data-wallpaper={wallpaper ? "on" : undefined}
+      style={
+        {
+          "--m-accent": ACCENT_RGB[accentTheme] ?? ACCENT_RGB.auto,
+          ...(wallpaper
+            ? {
+                "--melo-wallpaper": `url("${wallpaper}")`,
+                "--melo-wallpaper-opacity": String(bannerPrefs.opacity / 100),
+                "--melo-wallpaper-blur": `${bannerPrefs.blur}px`,
+              }
+            : {}),
+        } as CSSProperties
+      }
+    >
       {/* ---------- titlebar ---------- */}
       <div className="melo-titlebar">
         <div className="melo-titlebar-logo">
@@ -1143,13 +1253,11 @@ export default function MeloPreview() {
           <div className="melo-rail-spacer" />
           <button
             type="button"
-            className={`melo-rail-item${view === "settings" && !detail ? " active" : ""}`}
+            className={`melo-rail-item${settingsCategory ? " active" : ""}`}
             title="Settings"
             aria-label="Settings"
-            onClick={() => {
-              setView("settings");
-              setDetailStack([]);
-            }}
+            aria-haspopup="dialog"
+            onClick={() => setSettingsCategory("interface")}
           >
             <Settings size={20} />
           </button>
@@ -1565,160 +1673,6 @@ export default function MeloPreview() {
                 />
               )}
 
-              {view === "settings" && (
-                <div className="melo-settings">
-                  <div
-                    className="melo-view-head"
-                    style={{ padding: "14px 10px 6px" }}
-                  >
-                    <div>
-                      <h2>Settings</h2>
-                      <span className="melo-view-sub">Make SYNQ yours</span>
-                    </div>
-                  </div>
-
-                  <div className="melo-settings-group">
-                    <h3>Appearance</h3>
-                    <div className="melo-setting">
-                      <div className="melo-setting-text">
-                        <strong>Theme mode</strong>
-                        <span>Dark, light, or follow the system</span>
-                      </div>
-                      <div className="melo-seg">
-                        {(["dark", "light", "system"] as const).map((mode) => (
-                          <button
-                            key={mode}
-                            type="button"
-                            className={themeMode === mode ? "on" : ""}
-                            onClick={() => setThemeMode(mode)}
-                          >
-                            {mode[0].toUpperCase() + mode.slice(1)}
-                          </button>
-                        ))}
-                      </div>
-                    </div>
-                    <div className="melo-setting">
-                      <div className="melo-setting-text">
-                        <strong>Performance mode</strong>
-                        <span>Turn off the expensive visual effects</span>
-                      </div>
-                      <button
-                        type="button"
-                        className={`melo-switch${performanceMode ? " on" : ""}`}
-                        role="switch"
-                        aria-checked={performanceMode}
-                        aria-label="Performance mode"
-                        onClick={togglePerformanceMode}
-                      />
-                    </div>
-                    <div className="melo-setting">
-                      <div className="melo-setting-text">
-                        <strong>Motion</strong>
-                        <span>Full, reduced, or off</span>
-                      </div>
-                      <div className="melo-seg">
-                        {ANIMATION_LEVELS.map((level) => (
-                          <button
-                            key={level}
-                            type="button"
-                            className={animationLevel === level ? "on" : ""}
-                            onClick={() => setAnimationLevel(level)}
-                          >
-                            {ANIMATION_LEVEL_META[level].label}
-                          </button>
-                        ))}
-                      </div>
-                    </div>
-                  </div>
-
-                  <div className="melo-settings-group">
-                    <h3>Lyrics</h3>
-                    <div className="melo-setting">
-                      <div className="melo-setting-text">
-                        <strong>Lyrics source</strong>
-                        <span>{LYRICS_SOURCE_META[lyricsSource].description}</span>
-                      </div>
-                      <div className="melo-seg">
-                        {LYRICS_SOURCES.map((id) => (
-                          <button
-                            key={id}
-                            type="button"
-                            className={lyricsSource === id ? "on" : ""}
-                            onClick={() => setLyricsSource(id)}
-                          >
-                            {LYRICS_SOURCE_META[id].label}
-                          </button>
-                        ))}
-                      </div>
-                    </div>
-                    <div className="melo-setting">
-                      <div className="melo-setting-text">
-                        <strong>More lyric options</strong>
-                        <span>See each source's trade-off before choosing</span>
-                      </div>
-                      <button
-                        type="button"
-                        className="melo-pill"
-                        onClick={() => setDialog({ kind: "lyrics" })}
-                      >
-                        Open
-                      </button>
-                    </div>
-                  </div>
-
-                  <div className="melo-settings-group">
-                    <h3>Integrations</h3>
-                    <div className="melo-setting">
-                      <div className="melo-setting-text">
-                        <strong>Discord Rich Presence</strong>
-                        <span>Show what you&apos;re listening to on your profile</span>
-                      </div>
-                      <button
-                        type="button"
-                        className={`melo-switch${discordPresence ? " on" : ""}`}
-                        role="switch"
-                        aria-checked={discordPresence}
-                        aria-label="Discord Rich Presence"
-                        onClick={toggleDiscordPresence}
-                      />
-                    </div>
-                  </div>
-
-                  <div className="melo-settings-group">
-                    <h3>Shortcuts</h3>
-                    <div className="melo-setting">
-                      <div className="melo-setting-text">
-                        <strong>Keyboard shortcuts</strong>
-                        <span>Every binding, and what it does</span>
-                      </div>
-                      <button
-                        type="button"
-                        className="melo-pill"
-                        onClick={() => setDialog({ kind: "shortcuts" })}
-                      >
-                        Open
-                      </button>
-                    </div>
-                  </div>
-
-                  <div className="melo-settings-group">
-                    <h3>Advanced</h3>
-                    <div className="melo-setting">
-                      <div className="melo-setting-text">
-                        <strong>Full SYNQ settings</strong>
-                        <span>EQ, imports, storage, downloads and everything else</span>
-                      </div>
-                      <button
-                        type="button"
-                        className="melo-pill"
-                        onClick={() => navigate("/settings")}
-                      >
-                        Open
-                      </button>
-                    </div>
-                  </div>
-                </div>
-              )}
             </>
           )}
         </main>
@@ -2146,16 +2100,31 @@ export default function MeloPreview() {
         />
       ) : null}
 
-      {dialog?.kind === "shortcuts" ? (
-        <ShortcutsDialog open onClose={() => setDialog(null)} />
-      ) : null}
-
       {audioTab ? (
         <MeloAudioSheet
           initialTab={audioTab}
           onClose={() => setAudioTab(null)}
           notify={(text) => pushToast(text, "success")}
         />
+      ) : null}
+
+      {settingsCategory ? (
+        <MeloSettingsSheet
+          initialCategory={settingsCategory}
+          onClose={() => setSettingsCategory(null)}
+          onOpenShortcuts={() => setDialog({ kind: "shortcuts" })}
+          notify={pushToast}
+          bannerPrefs={bannerPrefs}
+          onBannerPrefs={setBannerPrefs}
+          wallpaper={wallpaper}
+          onChooseWallpaper={(file) => void chooseWallpaper(file)}
+          onClearWallpaper={clearWallpaper}
+        />
+      ) : null}
+
+      {/* After the sheet so its scrim and panel paint above it. */}
+      {dialog?.kind === "shortcuts" ? (
+        <ShortcutsDialog open onClose={() => setDialog(null)} />
       ) : null}
 
       <MeloToaster

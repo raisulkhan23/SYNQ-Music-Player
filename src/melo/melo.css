@@ -2357,3 +2357,506 @@
     border-top: 1px solid var(--m-line-soft);
   }
 }
+
+/* ---------- settings sheet ---------- */
+
+/* The wallpaper layer paints above the app's own background but below every
+   child, which is why the app needs a stacking context of its own: a negative
+   z-index child would otherwise fall behind the background and vanish. */
+.melo-app {
+  isolation: isolate;
+}
+
+.melo-app[data-wallpaper="on"]::before {
+  content: "";
+  position: fixed;
+  inset: -3%;
+  z-index: -1;
+  pointer-events: none;
+  background-image: var(--melo-wallpaper);
+  background-size: cover;
+  background-position: center;
+  opacity: var(--melo-wallpaper-opacity, 1);
+  filter: blur(var(--melo-wallpaper-blur, 0px));
+}
+
+.melo-settings-modal {
+  max-width: min(1060px, 94vw);
+  height: min(780px, 90vh);
+  max-height: 90vh;
+}
+
+.melo-settings-modal .melo-modal-body {
+  flex: 1;
+  min-height: 0;
+  padding: 0;
+  gap: 0;
+  overflow: hidden;
+}
+
+.melo-set-layout {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+  width: 100%;
+}
+
+.melo-set-nav {
+  flex: 0 0 210px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 8px;
+  margin: 0 0 14px 14px;
+  border-radius: var(--m-radius-lg);
+  background: var(--m-surface-soft);
+  border: 1px solid var(--m-line-soft);
+  overflow-y: auto;
+  scrollbar-width: none;
+}
+
+.melo-set-nav::-webkit-scrollbar {
+  display: none;
+}
+
+.melo-set-nav-btn {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  flex: none;
+  height: 42px;
+  padding: 0 13px;
+  border-radius: 999px;
+  color: var(--m-muted);
+  font-size: 13px;
+  font-weight: 500;
+  text-align: left;
+  transition:
+    background 160ms var(--m-ease),
+    color 160ms var(--m-ease);
+}
+
+.melo-set-nav-btn svg {
+  flex: none;
+  opacity: 0.9;
+}
+
+.melo-set-nav-btn:hover:not(.active) {
+  background: rgba(255, 255, 255, 0.06);
+  color: var(--m-text);
+}
+
+.melo-set-nav-btn.active {
+  background: var(--m-primary);
+  color: var(--m-primary-ink);
+  font-weight: 650;
+}
+
+.melo-set-nav-btn:active {
+  transform: scale(0.985);
+}
+
+.melo-set-pane {
+  flex: 1;
+  min-width: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 0 18px 20px 12px;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(255, 255, 255, 0.16) transparent;
+}
+
+.melo-set-pane-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 6px 8px 12px;
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  background: linear-gradient(#17171a 76%, rgba(23, 23, 26, 0));
+}
+
+.melo-set-pane-head h3 {
+  margin: 0;
+  font-size: 11px;
+  font-weight: 650;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+  color: var(--m-muted);
+}
+
+.melo-set-pane-head span {
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+  color: var(--m-faint);
+}
+
+.melo-set-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  animation: melo-set-in 180ms var(--m-ease);
+}
+
+@keyframes melo-set-in {
+  from {
+    opacity: 0;
+    transform: translateY(5px);
+  }
+}
+
+.melo-set-group {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.melo-set-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 18px;
+  padding: 14px 16px;
+  border-radius: var(--m-radius-sm);
+  background: var(--m-surface-soft);
+  border: 1px solid var(--m-line-soft);
+}
+
+.melo-set-row.stack {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 10px;
+}
+
+.melo-set-row.is-disabled .melo-set-text strong {
+  color: var(--m-muted);
+}
+
+.melo-set-row.is-disabled .melo-set-note {
+  color: rgba(243, 241, 236, 0.55);
+}
+
+.melo-set-row.is-disabled .melo-set-control {
+  opacity: 0.7;
+}
+
+.melo-set-text {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.melo-set-text strong {
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.3;
+}
+
+.melo-set-text > span {
+  font-size: 11.5px;
+  line-height: 1.4;
+  color: var(--m-muted);
+}
+
+/* Honest absence, said in the row itself rather than in a tooltip. */
+.melo-set-note {
+  font-size: 11px;
+  font-style: normal;
+  line-height: 1.4;
+  color: rgba(243, 241, 236, 0.55);
+}
+
+.melo-set-control {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: none;
+  max-width: 58%;
+}
+
+.melo-set-range-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 14px;
+}
+
+.melo-set-value {
+  flex: none;
+  font-size: 12px;
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+  color: var(--m-primary);
+  padding-top: 1px;
+}
+
+.melo-set-select {
+  width: 176px;
+  max-width: 100%;
+}
+
+.melo-set-select:disabled,
+.melo-seg button:disabled,
+.melo-switch:disabled {
+  cursor: not-allowed;
+}
+
+.melo-set-select option {
+  background: #1b1b1e;
+  color: var(--m-text);
+}
+
+.melo-set-swatches {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.melo-set-swatch {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 30px;
+  padding: 0 10px;
+  border-radius: 999px;
+  border: 1px solid var(--m-line);
+  color: var(--m-muted);
+  font-size: 11.5px;
+  font-weight: 600;
+  transition:
+    border-color 160ms var(--m-ease),
+    color 160ms var(--m-ease),
+    background 160ms var(--m-ease);
+}
+
+.melo-set-swatch .dot {
+  width: 13px;
+  height: 13px;
+  border-radius: 999px;
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.24);
+}
+
+.melo-set-swatch:hover {
+  border-color: rgba(255, 255, 255, 0.24);
+  color: var(--m-text);
+}
+
+.melo-set-swatch.on {
+  border-color: rgba(var(--m-accent) / 0.6);
+  background: rgba(var(--m-accent) / 0.12);
+  color: var(--m-text);
+}
+
+.melo-set-swatch:active {
+  transform: scale(0.97);
+}
+
+.melo-set-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.melo-set-file {
+  display: none;
+}
+
+.melo-set-app {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+
+.melo-set-app-icon,
+.melo-set-hero-mark {
+  display: grid;
+  place-items: center;
+  flex: none;
+  border-radius: 999px;
+  background: rgba(var(--m-accent) / 0.14);
+}
+
+.melo-set-app-icon {
+  width: 34px;
+  height: 34px;
+}
+
+.melo-set-app-icon .dot,
+.melo-set-hero-mark .dot,
+.melo-titlebar-logo .dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 999px;
+  background: var(--m-primary);
+}
+
+.melo-set-hero {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 18px 18px 16px;
+  border-radius: var(--m-radius-lg);
+  border: 1px solid var(--m-line-soft);
+  background:
+    radial-gradient(120% 160% at 12% 0%, rgba(var(--m-accent) / 0.18), transparent 62%),
+    var(--m-surface-soft);
+}
+
+.melo-set-hero-mark {
+  width: 52px;
+  height: 52px;
+}
+
+.melo-set-hero-mark .dot {
+  width: 14px;
+  height: 14px;
+}
+
+.melo-set-hero-word {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.melo-set-hero-word strong {
+  font-size: 19px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
+
+.melo-set-hero-word span {
+  font-size: 11.5px;
+  color: var(--m-muted);
+}
+
+.melo-set-intro {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  padding: 16px 18px;
+  border-radius: var(--m-radius-lg);
+  border: 1px solid var(--m-line-soft);
+  background: var(--m-surface-soft);
+  font-size: 12px;
+  line-height: 1.55;
+  color: var(--m-muted);
+}
+
+.melo-set-intro p {
+  margin: 0;
+}
+
+.melo-set-intro code {
+  font-family: var(--m-mono, ui-monospace, SFMono-Regular, Menlo, monospace);
+  font-size: 11px;
+  padding: 1px 4px;
+  border-radius: 4px;
+  background: rgba(255, 255, 255, 0.06);
+  color: var(--m-text);
+}
+
+.melo-set-toolbar {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 4px 2px;
+}
+
+.melo-set-empty {
+  padding: 26px 18px;
+  border-radius: var(--m-radius-lg);
+  border: 1px dashed var(--m-line);
+  color: rgba(243, 241, 236, 0.55);
+  font-size: 12px;
+  text-align: center;
+}
+
+@media (max-width: 760px) {
+  .melo-settings-modal {
+    min-width: 0;
+    max-width: 100%;
+    height: min(760px, 92vh);
+    max-height: 92vh;
+  }
+
+  .melo-set-layout {
+    flex-direction: column;
+    min-width: 0;
+  }
+
+  .melo-set-nav {
+    flex: none;
+    min-width: 0;
+    flex-direction: row;
+    gap: 4px;
+    width: auto;
+    margin: 0 12px;
+    padding: 6px;
+    overflow-x: auto;
+    overflow-y: hidden;
+  }
+
+  .melo-set-nav-btn {
+    height: 38px;
+    padding: 0 10px;
+  }
+
+  .melo-set-nav-btn span {
+    display: none;
+  }
+
+  .melo-set-nav-btn.active span {
+    display: inline;
+  }
+
+  .melo-set-pane {
+    padding: 0 12px 18px;
+  }
+
+  .melo-set-pane-head {
+    padding: 8px 6px 10px;
+  }
+
+  .melo-set-pane-head span {
+    display: none;
+  }
+
+  .melo-set-row {
+    align-items: flex-start;
+    flex-direction: column;
+    gap: 10px;
+  }
+
+  .melo-set-control {
+    max-width: 100%;
+    width: 100%;
+  }
+
+  .melo-set-select {
+    width: 100%;
+  }
+
+  .melo-set-actions {
+    width: 100%;
+    justify-content: flex-end;
+  }
+
+  .melo-seg {
+    max-width: 100%;
+    overflow-x: auto;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .melo-set-stack {
+    animation: none;
+  }
+}

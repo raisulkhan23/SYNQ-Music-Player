@@ -28,6 +28,9 @@ import type { LucideIcon } from "lucide-react";
 const FOCUSABLE =
   'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
 
+/** Open dialogs, oldest first. Escape only reaches the top one. */
+const modalStack: symbol[] = [];
+
 export function MeloModal({
   open,
   onClose,
@@ -35,6 +38,7 @@ export function MeloModal({
   description,
   icon: Icon,
   wide,
+  className,
   children,
   footer,
 }: {
@@ -45,11 +49,14 @@ export function MeloModal({
   icon?: LucideIcon;
   /** A card with a side rail needs more room than a 430px dialog. */
   wide?: boolean;
+  /** Extra panel class for a surface that needs its own proportions. */
+  className?: string;
   children?: ReactNode;
   footer?: ReactNode;
 }) {
   const panelRef = useRef<HTMLDivElement>(null);
   const restoreRef = useRef<HTMLElement | null>(null);
+  const tokenRef = useRef(Symbol("melo-modal"));
 
   // Focus, scroll lock, and the return trip. One layout effect so the three can
   // never disagree about whether the dialog is open, and so focus lands before
@@ -58,6 +65,8 @@ export function MeloModal({
   // dialog unusable for anyone tabbing through it.)
   useLayoutEffect(() => {
     if (!open) return;
+    const token = tokenRef.current;
+    modalStack.push(token);
     restoreRef.current =
       document.activeElement instanceof HTMLElement
         ? document.activeElement
@@ -72,6 +81,8 @@ export function MeloModal({
     }
 
     return () => {
+      const index = modalStack.lastIndexOf(token);
+      if (index !== -1) modalStack.splice(index, 1);
       document.body.style.overflow = previousOverflow;
       restoreRef.current?.focus?.({ preventScroll: true });
     };
@@ -81,7 +92,12 @@ export function MeloModal({
   useEffect(() => {
     if (!open) return;
     const onKeyDown = (event: KeyboardEvent) => {
+      // A dialog can open another dialog (Settings → Keyboard shortcuts). Only
+      // the last one closes, or one Escape would tear down both. An open
+      // dropdown owns Escape too, so it can close without the sheet following.
       if (event.key === "Escape") {
+        if (modalStack[modalStack.length - 1] !== tokenRef.current) return;
+        if (document.querySelector('[role="menu"]')) return;
         event.preventDefault();
         event.stopPropagation();
         onClose();
@@ -124,7 +140,7 @@ export function MeloModal({
     >
       <div
         ref={panelRef}
-        className={`melo-modal${wide ? " wide" : ""}`}
+        className={`melo-modal${wide ? " wide" : ""}${className ? ` ${className}` : ""}`}
         role="dialog"
         aria-modal="true"
         aria-label={title}
