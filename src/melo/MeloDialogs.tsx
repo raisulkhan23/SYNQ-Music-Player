@@ -208,7 +208,7 @@ export function PlaylistNameDialog({
       title={mode === "create" ? "New playlist" : "Rename playlist"}
       description={
         mode === "create"
-          ? "Give your playlist a name — you can add songs from any track's menu."
+          ? "Give your playlist a name. You can add songs from any track's menu."
           : "The new name replaces the current one everywhere it appears."
       }
       icon={mode === "create" ? Plus : Pencil}
@@ -433,7 +433,7 @@ export function DownloadDialog({
       </dl>
       <p className="melo-dialog-note">
         Downloads are saved by the app, not the browser. Only tracks SYNQ is
-        licensed to distribute can be saved — everything else answers with the
+        licensed to distribute can be saved. Everything else answers with the
         reason instead of a broken file.
       </p>
       {status ? <p className="melo-dialog-status">{status}</p> : null}
@@ -497,7 +497,7 @@ export function ArtistBioDialog({
       <div className="melo-unsupported">
         <Heart size={15} />
         <span>
-          Following an artist isn&apos;t part of SYNQ yet — this is a label, not
+          Following an artist isn&apos;t part of SYNQ yet. This is a label, not
           a button that pretends to work.
         </span>
       </div>

@@ -1,16 +1,20 @@
 /* Melo design system, scoped to .melo-app so it never leaks into the rest of SYNQ. */
 
 .melo-app {
-  --m-primary: rgb(var(--tint, 203 244 143));
-  --m-primary-ink: #10130c;
-  --m-surface: rgba(18, 20, 24, 0.72);
-  --m-surface-strong: rgba(24, 26, 31, 0.9);
-  --m-surface-soft: rgba(255, 255, 255, 0.045);
-  --m-line: rgba(255, 255, 255, 0.09);
-  --m-line-soft: rgba(255, 255, 255, 0.055);
-  --m-text: #f2f3f5;
-  --m-muted: rgba(242, 243, 245, 0.6);
-  --m-faint: rgba(242, 243, 245, 0.38);
+  /* Graphite and brass: warm bone type on near-black panels, one muted metal
+     accent. The old lime and blue glows read as template colour, so the light
+     comes from a single soft source at the top instead. */
+  --m-accent: 214 197 160;
+  --m-primary: rgb(var(--m-accent));
+  --m-primary-ink: #1a150b;
+  --m-surface: rgba(21, 21, 23, 0.74);
+  --m-surface-strong: rgba(25, 25, 27, 0.92);
+  --m-surface-soft: rgba(255, 255, 255, 0.035);
+  --m-line: rgba(255, 255, 255, 0.075);
+  --m-line-soft: rgba(255, 255, 255, 0.045);
+  --m-text: #f3f1ec;
+  --m-muted: rgba(243, 241, 236, 0.6);
+  --m-faint: rgba(243, 241, 236, 0.36);
   --m-radius-xl: 28px;
   --m-radius-lg: 20px;
   --m-radius-md: 14px;
@@ -21,24 +25,25 @@
   --m-playbar: 92px;
   --m-rail: 76px;
 
+  /*
+   * The shell reflows down to 440px — the narrowest width a track row's title
+   * stays readable at. Lyrics panel drops at 1120, playbar stacks at 900, rail
+   * and gutters tighten at 640. Below 440 the shell scrolls sideways inside
+   * itself, so the right edge is reachable instead of clipped.
+   */
   position: fixed;
   inset: 0;
-  /*
-   * 440px is the narrowest width the surface stays usable at: below it a track
-   * row's title shrinks past a readable length. The shell reflows down to that
-   * point — lyrics panel drops at 1120, playbar stacks at 900, rail and gutters
-   * tighten at 640 — and then holds the floor, scrolling horizontally so no
-   * control is silently clipped by the window edge.
-   */
-  min-width: 440px;
   display: grid;
   grid-template-rows: var(--m-titlebar) var(--m-topnav) 1fr var(--m-playbar);
   background:
-    radial-gradient(1200px 600px at 15% -10%, rgba(var(--tint, 203 244 143) / 0.14), transparent 60%),
-    radial-gradient(900px 520px at 100% 0%, rgba(120, 140, 255, 0.12), transparent 55%),
-    linear-gradient(180deg, #0a0b0e 0%, #0d0f12 45%, #090a0c 100%);
+    radial-gradient(900px 400px at 50% -14%, rgba(var(--m-accent) / 0.07), transparent 64%),
+    linear-gradient(180deg, #0c0c0d 0%, #101011 44%, #09090a 100%);
   color: var(--m-text);
   font-family: "Google Sans", "Google Sans Text", system-ui, -apple-system, "Segoe UI", sans-serif;
+  font-optical-sizing: auto;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  text-rendering: optimizeLegibility;
   overflow: hidden;
   isolation: isolate;
 }
@@ -60,6 +65,14 @@
 .melo-app input {
   font: inherit;
   color: inherit;
+}
+
+/* Glass reads as a material when its top edge catches light. One inset line
+   per floating surface, no outer glow. */
+.melo-rail,
+.melo-playbar,
+.melo-panel {
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.05);
 }
 
 /* ---------- titlebar ---------- */
@@ -88,7 +101,7 @@
   height: 18px;
   border-radius: 6px;
   background: var(--m-primary);
-  box-shadow: 0 0 18px rgba(var(--tint, 203 244 143) / 0.5);
+  box-shadow: 0 0 18px rgba(var(--m-accent) / 0.5);
 }
 
 .melo-titlebar-actions {
@@ -143,7 +156,7 @@
 
 .melo-search:focus-within {
   background: rgba(255, 255, 255, 0.07);
-  border-color: rgba(var(--tint, 203 244 143) / 0.5);
+  border-color: rgba(var(--m-accent) / 0.5);
 }
 
 .melo-search input {
@@ -241,7 +254,7 @@
 }
 
 .melo-rail-item.active {
-  background: rgba(var(--tint, 203 244 143) / 0.16);
+  background: rgba(var(--m-accent) / 0.16);
   color: var(--m-primary);
 }
 
@@ -253,7 +266,7 @@
   height: 22px;
   border-radius: 999px;
   background: var(--m-primary);
-  box-shadow: 0 0 12px rgba(var(--tint, 203 244 143) / 0.7);
+  box-shadow: 0 0 12px rgba(var(--m-accent) / 0.7);
 }
 
 .melo-rail-badge {
@@ -315,8 +328,9 @@
   margin: 0;
   font-size: 30px;
   font-weight: 700;
-  letter-spacing: -0.03em;
+  letter-spacing: -0.025em;
   line-height: 1.05;
+  text-wrap: balance;
 }
 
 .melo-view-sub {
@@ -475,7 +489,7 @@
 }
 
 .melo-row.playing {
-  background: rgba(var(--tint, 203 244 143) / 0.1);
+  background: rgba(var(--m-accent) / 0.1);
 }
 
 .melo-row-index {
@@ -833,7 +847,7 @@
   height: 12px;
   border-radius: 999px;
   background: var(--m-primary);
-  box-shadow: 0 0 0 4px rgba(var(--tint, 203 244 143) / 0.18);
+  box-shadow: 0 0 0 4px rgba(var(--m-accent) / 0.18);
   opacity: 0;
   transition: opacity 160ms var(--m-ease);
 }
@@ -971,8 +985,13 @@
 /* ---------- focus ---------- */
 
 .melo-app :focus-visible {
-  outline: 2px solid rgba(var(--tint, 203 244 143) / 0.8);
+  outline: 2px solid rgba(var(--m-accent) / 0.8);
   outline-offset: 2px;
+}
+
+.melo-app ::selection {
+  background: rgba(var(--m-accent) / 0.26);
+  color: var(--m-text);
 }
 
 .melo-modal:focus-visible {
@@ -1073,7 +1092,7 @@
 }
 
 .melo-pill.on {
-  border-color: rgba(var(--tint, 203 244 143) / 0.6);
+  border-color: rgba(var(--m-accent) / 0.6);
   color: var(--m-primary);
 }
 
@@ -1215,9 +1234,11 @@
   display: flex;
   flex-direction: column;
   border-radius: var(--m-radius-lg);
-  background: #14161a;
+  background: #17171a;
   border: 1px solid var(--m-line);
-  box-shadow: 0 40px 100px rgba(0, 0, 0, 0.62);
+  box-shadow:
+    0 32px 80px rgba(0, 0, 0, 0.55),
+    inset 0 1px 0 rgba(255, 255, 255, 0.04);
   transform-origin: center;
   animation: melo-modal-in 200ms cubic-bezier(0.23, 1, 0.32, 1);
 }
@@ -1236,7 +1257,7 @@
   display: grid;
   place-items: center;
   border-radius: 11px;
-  background: rgba(var(--tint, 203 244 143) / 0.15);
+  background: rgba(var(--m-accent) / 0.15);
   color: var(--m-primary);
 }
 
@@ -1332,7 +1353,7 @@
 }
 
 .melo-input:focus {
-  border-color: rgba(var(--tint, 203 244 143) / 0.55);
+  border-color: rgba(var(--m-accent) / 0.55);
   background: rgba(255, 255, 255, 0.06);
 }
 
@@ -1392,7 +1413,7 @@
 }
 
 .melo-picker-row.new .melo-picker-art {
-  background: rgba(var(--tint, 203 244 143) / 0.16);
+  background: rgba(var(--m-accent) / 0.16);
   color: var(--m-primary);
 }
 
@@ -1440,8 +1461,8 @@
   margin: 0;
   padding: 10px 12px;
   border-radius: var(--m-radius-sm);
-  background: rgba(var(--tint, 203 244 143) / 0.1);
-  border: 1px solid rgba(var(--tint, 203 244 143) / 0.24);
+  background: rgba(var(--m-accent) / 0.1);
+  border: 1px solid rgba(var(--m-accent) / 0.24);
   font-size: 12.5px;
   color: var(--m-text);
 }
@@ -1598,8 +1619,8 @@
 }
 
 .melo-option.on {
-  background: rgba(var(--tint, 203 244 143) / 0.1);
-  border-color: rgba(var(--tint, 203 244 143) / 0.35);
+  background: rgba(var(--m-accent) / 0.1);
+  border-color: rgba(var(--m-accent) / 0.35);
 }
 
 .melo-option-mark {
@@ -1779,7 +1800,7 @@
 }
 
 .melo-toast.success {
-  border-color: rgba(var(--tint, 203 244 143) / 0.4);
+  border-color: rgba(var(--m-accent) / 0.4);
 }
 
 .melo-toast.error {
@@ -1942,17 +1963,16 @@
   }
 }
 
-/* Below the supported minimum the shell scrolls, so no control is silently
-   clipped by the window edge. A fixed box cannot extend the page's scrollable
-   area, so down here the shell sits in the document and scrolls with it. */
+/* Below the supported minimum the shell becomes its own scroll container: rows
+   keep 440px and the box scrolls, so no control is silently clipped. */
 @media (max-width: 439px) {
-  html,
-  body {
+  .melo-app {
     overflow-x: auto;
   }
 
-  .melo-app {
-    position: absolute;
-    overflow: visible;
+  .melo-app > * {
+    min-width: 440px;
   }
 }
+
+

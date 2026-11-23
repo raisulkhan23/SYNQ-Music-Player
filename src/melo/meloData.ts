@@ -231,7 +231,7 @@ export const EMPTY_COPY = {
   },
   playlistEmpty: {
     title: "Nothing in this playlist yet",
-    body: "Add songs from any track's menu — open one and choose “Add to playlist”.",
+    body: "Add songs from any track's menu. Open one and choose \"Add to playlist\".",
   },
   albumEmpty: {
     title: "No tracks in this album yet",

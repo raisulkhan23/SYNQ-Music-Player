@@ -697,7 +697,7 @@ export function ArtistDetailView({
       />
 
       <p className="melo-unsupported-line">
-        Following an artist isn&apos;t available in SYNQ yet — the button is
+        Following an artist isn&apos;t available in SYNQ yet. The button is
         labelled, not pretending.
       </p>
 

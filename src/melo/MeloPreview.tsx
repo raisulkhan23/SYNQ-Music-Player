@@ -833,7 +833,7 @@ export default function MeloPreview() {
         playable.jamendoId ? { storageKey: playable.id } : undefined,
       );
       if (result.started) {
-        setDownloadStatus("Download started — it is saved by the app.");
+        setDownloadStatus("Download started. The app saves it.");
         return true;
       }
       setDownloadStatus(result.refusal.message);
