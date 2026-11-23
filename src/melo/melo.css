@@ -34,7 +34,10 @@
   position: fixed;
   inset: 0;
   display: grid;
-  grid-template-rows: var(--m-titlebar) var(--m-topnav) 1fr var(--m-playbar);
+  /* The playbar row is auto: it grows to whatever its contents need at the
+     current width. A fixed row plus a taller two-row playbar pushed the scrub
+     row out of the surface and off the bottom of the window. */
+  grid-template-rows: var(--m-titlebar) var(--m-topnav) 1fr auto;
   background:
     radial-gradient(900px 400px at 50% -14%, rgba(var(--m-accent) / 0.07), transparent 64%),
     linear-gradient(180deg, #0c0c0d 0%, #101011 44%, #09090a 100%);
@@ -413,6 +416,10 @@
   display: flex;
   flex-direction: column;
   gap: 10px;
+  /* A button is shrink-to-fit by default, so a long title made one card wider
+     than its grid track and the row lost its rhythm. Fill the track instead. */
+  width: 100%;
+  min-width: 0;
   padding: 10px;
   border-radius: var(--m-radius-lg);
   border: 1px solid transparent;
@@ -1890,7 +1897,8 @@
    the scrub spans the full width underneath. */
 @media (max-width: 900px) {
   .melo-app {
-    --m-playbar: 136px;
+    /* Only the toast offset still reads this; the row itself is auto now. */
+    --m-playbar: 165px;
   }
 
   .melo-playbar {
@@ -1938,7 +1946,13 @@
     padding: 10px 12px;
   }
 
+  /* Give the volume slider's width back to the track identity, but keep the
+     mute button: hiding the whole group took mute off the bar entirely. */
   .melo-volume {
+    width: auto;
+  }
+
+  .melo-volume .melo-range {
     display: none;
   }
 
