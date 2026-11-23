@@ -410,6 +410,11 @@ export default function MeloPreview() {
   const queue = usePlayerStore((s) => s.queue);
   const queueIndex = usePlayerStore((s) => s.queueIndex);
   const isPlaying = usePlayerStore((s) => s.isPlaying);
+  // While a deck-owned track resolves its stream (an EQ preset needs the deck,
+  // which cannot start until the URL is in hand) there is no sound yet. Say so
+  // instead of leaving a pause icon over a silent, apparently frozen bar.
+  const isBuffering = usePlayerStore((s) => s.isBuffering);
+  const starting = isBuffering && !isPlaying;
   const currentTime = usePlayerStore((s) => s.currentTime);
   const duration = usePlayerStore((s) => s.duration);
   const volume = usePlayerStore((s) => s.volume);
@@ -1815,7 +1820,13 @@ export default function MeloPreview() {
           )}
           <div className="melo-playbar-meta">
             <strong>{currentTrack?.title ?? "No track playing"}</strong>
-            <span>{currentTrack?.artistName ?? "Select a track to listen"}</span>
+            <span>
+              {currentTrack
+                ? starting
+                  ? "Starting…"
+                  : currentTrack.artistName
+                : "Select a track to listen"}
+            </span>
           </div>
           <button
             type="button"
@@ -1879,10 +1890,17 @@ export default function MeloPreview() {
               type="button"
               className="melo-play"
               title="Play or pause"
-              aria-label={isPlaying ? "Pause" : "Play"}
+              aria-label={starting ? "Starting track" : isPlaying ? "Pause" : "Play"}
+              aria-busy={starting}
               onClick={togglePlay}
             >
-              {isPlaying ? <Pause size={21} /> : <Play size={21} />}
+              {starting ? (
+                <span className="melo-spinner" aria-hidden="true" />
+              ) : isPlaying ? (
+                <Pause size={21} />
+              ) : (
+                <Play size={21} />
+              )}
             </button>
             <button
               type="button"

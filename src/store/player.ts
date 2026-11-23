@@ -106,6 +106,7 @@ import {
   cacheStream,
   cleanArtistName,
   cleanTrackTitle,
+  forgetCachedStream,
   getCachedStream,
   type YtItem,
 } from "@/lib/youtube";
@@ -385,8 +386,20 @@ export function noteTrackRemoved(videoId: string): void {
   }
 }
 
+/**
+ * The longest any caller will wait for a stream.
+ *
+ * `resolveYoutubeStream` bounds its own network work, but the promise it
+ * returns is CACHED per track. One resolution that never settled — a fetch
+ * with no rejection, a stat that never came back — therefore made every later
+ * play of that track await the same dead promise: no deck source, no error,
+ * just a buffering bar for ever. The deadline is what guarantees the caller
+ * always gets an answer it can act on.
+ */
+const YT_RESOLVE_DEADLINE_MS = 9_000;
+
 /** Resolve once per track, then reuse the stream while EQ/effects are adjusted. */
-const ytResolve = (videoId: string): Promise<string | null> => {
+const resolveOnce = (videoId: string): Promise<string | null> => {
   // A downloaded copy wins, always.
   //
   // This check comes BEFORE the network on purpose. `resolveYoutubeStream`
@@ -396,11 +409,33 @@ const ytResolve = (videoId: string): Promise<string | null> => {
   // `prepareIncoming` (gapless/crossfade), the EQ re-resolve path, and the
   // rescue path all route through `ytResolve`.
   const local = localAudioUrls.get(videoId);
-  if (local !== undefined) {
-    // `null` records "we looked and there is nothing", so a track that is not
-    // downloaded does not re-hit OPFS on every single play.
-    return Promise.resolve(local);
-  }
+  // A downloaded copy wins outright — this is the only case worth returning
+  // here. `null` records "we looked and there is nothing", which is a reason to
+  // skip the OPFS stat, NOT a reason to skip the network: returning it as the
+  // RESULT meant every deck path (EQ, crossfade, gapless) was told "no stream"
+  // instantly for every track that was not downloaded, so the deck never
+  // played one at all and each of those features degraded to the IFrame the
+  // moment it looked at the stream. The marker is handled below instead.
+  if (local) return Promise.resolve(local);
+
+  /** The network half: cached URL, in-flight resolution, or a fresh lookup. */
+  const resolveOverNetwork = (): Promise<string | null> => {
+    const cached = getCachedStream(videoId);
+    if (cached) return Promise.resolve(cached);
+    const existing = ytResolveCache.get(videoId);
+    if (existing) return existing;
+    const pending = resolveYoutubeStream(videoId).then((resolved) => {
+      if (resolved) cacheStream(videoId, resolved);
+      else ytResolveCache.delete(videoId);
+      return resolved;
+    });
+    ytResolveCache.set(videoId, pending);
+    return pending;
+  };
+
+  // Already checked, no copy on disk: go straight to the network rather than
+  // stat OPFS again for an answer we have.
+  if (local === null) return resolveOverNetwork();
   // Never primed yet. This is the NORMAL case on a first play, because
   // `primeLocalAudio` is fire-and-forget and the OPFS stat has not necessarily
   // landed by the time we get here. Falling through to the network here meant a
@@ -415,17 +450,29 @@ const ytResolve = (videoId: string): Promise<string | null> => {
       return null;
     }
     // Genuinely not on disk: continue down the normal resolution path.
-    const cached = getCachedStream(videoId);
-    if (cached) return cached;
-    const existing = ytResolveCache.get(videoId);
-    if (existing) return existing;
-    const pending = resolveYoutubeStream(videoId).then((resolved) => {
-      if (resolved) cacheStream(videoId, resolved);
-      else ytResolveCache.delete(videoId);
-      return resolved;
-    });
-    ytResolveCache.set(videoId, pending);
-    return pending;
+    return resolveOverNetwork();
+  });
+};
+
+/**
+ * Bounded stream resolution. A miss is reported as `null` promptly, which is
+ * what lets every caller (deck start, EQ swap, gapless preload) choose a
+ * working path instead of waiting on a promise that may never settle.
+ */
+const ytResolve = (videoId: string): Promise<string | null> => {
+  let timer: ReturnType<typeof setTimeout> | null = null;
+  const deadline = new Promise<null>((resolve) => {
+    timer = setTimeout(() => resolve(null), YT_RESOLVE_DEADLINE_MS);
+  });
+  return Promise.race([resolveOnce(videoId), deadline]).then((url) => {
+    if (timer !== null) clearTimeout(timer);
+    if (!url) {
+      // Do not keep a promise we have stopped waiting for: it is either dead or
+      // slower than the listener's patience, and either way the next attempt
+      // must be free to start over.
+      ytResolveCache.delete(videoId);
+    }
+    return url;
   });
 };
 
@@ -3248,6 +3295,23 @@ function clearAudioBufferWatchdog(): void {
   audioBufferWatchdog = null;
 }
 
+/**
+ * A clock for a deck that was GIVEN a source.
+ *
+ * The buffer watchdog is armed by `waiting`/`stalled`, and those events only
+ * fire once playback has been attempted and blocked. A source that never
+ * reaches `loadedmetadata` at all — the proxy accepted the connection and then
+ * went quiet — fires neither, so nothing was watching it and the bar could sit
+ * on a buffering state for ever. This timer starts when the `src` is assigned,
+ * which is the one moment every stalled source has in common.
+ */
+let deckStartWatchdog: ReturnType<typeof setTimeout> | null = null;
+
+function clearDeckStartWatchdog(): void {
+  if (deckStartWatchdog !== null) clearTimeout(deckStartWatchdog);
+  deckStartWatchdog = null;
+}
+
 function armAudioBufferWatchdog(audio: HTMLAudioElement): void {
   clearAudioBufferWatchdog();
   const trackId = usePlayerStore.getState().current?.id;
@@ -3259,6 +3323,51 @@ function armAudioBufferWatchdog(audio: HTMLAudioElement): void {
     if (!audioElementIsSource(state.current)) return;
     if (audio.readyState >= HTMLMediaElement.HAVE_FUTURE_DATA) {
       usePlayerStore.setState({ isBuffering: false });
+      return;
+    }
+    // NOTHING has arrived at all. That is not a slow source, it is a dead one
+    // — a proxy that accepted the connection and then went quiet — and nudging
+    // it again only buys more silence. Hand the track to the YouTube engine,
+    // which is a genuinely different path, and let playback continue there
+    // without asking the listener to do anything.
+    const videoId = state.current?.youtubeId;
+    if (
+      audio.readyState === HTMLMediaElement.HAVE_NOTHING &&
+      videoId &&
+      ytEngine.getLoadedVideoId() !== videoId
+    ) {
+      // Evict the URL, or the next play for this track reaches for the same
+      // dead stream and stalls again.
+      forgetCachedStream(videoId);
+      ytResolveCache.delete(videoId);
+      clearAudioBufferWatchdog();
+      bufferRetries = 0;
+      const resumeAt = Math.max(state.currentTime, audio.currentTime || 0);
+      try {
+        audio.pause();
+        audio.removeAttribute("src");
+        audio.load();
+      } catch {
+        /* the element is already gone */
+      }
+      // Clearing `audioUrl` is what transfers ownership: while it is set, the
+      // IFrame's state changes are ignored, so leaving it would keep the
+      // playbar buffering next to an engine that is already making sound.
+      usePlayerStore.setState({
+        current: { ...state.current, audioUrl: `https://youtu.be/${videoId}` },
+        isBuffering: true,
+        isPlaying: false,
+      });
+      noteTransition(
+        "The direct stream stalled, so playback continues on the video player.",
+      );
+      void ytEngine
+        .play(videoId, {
+          volume: state.volume,
+          muted: state.muted,
+          startSeconds: resumeAt > 0 ? resumeAt : undefined,
+        })
+        .catch(() => undefined);
       return;
     }
     if (bufferRetries >= 2) {
@@ -3464,12 +3573,21 @@ function bindAudioDeck(audio: HTMLAudioElement): void {
     // Real sound means the stall is over, so the retry budget starts again.
     bufferRetries = 0;
     clearAudioBufferWatchdog();
+    clearDeckStartWatchdog();
     usePlayerStore.setState({ isBuffering: false, isPlaying: true });
   }) as EventListener);
 
   on("pause", (() => {
     if (!live()) return;
     clearAudioBufferWatchdog();
+    // Only a deck that had actually buffered belongs to a real pause. The
+    // `pause` event is dispatched ASYNCHRONOUSLY, so the one fired by the swap
+    // that is setting up a new source arrives after the start watchdog is
+    // armed and silently cancelled it — which is how a source that never
+    // produced a single byte could sit there with nothing watching it.
+    if (audio.readyState >= HTMLMediaElement.HAVE_CURRENT_DATA) {
+      clearDeckStartWatchdog();
+    }
     usePlayerStore.setState({ isPlaying: false, isBuffering: false });
   }) as EventListener);
 
@@ -4116,6 +4234,9 @@ export const usePlayerStore = create<PlayerStore>()((set, get) => {
             // no message. The listener's only evidence was a spinner that
             // never resolved.
             clearYtLoadWatchdog();
+            noteTransition(
+              "That stream didn't arrive, so this track is playing in the video player without effects.",
+            );
             ytLoadWatchdog = setTimeout(() => {
               const s2 = usePlayerStore.getState();
               if (seq !== loadSeq || !s2.current?.youtubeId || s2.isPlaying)
@@ -5078,6 +5199,55 @@ export const usePlayerStore = create<PlayerStore>()((set, get) => {
     return Number.isFinite(t) && t > 0 ? t : null;
   };
 
+  /**
+   * Give up on the deck for this track and play it in the YouTube engine.
+   *
+   * Only called when the deck cannot produce sound. The effect does not
+   * survive the move — Web Audio cannot tap the cross-origin frame — so the
+   * listener is told, in plain words. That trade is deliberate: an effect that
+   * costs the whole song is worse than a song without the effect.
+   */
+  const fallBackToEngine = (
+    track: Playable,
+    at: number,
+    why: string,
+  ): boolean => {
+    const videoId = track.youtubeId;
+    if (!videoId) return false;
+    const state = usePlayerStore.getState();
+    if (state.current?.id !== track.id) return false;
+    clearDeckStartWatchdog();
+    clearAudioBufferWatchdog();
+    // Neither the cached URL nor the cached promise can be trusted now.
+    forgetCachedStream(videoId);
+    ytResolveCache.delete(videoId);
+    const audio = getAudio();
+    try {
+      audio.pause();
+      detachHls(audio);
+      audio.removeAttribute("src");
+      audio.load();
+    } catch {
+      /* element already torn down */
+    }
+    noteTransition(why);
+    usePlayerStore.setState({
+      // Clearing the stream URL is what hands ownership back to the engine:
+      // while a stream URL is on the track, its state changes are ignored.
+      current: { ...track, audioUrl: `https://youtu.be/${videoId}` },
+      isBuffering: true,
+      isPlaying: false,
+    });
+    void ytEngine
+      .play(videoId, {
+        volume: state.volume,
+        muted: state.muted,
+        startSeconds: at > 0 ? at : undefined,
+      })
+      .catch(() => undefined);
+    return true;
+  };
+
   /** Play a resolved stream through the <audio> element at `at` seconds. */
   const swapToFilteredStream = (track: Playable, at: number) => {
     const videoId = track.youtubeId;
@@ -5095,7 +5265,19 @@ export const usePlayerStore = create<PlayerStore>()((set, get) => {
     // stream is actually in hand.
     void ytResolve(videoId)
       .then((url) => {
-        if (!url || seq !== loadSeq || myFilterSeq !== filterLoadSeq) return;
+        if (seq !== loadSeq || myFilterSeq !== filterLoadSeq) return;
+        if (!url) {
+          // Resolution came back empty. Returning quietly here left the player
+          // silent with no message: the engine had been paused and the deck
+          // never received a source, so NOTHING was playing and nothing said
+          // so. Play it in the engine instead, without the effect.
+          fallBackToEngine(
+            track,
+            livePlaybackPosition(videoId) ?? at,
+            "This track's stream didn't arrive, so it's playing in the video player without effects.",
+          );
+          return;
+        }
         const audio = getAudio();
         // Read the clock HERE, at the moment the new stream takes over, rather
         // than reusing the position captured when the swap was requested.
@@ -5122,8 +5304,29 @@ export const usePlayerStore = create<PlayerStore>()((set, get) => {
         usePlayerStore.setState({
           current: { ...track, audioUrl: url },
           currentTime: from,
+          // A source that has been handed to the deck but has not produced a
+          // single byte fires no `waiting` event, so nothing else would ever
+          // set this. Without it the playbar stopped saying "Starting" the
+          // moment the swap landed and looked ready while it was still silent.
+          ...(usePlayerStore.getState().isPlaying ? {} : { isBuffering: true }),
         });
         syncVideoSlave();
+        // The one moment a dead source and a slow one look identical: a source
+        // was just handed to the deck. If it has not produced playable audio
+        // by the time this fires, it is not going to.
+        clearDeckStartWatchdog();
+        deckStartWatchdog = setTimeout(() => {
+          deckStartWatchdog = null;
+          const s2 = usePlayerStore.getState();
+          if (seq !== loadSeq || s2.current?.id !== track.id || s2.isPlaying)
+            return;
+          if (audio.readyState >= HTMLMediaElement.HAVE_FUTURE_DATA) return;
+          fallBackToEngine(
+            track,
+            livePlaybackPosition(videoId) ?? from,
+            "That stream stalled, so this track is playing in the video player without effects.",
+          );
+        }, 8_000);
       })
       .catch(() => undefined);
   };

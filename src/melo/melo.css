@@ -817,6 +817,32 @@
   transform: scale(0.94);
 }
 
+/* Starting: the transport's job is to explain the wait, not hide it. A brass
+   arc on the ink circle reads as work in progress without a second surface. */
+.melo-spinner {
+  width: 17px;
+  height: 17px;
+  border-radius: 999px;
+  border: 2px solid rgba(26, 21, 11, 0.28);
+  border-top-color: var(--m-primary-ink);
+  animation: melo-spin 720ms linear infinite;
+}
+
+@keyframes melo-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+/* Reduced motion keeps the state, drops the rotation. */
+@media (prefers-reduced-motion: reduce) {
+  .melo-spinner {
+    animation: none;
+    border-top-color: rgba(26, 21, 11, 0.28);
+    border-left-color: var(--m-primary-ink);
+  }
+}
+
 .melo-scrub {
   width: 100%;
   display: flex;
