@@ -2860,3 +2860,381 @@
     animation: none;
   }
 }
+
+/* ---------- mini player ----------
+ *
+ * Melo's compact window: a 380×160 surface with a 28px titlebar and the
+ * playbar occupying the rest. The reference resizes the real BrowserWindow;
+ * here the same window is a floating card over the shell, with the same
+ * internal measurements (24vmin artwork, 32/40 transport, 18px scrubber,
+ * 13/11px meta) evaluated at that 380×160 size.
+ */
+
+.melo-app[data-mini="on"] .melo-playbar {
+  display: none;
+}
+
+/* The compact window is viewport-fixed chrome. It must fit the window even
+   when the shell below 440px keeps its own minimum and scrolls. */
+.melo-app > .melo-mini {
+  min-width: 0;
+}
+
+.melo-mini {
+  position: fixed;
+  right: 18px;
+  bottom: 18px;
+  z-index: 60;
+  width: min(380px, calc(100vw - 24px));
+  height: 160px;
+  display: flex;
+  flex-direction: column;
+  border-radius: var(--m-radius-md);
+  background: var(--m-surface-strong);
+  border: 1px solid var(--m-line-soft);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.06),
+    0 26px 60px rgba(0, 0, 0, 0.55);
+  backdrop-filter: blur(30px) saturate(160%);
+  overflow: hidden;
+  animation: melo-mini-in 200ms var(--m-ease);
+}
+
+.melo-mini[data-lyrics="on"] {
+  height: min(360px, calc(100vh - 36px));
+}
+
+@keyframes melo-mini-in {
+  from {
+    opacity: 0;
+    transform: translateY(10px) scale(0.985);
+  }
+}
+
+.melo-mini-titlebar {
+  height: 28px;
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 4px 0 10px;
+  border-bottom: 1px solid var(--m-line-soft);
+  user-select: none;
+}
+
+.melo-mini-titlebar .melo-titlebar-logo {
+  gap: 7px;
+  font-size: 12px;
+}
+
+.melo-mini-titlebar .melo-titlebar-logo span.dot {
+  width: 12px;
+  height: 12px;
+  border-radius: 4px;
+  box-shadow: 0 0 12px rgba(var(--m-accent) / 0.45);
+}
+
+.melo-mini-titlebar .melo-titlebar-actions {
+  gap: 1px;
+}
+
+.melo-mini-titlebar .melo-window-btn {
+  width: 24px;
+  height: 24px;
+  border-radius: 7px;
+}
+
+.melo-mini-titlebar .melo-window-btn.active {
+  color: var(--m-primary);
+  background: rgba(var(--m-accent) / 0.12);
+}
+
+.melo-mini-titlebar .melo-window-btn:disabled {
+  opacity: 0.34;
+  cursor: not-allowed;
+}
+
+.melo-mini-titlebar .melo-window-btn:disabled:hover {
+  background: none;
+  color: var(--m-muted);
+}
+
+.melo-mini-body {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px 12px 12px;
+  --melo-mini-art: 48px;
+}
+
+.melo-mini[data-lyrics="on"] .melo-mini-body {
+  --melo-mini-art: 86px;
+  gap: 6px;
+  padding: 9px 12px 12px;
+}
+
+.melo-mini-main {
+  flex: none;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 10px;
+}
+
+.melo-mini-art {
+  width: var(--melo-mini-art);
+  height: var(--melo-mini-art);
+  border-radius: 12px;
+  overflow: hidden;
+  background: var(--m-surface-soft);
+  display: grid;
+  place-items: center;
+  color: var(--m-faint);
+  flex: none;
+}
+
+.melo-mini-art img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.melo-mini-meta {
+  min-width: 0;
+}
+
+.melo-mini-meta strong {
+  display: block;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.3;
+  letter-spacing: 0.01em;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.melo-mini-meta span {
+  display: block;
+  margin-top: 2px;
+  font-size: 11.5px;
+  color: rgba(243, 241, 236, 0.7);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.melo-mini-transport {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  justify-self: end;
+}
+
+.melo-mini-control {
+  width: 32px;
+  height: 32px;
+  display: grid;
+  place-items: center;
+  border-radius: 999px;
+  color: var(--m-muted);
+  transition:
+    color 160ms var(--m-ease),
+    background 160ms var(--m-ease),
+    transform 120ms var(--m-ease);
+}
+
+.melo-mini-control:hover:not(:disabled) {
+  color: var(--m-text);
+  background: var(--m-surface-soft);
+}
+
+.melo-mini-control:active:not(:disabled) {
+  transform: scale(0.94);
+}
+
+.melo-mini-control:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.melo-mini-play {
+  width: 40px;
+  height: 40px;
+  display: grid;
+  place-items: center;
+  border-radius: 999px;
+  background: var(--m-primary);
+  color: var(--m-primary-ink);
+  transition:
+    transform 120ms var(--m-ease),
+    filter 160ms var(--m-ease);
+}
+
+.melo-mini-play:hover:not(:disabled) {
+  filter: brightness(1.07);
+}
+
+.melo-mini-play:active:not(:disabled) {
+  transform: scale(0.94);
+}
+
+.melo-mini-play:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.melo-mini-scrub {
+  flex: none;
+  display: flex;
+  align-items: center;
+  /* Reference places the progress strip along the bottom of the card. */
+  margin-top: auto;
+}
+
+/* The reference scrubber is an 18px-tall, 9px-radius strip with the played
+   portion drawn inside it. The hit area stays 18px; the visible bar is 4px. */
+.melo-mini-range {
+  width: 100%;
+  height: 18px;
+  background: transparent;
+}
+
+.melo-mini-range::-webkit-slider-runnable-track {
+  height: 4px;
+  border-radius: 999px;
+  background: linear-gradient(
+    90deg,
+    var(--m-primary) var(--melo-mini-progress, 0%),
+    rgba(255, 255, 255, 0.14) var(--melo-mini-progress, 0%)
+  );
+}
+
+.melo-mini-range::-webkit-slider-thumb {
+  appearance: none;
+  width: 12px;
+  height: 12px;
+  border-radius: 999px;
+  background: var(--m-primary);
+  box-shadow: 0 0 0 4px rgba(var(--m-accent) / 0.18);
+  margin-top: -4px;
+  opacity: 0;
+  transition: opacity 160ms var(--m-ease);
+}
+
+.melo-mini-range:hover::-webkit-slider-thumb,
+.melo-mini-range:focus-visible::-webkit-slider-thumb {
+  opacity: 1;
+}
+
+.melo-mini-range:disabled {
+  cursor: default;
+}
+
+.melo-mini-lyrics {
+  /* Positioned so each line's offsetTop is measured from the list itself —
+     the auto-centre maths depends on it. */
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  overflow-y: auto;
+  overflow-x: hidden;
+  overscroll-behavior: contain;
+  scroll-behavior: smooth;
+  padding: 6px 0;
+}
+
+.melo-mini-lyric {
+  display: block;
+  width: 100%;
+  flex: none;
+  padding: 3px 0;
+  font-size: 13px;
+  line-height: 1.5;
+  font-weight: 500;
+  text-align: center;
+  color: rgba(243, 241, 236, 0.56);
+  user-select: none;
+  border-radius: 6px;
+  transition:
+    color 200ms var(--m-ease),
+    font-size 200ms var(--m-ease),
+    font-weight 200ms var(--m-ease);
+}
+
+button.melo-mini-lyric {
+  cursor: pointer;
+}
+
+button.melo-mini-lyric:hover {
+  color: var(--m-text);
+}
+
+.melo-mini-lyric.active {
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--m-primary);
+}
+
+.melo-mini-lyric-gap {
+  width: 100%;
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  padding: 5px 0;
+  opacity: 0.4;
+}
+
+.melo-mini-lyric-gap i {
+  width: 3px;
+  height: 3px;
+  border-radius: 999px;
+  background: currentColor;
+}
+
+.melo-mini-lyrics-empty {
+  margin: auto;
+  color: var(--m-muted);
+  font-size: 13px;
+  font-weight: 500;
+  text-align: center;
+}
+
+.melo-mini-lyrics-note {
+  flex: none;
+  margin: 0 0 4px;
+  color: var(--m-muted);
+  font-size: 11px;
+  font-weight: 500;
+  letter-spacing: 0.04em;
+  text-align: center;
+}
+
+@media (max-width: 460px) {
+  .melo-mini {
+    right: 10px;
+    bottom: 10px;
+    width: calc(100vw - 20px);
+  }
+
+  .melo-mini-body {
+    --melo-mini-art: 44px;
+    gap: 6px;
+  }
+
+  .melo-mini[data-lyrics="on"] .melo-mini-body {
+    --melo-mini-art: 64px;
+  }
+
+  .melo-mini-main {
+    gap: 8px;
+  }
+}

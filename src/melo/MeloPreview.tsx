@@ -100,6 +100,7 @@ import {
   type MeloToast as ToastEntry,
 } from "./MeloModal";
 import { MeloAudioSheet, type MeloAudioTab } from "./MeloAudio";
+import { CompactMiniIcon, MeloMiniPlayer } from "./MeloMini";
 import {
   MeloSettingsSheet,
   type MeloBannerPrefs,
@@ -184,6 +185,18 @@ function readPlatform(): PlatformId {
     /* storage blocked */
   }
   return "ytmusic";
+}
+
+/**
+ * Melo remembers whether mini lyrics were on in `melo_mini_lyrics`, and the
+ * compact window turns them back on when it opens. Same key, same `'1'`/`'0'`.
+ */
+function readMiniLyrics(): boolean {
+  try {
+    return localStorage.getItem("melo_mini_lyrics") === "1";
+  } catch {
+    return false;
+  }
 }
 
 function shuffleCopy(list: Playable[]): Playable[] {
@@ -510,6 +523,25 @@ export default function MeloPreview() {
   const [query, setQuery] = useState("");
   const [platform, setPlatform] = useState<PlatformId>(readPlatform);
   const [panelOpen, setPanelOpen] = useState(true);
+  // The compact player is Melo's mini window: the reference hides the whole
+  // shell and shows only the 380×160 surface. It is entered from the
+  // titlebar, or by leaving the now-playing panel, and leaves the shell's
+  // playbar to the compact surface while it is up.
+  const [miniOpen, setMiniOpen] = useState(false);
+  const [miniLyricsOn, setMiniLyricsOn] = useState(readMiniLyrics);
+  // Below 1120px melo.css hides the now-playing panel outright, so "open the
+  // lyrics panel" has to hand over to the compact surface instead of
+  // toggling a panel nobody can see.
+  const [panelDisplayable, setPanelDisplayable] = useState(
+    () => !window.matchMedia("(max-width: 1120px)").matches,
+  );
+  useEffect(() => {
+    const mq = window.matchMedia("(max-width: 1120px)");
+    const sync = () => setPanelDisplayable(!mq.matches);
+    sync();
+    mq.addEventListener("change", sync);
+    return () => mq.removeEventListener("change", sync);
+  }, []);
   const [lyricsMode, setLyricsMode] = useState<"word" | "line">("word");
   // Melo's Audio button opens a sheet over the app rather than leaving the
   // page. The sheet is mounted per open, so it always starts on the tab that
@@ -609,10 +641,12 @@ export default function MeloPreview() {
     pushToast("Background media removed", "info");
   }, [pushToast, setWallpaper]);
 
-  const { lines, activeIndex, loading: lyricsLoading } = useTrackLyrics(
-    true,
-    panelOpen,
-  );
+  const {
+    lines,
+    synced: lyricsSynced,
+    activeIndex,
+    loading: lyricsLoading,
+  } = useTrackLyrics(true, panelOpen || miniLyricsOn);
 
   const bioName = dialog?.kind === "bio" ? dialog.name : "";
   const bioCatalog = useArtistCatalog(bioName);
@@ -671,6 +705,45 @@ export default function MeloPreview() {
   }, [tracks]);
 
   const currentTrack = current ? asTrack(current) : null;
+
+  /** Leaving now-playing hands the player to Melo's compact surface. */
+  const closeNowPlaying = useCallback(() => {
+    setPanelOpen(false);
+    if (current) setMiniOpen(true);
+  }, [current]);
+
+  const toggleNowPlaying = useCallback(() => {
+    if (!panelDisplayable) {
+      setPanelOpen(false);
+      if (current) setMiniOpen(true);
+      return;
+    }
+    if (panelOpen) {
+      setPanelOpen(false);
+      if (current) setMiniOpen(true);
+    } else {
+      setPanelOpen(true);
+      setMiniOpen(false);
+    }
+  }, [panelDisplayable, panelOpen, current]);
+
+  /** Maximize / compact restore the shell and return to now-playing. */
+  const expandMini = useCallback(() => {
+    setMiniOpen(false);
+    setPanelOpen(true);
+  }, []);
+
+  const toggleMiniLyrics = useCallback(() => {
+    setMiniLyricsOn((on) => {
+      const next = !on;
+      try {
+        localStorage.setItem("melo_mini_lyrics", next ? "1" : "0");
+      } catch {
+        /* storage blocked */
+      }
+      return next;
+    });
+  }, []);
   const currentLiked = current ? liked[current.id] !== undefined : false;
 
   const openAlbum = useCallback((album: AlbumTarget) => {
@@ -1099,6 +1172,7 @@ export default function MeloPreview() {
     <div
       className="melo-app"
       data-wallpaper={wallpaper ? "on" : undefined}
+      data-mini={miniOpen ? "on" : undefined}
       style={
         {
           "--m-accent": ACCENT_RGB[accentTheme] ?? ACCENT_RGB.auto,
@@ -1133,9 +1207,22 @@ export default function MeloPreview() {
             className="melo-window-btn"
             title="Lyrics"
             aria-label="Lyrics"
-            onClick={() => setPanelOpen((v) => !v)}
+            onClick={toggleNowPlaying}
           >
             <Music2 size={14} />
+          </button>
+          <button
+            type="button"
+            className="melo-window-btn"
+            title="Compact mini player"
+            aria-label="Compact mini player"
+            aria-pressed={miniOpen}
+            onClick={() => {
+              setPanelOpen(false);
+              setMiniOpen(true);
+            }}
+          >
+            <CompactMiniIcon />
           </button>
           <button type="button" className="melo-window-btn" title="Minimize">
             <span style={{ width: 10, height: 2, background: "currentColor" }} />
@@ -1711,7 +1798,7 @@ export default function MeloPreview() {
               className="melo-icon-btn"
               title="Close panel"
               aria-label="Close panel"
-              onClick={() => setPanelOpen(false)}
+              onClick={closeNowPlaying}
             >
               <X size={16} />
             </button>
@@ -1902,7 +1989,7 @@ export default function MeloPreview() {
             className="melo-icon-btn"
             title="Toggle lyrics"
             aria-label="Toggle lyrics"
-            onClick={() => setPanelOpen((v) => !v)}
+            onClick={toggleNowPlaying}
           >
             <Music2 size={17} />
           </button>
@@ -1942,6 +2029,24 @@ export default function MeloPreview() {
           </div>
         </div>
       </footer>
+
+      {/* ---------- mini player (Melo's compact window) ---------- */}
+      {miniOpen ? (
+        <MeloMiniPlayer
+          track={currentTrack}
+          lyrics={{
+            lines,
+            synced: lyricsSynced,
+            loading: lyricsLoading,
+            activeIndex,
+          }}
+          lyricsOn={miniLyricsOn}
+          starting={starting}
+          onToggleLyrics={toggleMiniLyrics}
+          onExpand={expandMini}
+          onClose={() => setMiniOpen(false)}
+        />
+      ) : null}
 
       {/* ---------- overlays ---------- */}
       {menu ? (
