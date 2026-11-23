@@ -23,6 +23,14 @@
 
   position: fixed;
   inset: 0;
+  /*
+   * 440px is the narrowest width the surface stays usable at: below it a track
+   * row's title shrinks past a readable length. The shell reflows down to that
+   * point — lyrics panel drops at 1120, playbar stacks at 900, rail and gutters
+   * tighten at 640 — and then holds the floor, scrolling horizontally so no
+   * control is silently clipped by the window edge.
+   */
+  min-width: 440px;
   display: grid;
   grid-template-rows: var(--m-titlebar) var(--m-topnav) 1fr var(--m-playbar);
   background:
@@ -453,7 +461,7 @@
 
 .melo-row {
   display: grid;
-  grid-template-columns: 34px 46px minmax(0, 1.6fr) minmax(0, 1fr) 54px 40px;
+  grid-template-columns: 34px 46px minmax(0, 1.6fr) minmax(0, 1fr) 54px auto;
   align-items: center;
   gap: 12px;
   padding: 7px 12px;
@@ -808,6 +816,9 @@
 
 .melo-range {
   flex: 1;
+  /* Range inputs carry an intrinsic width; without this the volume group is
+     wider than the box that holds it and spills out of the playbar. */
+  min-width: 0;
   height: 4px;
   appearance: none;
   border-radius: 999px;
@@ -1851,10 +1862,97 @@
   .melo-platform button {
     padding: 0 10px;
   }
+}
+
+/* The three-track playbar needs ~860px. Below that, give it two rows rather
+   than hiding the transport: the track identity stays beside the volume and
+   the scrub spans the full width underneath. */
+@media (max-width: 900px) {
+  .melo-app {
+    --m-playbar: 136px;
+  }
+
   .melo-playbar {
     grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas:
+      "left right"
+      "center center";
+    gap: 6px 14px;
+    padding: 10px 16px;
   }
+
+  .melo-playbar-left {
+    grid-area: left;
+  }
+
+  .melo-playbar-right {
+    grid-area: right;
+  }
+
   .melo-playbar-center {
+    grid-area: center;
+  }
+}
+
+/* Narrower still: the rail tightens, the page gutters shrink, and volume gives
+   its 132px back to the track identity. Mute stays one tap away next to it. */
+@media (max-width: 640px) {
+  .melo-app {
+    --m-rail: 64px;
+  }
+
+  .melo-topnav {
+    gap: 10px;
+    padding: 6px 12px 10px;
+  }
+
+  .melo-workspace {
+    gap: 10px;
+    padding: 0 10px 10px;
+  }
+
+  .melo-playbar {
+    gap: 6px 10px;
+    margin: 0 10px 10px;
+    padding: 10px 12px;
+  }
+
+  .melo-volume {
     display: none;
+  }
+
+  /* Row numbers are the first thing to go: the track identity, its duration
+     and the three row actions all still fit at 360. */
+  .melo-row-index {
+    display: none;
+  }
+
+  .melo-row,
+  .melo-row.detail {
+    grid-template-columns: 42px minmax(0, 1fr) 44px auto;
+  }
+
+  .melo-row-controls .melo-icon-btn {
+    width: 30px;
+    height: 30px;
+  }
+
+  .melo-list {
+    padding: 0;
+  }
+}
+
+/* Below the supported minimum the shell scrolls, so no control is silently
+   clipped by the window edge. A fixed box cannot extend the page's scrollable
+   area, so down here the shell sits in the document and scrolls with it. */
+@media (max-width: 439px) {
+  html,
+  body {
+    overflow-x: auto;
+  }
+
+  .melo-app {
+    position: absolute;
+    overflow: visible;
   }
 }
