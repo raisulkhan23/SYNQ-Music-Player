@@ -160,6 +160,14 @@
 .melo-search:focus-within {
   background: rgba(255, 255, 255, 0.07);
   border-color: rgba(var(--m-accent) / 0.5);
+  /* The pill is the focus target, so the ring belongs on the pill — not as a
+     browser rectangle inside it around the bare input. */
+  box-shadow: 0 0 0 3px rgba(var(--m-accent) / 0.14);
+}
+
+.melo-app .melo-search input:focus,
+.melo-app .melo-search input:focus-visible {
+  outline: none;
 }
 
 .melo-search input {
@@ -343,11 +351,56 @@
   color: var(--m-muted);
 }
 
+/* Melo's per-view search field (favorites, my files): a quiet pill that only
+   lifts when it has focus, so it never competes with the header. */
+.melo-filter {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  height: 38px;
+  max-width: 360px;
+  margin: 0 10px 14px;
+  padding: 0 14px;
+  border-radius: 999px;
+  border: 1px solid var(--m-line);
+  background: var(--m-surface-soft);
+  color: var(--m-muted);
+  transition: border-color 160ms var(--m-ease), background 160ms var(--m-ease);
+}
+
+.melo-filter:focus-within {
+  border-color: rgba(var(--m-accent) / 0.55);
+  background: rgba(255, 255, 255, 0.06);
+  box-shadow: 0 0 0 3px rgba(var(--m-accent) / 0.12);
+}
+
+.melo-app .melo-filter input:focus,
+.melo-app .melo-filter input:focus-visible {
+  outline: none;
+}
+
+.melo-filter input {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  font: inherit;
+  font-size: 13px;
+  color: var(--m-text);
+}
+
+.melo-filter input::placeholder {
+  color: var(--m-faint);
+}
+
 .melo-pill {
   display: inline-flex;
   align-items: center;
+  flex: none;
   gap: 7px;
   height: 36px;
+  white-space: nowrap;
   padding: 0 16px;
   border-radius: 999px;
   font-size: 12.5px;
@@ -415,6 +468,10 @@
 .melo-card {
   display: flex;
   flex-direction: column;
+  /* A button's UA style centres its children; every card child must instead
+     stretch to the track, or a long title takes its max-content width and
+     draws over the next card. */
+  align-items: stretch;
   gap: 10px;
   /* A button is shrink-to-fit by default, so a long title made one card wider
      than its grid track and the row lost its rhythm. Fill the track instead. */
@@ -1097,7 +1154,10 @@
   font-weight: 800;
   letter-spacing: -0.035em;
   line-height: 1.02;
-  overflow-wrap: anywhere;
+  /* `anywhere` splits a word that would fit on the next line just to fill
+     this one (`Sessio / ns`); break-word only breaks a word too long for
+     its own line. */
+  overflow-wrap: break-word;
 }
 
 .melo-detail-meta {
@@ -1109,6 +1169,7 @@
 
 .melo-detail-actions {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 9px;
   margin-top: 20px;
@@ -1910,7 +1971,10 @@
 }
 
 @media (max-width: 760px) {
-  .melo-platform button span {
+  /* Keep the short code (YT / YTM / SC) and drop only the long provider
+     name: hiding every span left three blank pills with no way to tell them
+     apart. */
+  .melo-platform button span:last-child {
     display: none;
   }
   .melo-platform button {
@@ -2003,15 +2067,72 @@
   }
 }
 
-/* Below the supported minimum the shell becomes its own scroll container: rows
-   keep 440px and the box scrolls, so no control is silently clipped. */
+/* Phone width (420 and under): the rail and gutters give back enough that the
+   whole shell still fits without a sideways scroll. Melo's compact window is
+   narrower than its desktop minimum too, so this is a real width, not a
+   degraded one. */
 @media (max-width: 439px) {
   .melo-app {
-    overflow-x: auto;
+    --m-rail: 54px;
+    overflow-x: hidden;
   }
 
   .melo-app > * {
-    min-width: 440px;
+    min-width: 0;
+  }
+
+  .melo-topnav {
+    gap: 8px;
+    padding: 6px 8px 8px;
+  }
+
+  .melo-search {
+    gap: 8px;
+    padding-left: 12px;
+  }
+
+  .melo-platform {
+    gap: 4px;
+  }
+
+  .melo-platform button {
+    padding: 0 8px;
+  }
+
+  .melo-workspace {
+    gap: 8px;
+    padding: 0 8px 8px;
+  }
+
+  .melo-playbar {
+    gap: 6px 8px;
+    margin: 0 8px 8px;
+    padding: 8px 10px;
+  }
+
+  .melo-playbar-left {
+    gap: 8px;
+  }
+
+  .melo-playbar-art {
+    width: 34px;
+    height: 34px;
+    border-radius: 10px;
+  }
+
+  .melo-view-head,
+  .melo-section-head {
+    padding-left: 4px;
+  }
+
+  .melo-detail-copy h2 {
+    font-size: 24px;
+    letter-spacing: -0.02em;
+  }
+
+  .melo-filter {
+    margin-left: 4px;
+    margin-right: 4px;
   }
 }
 

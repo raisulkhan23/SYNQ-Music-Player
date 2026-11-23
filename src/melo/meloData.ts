@@ -205,6 +205,22 @@ export const EMPTY_COPY = {
     title: "No local tracks in library yet",
     body: "Downloaded tracks are cached and play without a connection.",
   },
+  localSearch: {
+    title: "No matching files",
+    body: "Nothing in your downloads matches that search.",
+  },
+  favoritesSearch: {
+    title: "No matching favorites",
+    body: "Nothing in your favorites matches that search.",
+  },
+  search: {
+    title: "Search your music",
+    body: "Type in the box above to find tracks, artists, and albums.",
+  },
+  searchNone: {
+    title: "No results",
+    body: "Nothing matches that search. Try a different word.",
+  },
   history: {
     title: "No recently played tracks",
     body: "Your listening history will show up here.",

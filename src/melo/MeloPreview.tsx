@@ -8,7 +8,7 @@ import {
   type CSSProperties,
 } from "react";
 import { useAction, useConvexAuth, useMutation, useQuery } from "convex/react";
-import { useNavigate } from "react-router";
+import { useNavigate, useSearchParams } from "react-router";
 import {
   Clock3,
   Disc3,
@@ -52,6 +52,12 @@ import { useAuthGate } from "@/store/authGate";
 import type { Playable } from "@/lib/playable";
 import { useShellStore } from "@/lib/shell";
 import { useTrackLyrics } from "@/components/player/useTrackLyrics";
+import { useNativeDownloads } from "@/hooks/useNativeDownloads";
+import {
+  localArtworkUrl,
+  localAudioUrl,
+  type NativeDownloadRecord,
+} from "@/lib/nativeDownloads";
 import {
   getWallpaperKey,
   getWallpaperUrl,
@@ -126,6 +132,7 @@ import "./melo.css";
 
 type ViewId =
   | "home"
+  | "search"
   | "favorites"
   | "albums"
   | "local"
@@ -138,6 +145,64 @@ type Detail =
   | { kind: "playlist"; id: string }
   | { kind: "album"; album: AlbumTarget }
   | { kind: "artist"; name: string };
+
+/**
+ * The shell's navigation is the URL, not component state.
+ *
+ * Melo swaps its main pane in place, but a redesign that only lives in React
+ * state cannot answer Back: pressing it leaves `/melo` entirely, or does
+ * nothing, and no destination can be linked or reloaded. View, detail and the
+ * search term all live in the query string, so every rail press, card and
+ * search is a history entry and Back/Forward walk the same route the reference
+ * walks visually.
+ */
+function parseViewId(raw: string | null): ViewId {
+  switch (raw) {
+    case "search":
+    case "favorites":
+    case "albums":
+    case "local":
+    case "history":
+    case "queue":
+    case "playlists":
+    case "settings":
+      return raw;
+    default:
+      return "home";
+  }
+}
+
+function meloHref(next: { view: ViewId; q?: string; detail?: Detail }): string {
+  const params = new URLSearchParams();
+  if (next.view !== "home") params.set("view", next.view);
+  if (next.q) params.set("q", next.q);
+  if (next.detail) {
+    const target = next.detail;
+    if (target.kind === "playlist") {
+      params.set("detail", "playlist");
+      params.set("id", target.id);
+    } else if (target.kind === "artist") {
+      params.set("detail", "artist");
+      params.set("name", target.name);
+    } else {
+      params.set("detail", "album");
+      params.set("album", target.album.title);
+      params.set("artist", target.album.artistName);
+      if (target.album.year) params.set("year", target.album.year);
+      if (target.album.kind) params.set("kind", target.album.kind);
+    }
+  }
+  const search = params.toString();
+  return search ? `/melo?${search}` : "/melo";
+}
+
+function detailKey(target: Detail): string {
+  return target.kind === "playlist"
+    ? `playlist:${target.id}`
+    : target.kind === "artist"
+      ? `artist:${target.name}`
+      : `album:${target.album.artistName}:${target.album.title}`;
+}
 
 type Dialog =
   | { kind: "add-to-playlist"; track: Track }
@@ -460,6 +525,12 @@ function readBannerPrefs(): MeloBannerPrefs {
 
 export default function MeloPreview() {
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
+  const view = parseViewId(searchParams.get("view"));
+  const searchQuery = searchParams.get("q") ?? "";
+  // Objects (album covers, artist catalogues) cannot round-trip through a URL,
+  // so the last opened copy is kept by key. A reload or a deep link falls back
+  // to the URL's own fields, which is enough to paint the page.
 
   const current = usePlayerStore((s) => s.current);
   const queue = usePlayerStore((s) => s.queue);
@@ -518,9 +589,14 @@ export default function MeloPreview() {
   const removePlaylistTrack = useMutation(api.playlists.removeTrack);
   const authorizeDownload = useAction(api.downloads.authorizeDownload);
 
-  const [view, setView] = useState<ViewId>("home");
-  const [detailStack, setDetailStack] = useState<Detail[]>([]);
-  const [query, setQuery] = useState("");
+  // A stable lookup, not a render dependency: the map only holds the rich
+  // objects behind the URL, and mutating it never needs a re-render.
+  const [openedDetails] = useState(() => new Map<string, Detail>());
+  const searchInput = useRef<HTMLInputElement | null>(null);
+  const mainRef = useRef<HTMLElement | null>(null);
+  const [query, setQuery] = useState(searchQuery);
+  const [favoritesQuery, setFavoritesQuery] = useState("");
+  const [localQuery, setLocalQuery] = useState("");
   const [platform, setPlatform] = useState<PlatformId>(readPlatform);
   const [panelOpen, setPanelOpen] = useState(true);
   // The compact player is Melo's mini window: the reference hides the whole
@@ -574,8 +650,6 @@ export default function MeloPreview() {
   const [pendingAdd, setPendingAdd] = useState<Track | null>(null);
   const [toasts, setToasts] = useState<ToastEntry[]>([]);
   const toastId = useRef(0);
-
-  const detail = detailStack[detailStack.length - 1] ?? null;
 
   const played = useSyncExternalStore(
     subscribePlayHistory,
@@ -687,6 +761,16 @@ export default function MeloPreview() {
     [tracks, liked],
   );
 
+  const visibleFavorites = useMemo(() => {
+    const term = favoritesQuery.trim().toLowerCase();
+    if (!term) return favorites;
+    return favorites.filter((track) =>
+      `${track.title} ${track.artistName} ${track.albumName ?? ""}`
+        .toLowerCase()
+        .includes(term),
+    );
+  }, [favorites, favoritesQuery]);
+
   const albums = useMemo(
     () => groupAlbums([...played, ...history] as unknown as Track[]),
     [played, history],
@@ -705,6 +789,132 @@ export default function MeloPreview() {
   }, [tracks]);
 
   const currentTrack = current ? asTrack(current) : null;
+
+  /* ---------------- search ---------------- */
+
+  const searchTerm = searchQuery.trim().toLowerCase();
+  const searchMatches = useMemo(() => {
+    const text = searchTerm;
+    const hit = (...parts: Array<string | undefined>) =>
+      Boolean(text) && parts.filter(Boolean).join(" ").toLowerCase().includes(text);
+    return {
+      tracks: text ? tracks.filter((track) => hit(track.title, track.artistName, track.albumName)) : [],
+      albums: text ? albums.filter((album) => hit(album.title, album.artistName)) : [],
+      artists: text ? artists.filter((artist) => hit(artist.name)) : [],
+    };
+  }, [albums, artists, searchTerm, tracks]);
+  const searchCount =
+    searchMatches.tracks.length +
+    searchMatches.albums.length +
+    searchMatches.artists.length;
+
+  /* ---------------- navigation ---------------- */
+
+  const goView = useCallback(
+    (id: ViewId) => {
+      navigate(meloHref({ view: id }));
+    },
+    [navigate],
+  );
+
+  const openDetail = useCallback(
+    (next: Detail) => {
+      openedDetails.set(detailKey(next), next);
+      navigate(meloHref({ view, detail: next }));
+    },
+    [navigate, openedDetails, view],
+  );
+
+  /** Both the rail's views and the detail views are history entries, so the
+   * reference's back arrow and the browser's own Back button agree. */
+  const goBack = useCallback(() => {
+    const idx = (window.history.state as { idx?: number } | null)?.idx ?? 0;
+    if (idx > 0) navigate(-1);
+    else navigate(meloHref({ view: "home" }));
+  }, [navigate]);
+
+  const detail = useMemo<Detail | null>(() => {
+    const kind = searchParams.get("detail");
+    let parsed: Detail | null = null;
+    if (kind === "playlist") {
+      const id = searchParams.get("id");
+      if (id) parsed = { kind: "playlist", id };
+    } else if (kind === "artist") {
+      const name = searchParams.get("name");
+      if (name) parsed = { kind: "artist", name };
+    } else if (kind === "album") {
+      const title = searchParams.get("album");
+      if (title) {
+        const artistName = searchParams.get("artist") ?? "Unknown artist";
+        const known = albums.find(
+          (album) => album.title === title && album.artistName === artistName,
+        );
+        parsed = {
+          kind: "album",
+          album: known ?? {
+            title,
+            artistName,
+            year: searchParams.get("year") ?? undefined,
+            kind: searchParams.get("kind") ?? undefined,
+            tracks: tracks.filter(
+              (track) =>
+                track.albumName === title && track.artistName === artistName,
+            ),
+          },
+        };
+      }
+    }
+    if (!parsed) return null;
+    return openedDetails.get(detailKey(parsed)) ?? parsed;
+  }, [albums, openedDetails, searchParams, tracks]);
+
+  // A new destination starts at its top, the same way the reference swaps panes.
+  const destination = detail ? detailKey(detail) : view;
+  useEffect(() => {
+    mainRef.current?.scrollTo({ top: 0 });
+  }, [destination]);
+
+  /* ---------------- local files ---------------- */
+
+  const downloads = useNativeDownloads(2000);
+  const files = useMemo(() => {
+    const term = localQuery.trim().toLowerCase();
+    return downloads.records
+      .filter((record) => record.status === "completed")
+      .filter(
+        (record) =>
+          !term ||
+          `${record.metadata.title} ${record.metadata.artist} ${
+            record.metadata.album ?? ""
+          }`
+            .toLowerCase()
+            .includes(term),
+      );
+  }, [downloads.records, localQuery]);
+
+  const playFile = useCallback(
+    async (record: NativeDownloadRecord) => {
+      const audioUrl = await localAudioUrl(record.trackId);
+      if (!audioUrl) {
+        pushToast("That downloaded file is missing from this device", "error");
+        return;
+      }
+      const coverUrl =
+        (await localArtworkUrl(record.trackId)) ?? record.metadata.artworkUrl ?? "";
+      const playable = {
+        id: record.trackId,
+        title: record.metadata.title || record.filename,
+        artistName: record.metadata.artist || "Unknown artist",
+        albumName: record.metadata.album ?? "",
+        coverUrl,
+        audioUrl,
+        duration: Math.round((record.metadata.durationMs ?? 0) / 1000),
+        source: record.metadata.provider === "soundcloud" ? "soundcloud" : "youtube",
+      } as const;
+      playTrack(playable, [playable]);
+    },
+    [playTrack, pushToast],
+  );
 
   /** Leaving now-playing hands the player to Melo's compact surface. */
   const closeNowPlaying = useCallback(() => {
@@ -746,13 +956,15 @@ export default function MeloPreview() {
   }, []);
   const currentLiked = current ? liked[current.id] !== undefined : false;
 
-  const openAlbum = useCallback((album: AlbumTarget) => {
-    setDetailStack((stack) => [...stack, { kind: "album", album }]);
-  }, []);
+  const openAlbum = useCallback(
+    (album: AlbumTarget) => openDetail({ kind: "album", album }),
+    [openDetail],
+  );
 
-  const openArtist = useCallback((name: string) => {
-    setDetailStack((stack) => [...stack, { kind: "artist", name }]);
-  }, []);
+  const openArtist = useCallback(
+    (name: string) => openDetail({ kind: "artist", name }),
+    [openDetail],
+  );
 
   const playPlayable = useCallback(
     (track: Playable, list: Playable[], doShuffle = false) => {
@@ -853,9 +1065,29 @@ export default function MeloPreview() {
     toast: pushToast,
   };
 
+  /** Typing swaps the main pane for results, as the reference does; clearing
+   * it restores the discover feed. No search ever leaves the shell. */
+  function updateSearch(value: string) {
+    setQuery(value);
+    const trimmed = value.trim();
+    navigate(
+      trimmed ? meloHref({ view: "search", q: value }) : meloHref({ view: "home" }),
+      { replace: true },
+    );
+  }
+
   function submitSearch() {
     const value = query.trim();
-    if (value) navigate(`/search?q=${encodeURIComponent(value)}`);
+    if (!value) {
+      searchInput.current?.focus();
+      return;
+    }
+    navigate(meloHref({ view: "search", q: value }), { replace: true });
+  }
+
+  function openSearch() {
+    goView("search");
+    window.setTimeout(() => searchInput.current?.focus(), 0);
   }
 
   /* ---------------- playlist mutations ---------------- */
@@ -923,7 +1155,7 @@ export default function MeloPreview() {
     try {
       await removePlaylist({ playlistId: playlistId as Id<"playlists"> });
       pushToast(`Deleted "${name}"`, "success");
-      setDetailStack([]);
+      goView("playlists");
       setDialog(null);
     } catch (error) {
       pushToast(
@@ -1089,9 +1321,7 @@ export default function MeloPreview() {
           label: "Open playlist",
           icon: Music2,
           onSelect: () =>
-            setDetailStack([
-              { kind: "playlist", id: playlistMenu.playlist._id },
-            ]),
+            openDetail({ kind: "playlist", id: playlistMenu.playlist._id }),
         },
         {
           id: "rename",
@@ -1137,7 +1367,9 @@ export default function MeloPreview() {
   const title = (id: ViewId) =>
     id === "home"
       ? "Home"
-      : id === "favorites"
+      : id === "search"
+        ? "Search"
+        : id === "favorites"
         ? "Favorites"
         : id === "albums"
           ? "Albums"
@@ -1154,7 +1386,11 @@ export default function MeloPreview() {
   const subtitle = (id: ViewId) =>
     id === "home"
       ? "Your music, uninterrupted"
-      : id === "favorites"
+      : id === "search"
+        ? searchQuery.trim()
+          ? `${searchCount} ${searchCount === 1 ? "result" : "results"} for \u201c${searchQuery.trim()}\u201d`
+          : "Tracks, artists and albums from your library"
+        : id === "favorites"
         ? `${favorites.length} tracks saved`
         : id === "albums"
           ? `${albums.length} albums`
@@ -1253,8 +1489,9 @@ export default function MeloPreview() {
         <div className="melo-search">
           <Search size={18} style={{ opacity: 0.55 }} />
           <input
+            ref={searchInput}
             value={query}
-            onChange={(e) => setQuery(e.target.value)}
+            onChange={(e) => updateSearch(e.target.value)}
             onKeyDown={(e) => {
               if (e.key === "Enter") submitSearch();
             }}
@@ -1268,7 +1505,7 @@ export default function MeloPreview() {
               className="melo-icon-btn"
               title="Clear"
               aria-label="Clear search"
-              onClick={() => setQuery("")}
+              onClick={() => updateSearch("")}
             >
               <X size={14} />
             </button>
@@ -1317,10 +1554,7 @@ export default function MeloPreview() {
                 title={label}
                 aria-label={label}
                 aria-pressed={view === id}
-                onClick={() => {
-                  setView(id);
-                  setDetailStack([]);
-                }}
+                onClick={() => goView(id)}
               >
                 <Icon size={21} />
                 {count > 0 && <span className="melo-rail-badge">{count}</span>}
@@ -1350,7 +1584,7 @@ export default function MeloPreview() {
           </button>
         </nav>
 
-        <main className="melo-main" data-app-scroll>
+        <main className="melo-main" data-app-scroll ref={mainRef}>
           {detail ? (
             <>
               {detail.kind === "playlist" ? (
@@ -1358,7 +1592,7 @@ export default function MeloPreview() {
                   key={detail.id}
                   playlistId={detail.id}
                   actions={actions}
-                  onBack={() => setDetailStack((stack) => stack.slice(0, -1))}
+                  onBack={goBack}
                   onRename={(name) =>
                     setDialog({
                       kind: "playlist-name",
@@ -1383,13 +1617,13 @@ export default function MeloPreview() {
                 <AlbumDetailView
                   album={detail.album}
                   actions={actions}
-                  onBack={() => setDetailStack((stack) => stack.slice(0, -1))}
+                  onBack={goBack}
                 />
               ) : (
                 <ArtistDetailView
                   name={detail.name}
                   actions={actions}
-                  onBack={() => setDetailStack((stack) => stack.slice(0, -1))}
+                  onBack={goBack}
                 />
               )}
             </>
@@ -1449,6 +1683,113 @@ export default function MeloPreview() {
                 </div>
               )}
 
+              {view === "search" &&
+                (searchCount === 0 ? (
+                  <MeloEmpty copy={searchTerm ? EMPTY_COPY.searchNone : EMPTY_COPY.search}>
+                    {!searchTerm && (
+                      <button
+                        type="button"
+                        className="melo-pill primary"
+                        onClick={() => searchInput.current?.focus()}
+                      >
+                        <Search size={14} /> Search
+                      </button>
+                    )}
+                  </MeloEmpty>
+                ) : (
+                  <>
+                    {searchMatches.artists.length > 0 && (
+                      <section className="melo-section">
+                        <div className="melo-section-head">
+                          <Music2 size={16} />
+                          <h3>Artists</h3>
+                        </div>
+                        <div className="melo-carousel">
+                          {searchMatches.artists.map((artist) => (
+                            <button
+                              key={artist.name}
+                              type="button"
+                              className="melo-card"
+                              onClick={() => openArtist(artist.name)}
+                            >
+                              <div className="melo-art" style={{ borderRadius: 999 }}>
+                                {artist.cover ? (
+                                  <img src={artist.cover} alt="" />
+                                ) : (
+                                  <Music2 size={20} />
+                                )}
+                              </div>
+                              <span className="melo-card-title">{artist.name}</span>
+                              <span className="melo-card-sub">Artist</span>
+                            </button>
+                          ))}
+                        </div>
+                      </section>
+                    )}
+
+                    {searchMatches.albums.length > 0 && (
+                      <section className="melo-section">
+                        <div className="melo-section-head">
+                          <Disc3 size={16} />
+                          <h3>Albums</h3>
+                        </div>
+                        <div className="melo-carousel">
+                          {searchMatches.albums.map((album) => (
+                            <button
+                              key={`${album.title}-${album.artistName}`}
+                              type="button"
+                              className="melo-card"
+                              onClick={() => openAlbum(album)}
+                            >
+                              <div className="melo-art">
+                                {album.coverUrl ? (
+                                  <img src={album.coverUrl} alt="" loading="lazy" />
+                                ) : (
+                                  <Disc3 size={22} />
+                                )}
+                              </div>
+                              <span className="melo-card-title">{album.title}</span>
+                              <span className="melo-card-sub">{album.artistName}</span>
+                            </button>
+                          ))}
+                        </div>
+                      </section>
+                    )}
+
+                    {searchMatches.tracks.length > 0 && (
+                      <section className="melo-section">
+                        <div className="melo-section-head">
+                          <ListMusic size={16} />
+                          <h3>Tracks</h3>
+                        </div>
+                        <div className="melo-list">
+                          {searchMatches.tracks.map((track, index) => (
+                            <TrackRow
+                              key={track.id}
+                              track={track}
+                              index={index}
+                              playing={current?.id === track.id}
+                              liked={liked[track.id] !== undefined}
+                              onSelect={() => playOne(track)}
+                              onToggleLike={() => toggleLike(track.id)}
+                              onAddToQueue={() => {
+                                const playable = playableFor(track, pool);
+                                if (!playable) {
+                                  pushToast("That track has no playable source", "error");
+                                  return;
+                                }
+                                addToQueue(playable);
+                                pushToast(`Added "${track.title}" to the queue`, "success");
+                              }}
+                              onMenu={(at) => openTrackMenu(track, at)}
+                            />
+                          ))}
+                        </div>
+                      </section>
+                    )}
+                  </>
+                ))}
+
               {view === "home" && (
                 <>
                   <section className="melo-section">
@@ -1461,7 +1802,7 @@ export default function MeloPreview() {
                         className="melo-icon-btn"
                         title="Refresh wave"
                         aria-label="Refresh wave"
-                        onClick={() => setView("home")}
+                        onClick={() => goView("home")}
                       >
                         <RefreshCw size={16} />
                       </button>
@@ -1487,7 +1828,7 @@ export default function MeloPreview() {
                         <button
                           type="button"
                           className="melo-pill primary"
-                          onClick={() => navigate("/search")}
+                          onClick={openSearch}
                         >
                           Find music
                         </button>
@@ -1608,8 +1949,22 @@ export default function MeloPreview() {
                 (favorites.length === 0 ? (
                   <MeloEmpty copy={EMPTY_COPY.favorites} />
                 ) : (
+                  <>
+                    <div className="melo-filter">
+                      <Search size={15} />
+                      <input
+                        value={favoritesQuery}
+                        onChange={(event) => setFavoritesQuery(event.target.value)}
+                        placeholder="Search favorites..."
+                        aria-label="Search favorites"
+                        autoComplete="off"
+                      />
+                    </div>
+                    {visibleFavorites.length === 0 ? (
+                      <MeloEmpty copy={EMPTY_COPY.favoritesSearch} />
+                    ) : (
                   <div className="melo-list">
-                    {favorites.map((track, index) => (
+                    {visibleFavorites.map((track, index) => (
                       <TrackRow
                         key={track.id}
                         track={track}
@@ -1631,6 +1986,8 @@ export default function MeloPreview() {
                       />
                     ))}
                   </div>
+                    )}
+                  </>
                 ))}
 
               {view === "albums" &&
@@ -1661,17 +2018,97 @@ export default function MeloPreview() {
                   </div>
                 ))}
 
-              {view === "local" && (
-                <MeloEmpty copy={EMPTY_COPY.local}>
-                  <button
-                    type="button"
-                    className="melo-pill primary"
-                    onClick={() => navigate("/downloads")}
-                  >
-                    <Download size={14} /> Add files
-                  </button>
-                </MeloEmpty>
-              )}
+              {view === "local" &&
+                (downloads.records.filter((record) => record.status === "completed")
+                  .length === 0 ? (
+                  <MeloEmpty copy={EMPTY_COPY.local}>
+                    <button
+                      type="button"
+                      className="melo-pill"
+                      onClick={() => navigate("/downloads")}
+                    >
+                      <Download size={14} /> Open download hub
+                    </button>
+                  </MeloEmpty>
+                ) : (
+                  <>
+                    <div className="melo-filter">
+                      <Search size={15} />
+                      <input
+                        value={localQuery}
+                        onChange={(event) => setLocalQuery(event.target.value)}
+                        placeholder="Search my files..."
+                        aria-label="Search my files"
+                        autoComplete="off"
+                      />
+                    </div>
+                    {files.length === 0 ? (
+                      <MeloEmpty copy={EMPTY_COPY.localSearch} />
+                    ) : (
+                      <div className="melo-list">
+                        {files.map((record, index) => {
+                          const playing = current?.id === record.trackId;
+                          return (
+                            <div
+                              key={record.id}
+                              className={`melo-row${playing ? " playing" : ""}`}
+                              role="button"
+                              tabIndex={0}
+                              onClick={() => void playFile(record)}
+                              onKeyDown={(event) => {
+                                if (event.key === "Enter" || event.key === " ") {
+                                  event.preventDefault();
+                                  void playFile(record);
+                                }
+                              }}
+                            >
+                              <span className="melo-row-index">
+                                {playing ? "\u25b6" : index + 1}
+                              </span>
+                              <Artwork
+                                url={record.metadata.artworkUrl}
+                                className="melo-row-art"
+                                size={20}
+                              />
+                              <div className="melo-row-title">
+                                <strong>
+                                  {record.metadata.title || record.filename}
+                                </strong>
+                                <span>
+                                  {record.metadata.artist || "Unknown artist"}
+                                </span>
+                              </div>
+                              <span className="melo-row-album">
+                                {record.metadata.album || "Downloaded"}
+                              </span>
+                              <span className="melo-row-time">
+                                {fmt(
+                                  (record.metadata.durationMs ?? 0) / 1000,
+                                )}
+                              </span>
+                              <div className="melo-row-controls">
+                                <button
+                                  type="button"
+                                  className="melo-icon-btn"
+                                  title="Play downloaded track"
+                                  aria-label={`Play ${
+                                    record.metadata.title || record.filename
+                                  }`}
+                                  onClick={(event) => {
+                                    event.stopPropagation();
+                                    void playFile(record);
+                                  }}
+                                >
+                                  <Play size={16} />
+                                </button>
+                              </div>
+                            </div>
+                          );
+                        })}
+                      </div>
+                    )}
+                  </>
+                ))}
 
               {view === "history" &&
                 (played.length === 0 ? (
@@ -1742,7 +2179,7 @@ export default function MeloPreview() {
                   playlists={playlists ?? []}
                   loading={playlists === undefined && isAuthenticated}
                   signedIn={isAuthenticated}
-                  onOpen={(id) => setDetailStack([{ kind: "playlist", id }])}
+                  onOpen={(id) => openDetail({ kind: "playlist", id })}
                   onCreate={() => {
                     setPendingAdd(null);
                     setDialog({
