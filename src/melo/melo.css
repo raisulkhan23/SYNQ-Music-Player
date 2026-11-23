@@ -2016,3 +2016,344 @@
 }
 
 
+/* ---------- audio sheet ---------- */
+
+/* Melo's Audio card is a settings card, not a dialog: wider than the app's
+   other modals because the tab rail sits beside the pane, not above it. */
+.melo-modal.wide {
+  max-width: 620px;
+}
+
+.melo-modal.wide .melo-modal-body {
+  padding: 0 14px 14px;
+}
+
+.melo-audio {
+  display: flex;
+  gap: 8px;
+  min-height: 0;
+}
+
+.melo-audio-tabs {
+  flex: none;
+  width: 160px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 2px 0 4px;
+}
+
+.melo-audio-tab {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  height: 38px;
+  padding: 0 12px;
+  border-radius: 999px;
+  font-size: 12.5px;
+  font-weight: 600;
+  text-align: left;
+  color: var(--m-muted);
+  transition:
+    background 160ms var(--m-ease),
+    color 160ms var(--m-ease);
+}
+
+.melo-audio-tab:hover {
+  background: rgba(255, 255, 255, 0.04);
+  color: var(--m-text);
+}
+
+.melo-audio-tab.on {
+  background: rgba(var(--m-accent) / 0.14);
+  color: var(--m-primary);
+}
+
+.melo-audio-body {
+  flex: 1;
+  min-width: 0;
+  max-height: min(54vh, 460px);
+  overflow-y: auto;
+  padding: 6px 6px 4px 14px;
+  border-left: 1px solid var(--m-line-soft);
+}
+
+.melo-audio-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.melo-audio-setting {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+}
+
+.melo-audio-setting.disabled {
+  opacity: 0.5;
+}
+
+.melo-audio-top {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.melo-audio-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+
+.melo-audio-name {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.melo-audio-value {
+  flex: none;
+  font-size: 12px;
+  color: var(--m-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.melo-audio-hint {
+  font-size: 11.5px;
+  line-height: 1.45;
+  color: var(--m-faint);
+}
+
+.melo-audio-note {
+  margin: 0;
+  font-size: 11.5px;
+  line-height: 1.5;
+  color: var(--m-faint);
+}
+
+.melo-audio-modified {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin: 2px 0 0;
+  font-size: 11px;
+  color: var(--m-faint);
+}
+
+.melo-audio-modified span {
+  width: 6px;
+  height: 6px;
+  border-radius: 999px;
+  background: var(--m-primary);
+}
+
+.melo-audio-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+/* Inline actions inside the sheet: Melo's outline pills, given a touch more
+   surface than the shell's because here they sit on a card with no other
+   affordance around them. */
+.melo-audio .melo-pill {
+  height: 32px;
+  padding: 0 14px;
+  background: rgba(255, 255, 255, 0.05);
+  border-color: rgba(255, 255, 255, 0.13);
+  font-size: 12px;
+}
+
+.melo-audio .melo-pill:hover {
+  background: rgba(255, 255, 255, 0.09);
+}
+
+.melo-audio .melo-pill.on {
+  background: rgba(var(--m-accent) / 0.16);
+  border-color: rgba(var(--m-accent) / 0.4);
+  color: var(--m-primary);
+}
+
+.melo-badge {
+  padding: 2px 5px;
+  border-radius: 5px;
+  background: rgba(var(--m-accent) / 0.16);
+  color: var(--m-primary);
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 0.09em;
+}
+
+.melo-select {
+  width: 100%;
+  height: 34px;
+  padding: 0 10px;
+  border-radius: var(--m-radius-sm);
+  border: 1px solid var(--m-line);
+  background: rgba(255, 255, 255, 0.04);
+  color: var(--m-text);
+  font-size: 12.5px;
+}
+
+.melo-select:disabled {
+  opacity: 0.55;
+}
+
+/* A range with a thumb that is always visible: these sliders live in a sheet,
+   not under the playbar, so there is no hover state to reveal it. */
+.melo-audio-range {
+  appearance: none;
+  width: 100%;
+  height: 4px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.14);
+  cursor: pointer;
+}
+
+.melo-audio-range::-webkit-slider-thumb {
+  appearance: none;
+  width: 13px;
+  height: 13px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--m-primary);
+  box-shadow: 0 0 0 4px rgba(var(--m-accent) / 0.16);
+}
+
+.melo-audio-range::-moz-range-thumb {
+  width: 13px;
+  height: 13px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--m-primary);
+}
+
+.melo-audio-range:disabled {
+  cursor: not-allowed;
+}
+
+.melo-eq-block {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding-top: 12px;
+  border-top: 1px solid var(--m-line-soft);
+}
+
+.melo-eq-faders {
+  display: flex;
+  gap: 8px;
+}
+
+.melo-eq-scale {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  padding: 14px 0 17px;
+  font-size: 9.5px;
+  color: var(--m-faint);
+  font-variant-numeric: tabular-nums;
+}
+
+.melo-eq-bands {
+  flex: 1;
+  display: grid;
+  grid-template-columns: repeat(10, minmax(0, 1fr));
+  gap: 2px;
+}
+
+.melo-eq-band {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  cursor: pointer;
+}
+
+.melo-eq-gain {
+  height: 12px;
+  font-size: 9px;
+  color: var(--m-faint);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.melo-eq-fader {
+  appearance: none;
+  /* Vertical faders: the modern way, and the only way that keeps the native
+     thumb geometry. The min/max ends read -12 at the bottom, +12 at the top. */
+  writing-mode: vertical-lr;
+  direction: rtl;
+  width: 4px;
+  height: 112px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.14);
+  cursor: pointer;
+}
+
+.melo-eq-fader::-webkit-slider-thumb {
+  appearance: none;
+  width: 14px;
+  height: 14px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--m-primary);
+  box-shadow: 0 0 0 3px rgba(var(--m-accent) / 0.16);
+}
+
+.melo-eq-fader::-moz-range-thumb {
+  width: 14px;
+  height: 14px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--m-primary);
+}
+
+.melo-eq-label {
+  font-size: 9.5px;
+  color: var(--m-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+@media (max-width: 640px) {
+  .melo-audio {
+    flex-direction: column;
+    gap: 4px;
+  }
+
+  .melo-audio-tabs {
+    width: auto;
+    flex-direction: row;
+    overflow-x: auto;
+    padding-bottom: 6px;
+  }
+
+  /* Melo drops the labels on a phone and splits the row evenly: five 44px
+     targets beat a horizontally scrolling rail. */
+  .melo-audio-tabs {
+    overflow: visible;
+  }
+
+  .melo-audio-tab {
+    flex: 1;
+    justify-content: center;
+    padding: 0 8px;
+  }
+
+  .melo-audio-tab span {
+    display: none;
+  }
+
+  .melo-audio-body {
+    max-height: min(48vh, 380px);
+    padding: 10px 2px 2px;
+    border-left: 0;
+    border-top: 1px solid var(--m-line-soft);
+  }
+}

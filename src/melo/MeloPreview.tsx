@@ -94,6 +94,7 @@ import {
   type MeloTone,
   type MeloToast as ToastEntry,
 } from "./MeloModal";
+import { MeloAudioSheet, type MeloAudioTab } from "./MeloAudio";
 import "./melo.css";
 
 /**
@@ -470,6 +471,10 @@ export default function MeloPreview() {
   const [platform, setPlatform] = useState<PlatformId>(readPlatform);
   const [panelOpen, setPanelOpen] = useState(true);
   const [lyricsMode, setLyricsMode] = useState<"word" | "line">("word");
+  // Melo's Audio button opens a sheet over the app rather than leaving the
+  // page. The sheet is mounted per open, so it always starts on the tab that
+  // asked for it and re-reads the engine's failure flag.
+  const [audioTab, setAudioTab] = useState<MeloAudioTab | null>(null);
 
   // The menu's contents are built when it opens, not on every render: they
   // depend on the row's liked state and the moment's queue position, and a
@@ -1131,7 +1136,7 @@ export default function MeloPreview() {
             className="melo-rail-item"
             title="Audio presets"
             aria-label="Audio presets"
-            onClick={() => navigate("/settings")}
+            onClick={() => setAudioTab("eq")}
           >
             <Sparkles size={20} />
           </button>
@@ -1952,7 +1957,7 @@ export default function MeloPreview() {
             className="melo-icon-btn"
             title="Audio"
             aria-label="Audio"
-            onClick={() => navigate("/settings")}
+            onClick={() => setAudioTab("speed")}
           >
             <Sparkles size={17} />
           </button>
@@ -2143,6 +2148,14 @@ export default function MeloPreview() {
 
       {dialog?.kind === "shortcuts" ? (
         <ShortcutsDialog open onClose={() => setDialog(null)} />
+      ) : null}
+
+      {audioTab ? (
+        <MeloAudioSheet
+          initialTab={audioTab}
+          onClose={() => setAudioTab(null)}
+          notify={(text) => pushToast(text, "success")}
+        />
       ) : null}
 
       <MeloToaster

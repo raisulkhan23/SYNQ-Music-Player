@@ -34,6 +34,7 @@ export function MeloModal({
   title,
   description,
   icon: Icon,
+  wide,
   children,
   footer,
 }: {
@@ -42,6 +43,8 @@ export function MeloModal({
   title: string;
   description?: string;
   icon?: LucideIcon;
+  /** A card with a side rail needs more room than a 430px dialog. */
+  wide?: boolean;
   children?: ReactNode;
   footer?: ReactNode;
 }) {
@@ -121,7 +124,7 @@ export function MeloModal({
     >
       <div
         ref={panelRef}
-        className="melo-modal"
+        className={`melo-modal${wide ? " wide" : ""}`}
         role="dialog"
         aria-modal="true"
         aria-label={title}
