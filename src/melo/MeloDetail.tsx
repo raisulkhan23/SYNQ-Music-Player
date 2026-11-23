@@ -20,8 +20,9 @@ import type { Id } from "@/convex/_generated/dataModel";
 import type { Playable } from "@/lib/playable";
 import { useArtistCatalog, type CatalogRelease } from "@/hooks/useArtistCatalog";
 import { usePlayerStore } from "@/store/player";
-import { MeloMenu, type MeloMenuItem } from "./MeloModal";
+import { MeloEmpty, MeloMenu, type MeloMenuItem } from "./MeloModal";
 import {
+  EMPTY_COPY,
   fmt,
   playableFor,
   playableFromSearch,
@@ -66,16 +67,25 @@ export type MeloActions = {
 /* Shared pieces                                                       */
 /* ------------------------------------------------------------------ */
 
-function Artwork({
+/**
+ * Artwork with a meaningful fallback.
+ *
+ * One component for every square and circular cover in the surface: rows,
+ * cards, the detail header, the playbar and the panel. Only the icon size
+ * changes with the frame.
+ */
+export function Artwork({
   url,
   className,
   circle,
   icon,
+  size = 34,
 }: {
   url?: string;
   className: string;
   circle?: boolean;
   icon?: "disc" | "user";
+  size?: number;
 }) {
   const Icon = icon === "user" ? UserRound : icon === "disc" ? Disc3 : Music2;
   return (
@@ -83,7 +93,7 @@ function Artwork({
       className={className}
       style={circle ? { borderRadius: 999 } : undefined}
     >
-      {url ? <img src={url} alt="" loading="lazy" /> : <Icon size={34} />}
+      {url ? <img src={url} alt="" loading="lazy" /> : <Icon size={size} />}
     </div>
   );
 }
@@ -259,24 +269,6 @@ function DetailRow({
   );
 }
 
-function EmptyDetail({
-  title,
-  body,
-  children,
-}: {
-  title: string;
-  body: string;
-  children?: React.ReactNode;
-}) {
-  return (
-    <div className="melo-empty">
-      <strong>{title}</strong>
-      <span>{body}</span>
-      {children}
-    </div>
-  );
-}
-
 function BackButton({ onBack, label }: { onBack: () => void; label: string }) {
   return (
     <button type="button" className="melo-back" onClick={onBack}>
@@ -406,10 +398,7 @@ export function PlaylistDetailView({
     return (
       <div className="melo-detail">
         <BackButton onBack={onBack} label="Back" />
-        <EmptyDetail
-          title="This playlist isn't available"
-          body="It may have been deleted, or it belongs to another account."
-        />
+        <MeloEmpty copy={EMPTY_COPY.playlistMissing} />
       </div>
     );
   }
@@ -459,10 +448,7 @@ export function PlaylistDetailView({
       />
 
       {tracks.length === 0 ? (
-        <EmptyDetail
-          title="Nothing in this playlist yet"
-          body="Add songs from any track's menu — open one and choose “Add to playlist”."
-        />
+        <MeloEmpty copy={EMPTY_COPY.playlistEmpty} />
       ) : (
         <div className="melo-list">
           {tracks.map((track, index) => (
@@ -565,10 +551,7 @@ export function AlbumDetailView({
       />
 
       {tracks.length === 0 ? (
-        <EmptyDetail
-          title="No tracks in this album yet"
-          body="Play something from it and its tracklist will fill in here."
-        />
+        <MeloEmpty copy={EMPTY_COPY.albumEmpty} />
       ) : (
         <div className="melo-list">
           {tracks.map((track, index) => (
@@ -719,10 +702,7 @@ export function ArtistDetailView({
       </p>
 
       {catalog.identity === null ? (
-        <EmptyDetail
-          title="No artist found"
-          body="The catalogue has no match for this name."
-        />
+        <MeloEmpty copy={EMPTY_COPY.artistMissing} />
       ) : catalogTracks.length > 0 ? (
         <section className="melo-section">
           <div className="melo-section-head">
@@ -762,13 +742,8 @@ export function ArtistDetailView({
           </div>
         </section>
       ) : (
-        <EmptyDetail
-          title={loading ? "Reading the catalogue…" : "No songs yet"}
-          body={
-            loading
-              ? "Releases and tracklists arrive a few at a time."
-              : "This artist has no readable tracklist in the catalogue."
-          }
+        <MeloEmpty
+          copy={loading ? EMPTY_COPY.artistLoading : EMPTY_COPY.artistEmpty}
         />
       )}
 
@@ -848,16 +823,12 @@ export function PlaylistGrid({
 }) {
   if (!signedIn) {
     return (
-      <div className="melo-empty">
-        <strong>Playlists need an account</strong>
-        <span>
-          Sign in to create playlists, add songs and sync them across devices.
-        </span>
+      <MeloEmpty copy={EMPTY_COPY.playlistsSignedOut}>
         <button type="button" className="melo-pill primary" onClick={onSignIn}>
           <Play size={14} />
           Sign in
         </button>
-      </div>
+      </MeloEmpty>
     );
   }
 
@@ -867,14 +838,12 @@ export function PlaylistGrid({
 
   if (playlists.length === 0) {
     return (
-      <div className="melo-empty">
-        <strong>No playlists yet</strong>
-        <span>Create one, then add songs from any track&apos;s menu.</span>
+      <MeloEmpty copy={EMPTY_COPY.playlistsNone}>
         <button type="button" className="melo-pill primary" onClick={onCreate}>
           <Music2 size={14} />
           New playlist
         </button>
-      </div>
+      </MeloEmpty>
     );
   }
 

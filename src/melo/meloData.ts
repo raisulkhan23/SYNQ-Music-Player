@@ -175,16 +175,86 @@ export function groupAlbums(tracks: Track[]): AlbumTarget[] {
 }
 
 /**
- * Melo's empty states, verbatim from the reference app.
+ * Every empty state's copy, in one place.
  *
- * They live in one place because they are copy, and copy that appears twice
- * drifts. A view that has nothing to show says exactly what Melo says.
+ * These are written to be read cold: a title that names the situation, a body
+ * that says what to do next. They live together because copy duplicated across
+ * seven components drifts — the History view used to promise "will show up
+ * here" while the queue said "Play a track to start.", and both were right only
+ * by luck.
+ *
+ * The first six are Melo's own wording; the rest describe states Melo does not
+ * reach (a shared playlist that was revoked, a catalogue that refused).
  */
+export type EmptyCopy = { title: string; body: string };
+
 export const EMPTY_COPY = {
-  favorites: "No favorite tracks yet. Click the heart icon on any song to save it.",
-  local: "No local tracks in library yet.",
-  history: "No recently played tracks.",
-  queue: "Queue is empty. Play a track to start.",
-  nowPlaying: "No track playing",
-  nowPlayingHint: "Select a track to listen",
-} as const;
+  home: {
+    title: "Nothing here yet",
+    body: "Play a track and it will start shaping your wave.",
+  },
+  favorites: {
+    title: "No favorite tracks yet",
+    body: "Click the heart icon on any song to save it.",
+  },
+  albums: {
+    title: "No saved albums yet",
+    body: "Albums appear here as you listen.",
+  },
+  local: {
+    title: "No local tracks in library yet",
+    body: "Downloaded tracks are cached and play without a connection.",
+  },
+  history: {
+    title: "No recently played tracks",
+    body: "Your listening history will show up here.",
+  },
+  queue: {
+    title: "Queue is empty",
+    body: "Play a track to start.",
+  },
+  nowPlaying: {
+    title: "No track playing",
+    body: "Select a track to listen",
+  },
+  playlistsSignedOut: {
+    title: "Playlists need an account",
+    body: "Sign in to create playlists, add songs and sync them across devices.",
+  },
+  playlistsNone: {
+    title: "No playlists yet",
+    body: "Create one, then add songs from any track's menu.",
+  },
+  playlistMissing: {
+    title: "This playlist isn't available",
+    body: "It may have been deleted, or it belongs to another account.",
+  },
+  playlistEmpty: {
+    title: "Nothing in this playlist yet",
+    body: "Add songs from any track's menu — open one and choose “Add to playlist”.",
+  },
+  albumEmpty: {
+    title: "No tracks in this album yet",
+    body: "Play something from it and its tracklist will fill in here.",
+  },
+  artistMissing: {
+    title: "No artist found",
+    body: "The catalogue has no match for this name.",
+  },
+  artistEmpty: {
+    title: "No songs yet",
+    body: "This artist has no readable tracklist in the catalogue.",
+  },
+  artistLoading: {
+    title: "Reading the catalogue…",
+    body: "Releases and tracklists arrive a few at a time.",
+  },
+  pickerEmpty: {
+    title: "You don't have any playlists yet",
+    body: "Create one to start collecting this song.",
+  },
+  pickerNoMatch: {
+    title: "No playlist matches that name",
+    body: "Try a shorter search, or create a new playlist.",
+  },
+} as const satisfies Record<string, EmptyCopy>;

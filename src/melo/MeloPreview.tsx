@@ -59,6 +59,8 @@ import { requestAuthorizedDownload } from "@/lib/authorizedDownload";
 import { useArtistCatalog } from "@/hooks/useArtistCatalog";
 import {
   asTrack,
+  EMPTY_COPY,
+  fmt,
   groupAlbums,
   playableFor,
   uniqueTracks,
@@ -66,6 +68,7 @@ import {
   type Track,
 } from "./meloData";
 import {
+  Artwork,
   ArtistDetailView,
   AlbumDetailView,
   PlaylistDetailView,
@@ -84,6 +87,7 @@ import {
   type PlaylistSummary,
 } from "./MeloDialogs";
 import {
+  MeloEmpty,
   MeloMenu,
   MeloToaster,
   type MeloMenuItem,
@@ -180,18 +184,6 @@ function shuffleCopy(list: Playable[]): Playable[] {
   return copy;
 }
 
-function Cover({ track, className }: { track: Track; className?: string }) {
-  return (
-    <div className={className}>
-      {track.coverUrl ? (
-        <img src={track.coverUrl} alt="" loading="lazy" />
-      ) : (
-        <Music2 size={20} />
-      )}
-    </div>
-  );
-}
-
 function TrackRow({
   track,
   index,
@@ -229,16 +221,13 @@ function TrackRow({
       }}
     >
       <span className="melo-row-index">{playing ? "▶" : index + 1}</span>
-      <Cover track={track} className="melo-row-art" />
+      <Artwork url={track.coverUrl} className="melo-row-art" size={20} />
       <div className="melo-row-title">
         <strong>{track.title}</strong>
         <span>{track.artistName}</span>
       </div>
       <span className="melo-row-album">{track.albumName || "—"}</span>
-      <span className="melo-row-time">
-        {Math.floor((track.duration ?? 0) / 60)}:
-        {String(Math.floor((track.duration ?? 0) % 60)).padStart(2, "0")}
-      </span>
+      <span className="melo-row-time">{fmt(track.duration)}</span>
       <div className="melo-row-controls">
         <button
           type="button"
@@ -1289,11 +1278,7 @@ export default function MeloPreview() {
                       </button>
                     </div>
                     {tracks.length === 0 ? (
-                      <div className="melo-empty">
-                        <strong>Nothing here yet</strong>
-                        <span>
-                          Play a track and it will start shaping your wave.
-                        </span>
+                      <MeloEmpty copy={EMPTY_COPY.home}>
                         <button
                           type="button"
                           className="melo-pill primary"
@@ -1301,7 +1286,7 @@ export default function MeloPreview() {
                         >
                           Find music
                         </button>
-                      </div>
+                      </MeloEmpty>
                     ) : (
                       <div className="melo-carousel">
                         {tracks.slice(0, 12).map((track) => (
@@ -1311,7 +1296,7 @@ export default function MeloPreview() {
                               className="melo-card"
                               onClick={() => playOne(track)}
                             >
-                              <Cover track={track} className="melo-art" />
+                              <Artwork url={track.coverUrl} className="melo-art" size={22} />
                               <span className="melo-card-title">
                                 {track.title}
                               </span>
@@ -1359,7 +1344,7 @@ export default function MeloPreview() {
                               className="melo-card"
                               onClick={() => playOne(track)}
                             >
-                              <Cover track={track} className="melo-art" />
+                              <Artwork url={track.coverUrl} className="melo-art" size={22} />
                               <span className="melo-card-title">
                                 {track.title}
                               </span>
@@ -1416,12 +1401,7 @@ export default function MeloPreview() {
 
               {view === "favorites" &&
                 (favorites.length === 0 ? (
-                  <div className="melo-empty">
-                    <strong>No favorite tracks yet</strong>
-                    <span>
-                      Click the heart icon on any song to save it.
-                    </span>
-                  </div>
+                  <MeloEmpty copy={EMPTY_COPY.favorites} />
                 ) : (
                   <div className="melo-list">
                     {favorites.map((track, index) => (
@@ -1450,10 +1430,7 @@ export default function MeloPreview() {
 
               {view === "albums" &&
                 (albums.length === 0 ? (
-                  <div className="melo-empty">
-                    <strong>No saved albums yet</strong>
-                    <span>Albums appear here as you listen.</span>
-                  </div>
+                  <MeloEmpty copy={EMPTY_COPY.albums} />
                 ) : (
                   <div className="melo-release-grid">
                     {albums.map((album) => (
@@ -1480,11 +1457,7 @@ export default function MeloPreview() {
                 ))}
 
               {view === "local" && (
-                <div className="melo-empty">
-                  <strong>No local tracks in library yet</strong>
-                  <span>
-                    Downloaded tracks are cached and play without a connection.
-                  </span>
+                <MeloEmpty copy={EMPTY_COPY.local}>
                   <button
                     type="button"
                     className="melo-pill primary"
@@ -1492,15 +1465,12 @@ export default function MeloPreview() {
                   >
                     <Download size={14} /> Add files
                   </button>
-                </div>
+                </MeloEmpty>
               )}
 
               {view === "history" &&
                 (played.length === 0 ? (
-                  <div className="melo-empty">
-                    <strong>No recently played tracks</strong>
-                    <span>Your listening history will show up here.</span>
-                  </div>
+                  <MeloEmpty copy={EMPTY_COPY.history} />
                 ) : (
                   <div className="melo-list">
                     {played.map((entry, index) => {
@@ -1532,10 +1502,7 @@ export default function MeloPreview() {
 
               {view === "queue" &&
                 (queue.length === 0 ? (
-                  <div className="melo-empty">
-                    <strong>Queue is empty</strong>
-                    <span>Play a track to start.</span>
-                  </div>
+                  <MeloEmpty copy={EMPTY_COPY.queue} />
                 ) : (
                   <div className="melo-list">
                     {queue.map((item, index) => {
@@ -1788,17 +1755,17 @@ export default function MeloPreview() {
 
           {currentTrack ? (
             <>
-              <Cover track={currentTrack} className="melo-panel-art" />
+              <Artwork url={currentTrack.coverUrl} className="melo-panel-art" />
               <div className="melo-panel-meta">
                 <h3>{currentTrack.title}</h3>
                 <span>{currentTrack.artistName}</span>
               </div>
             </>
           ) : (
-            <div className="melo-empty" style={{ margin: "10px 16px" }}>
-              <strong>No track playing</strong>
-              <span>Select a track to listen</span>
-            </div>
+            <MeloEmpty
+              copy={EMPTY_COPY.nowPlaying}
+              style={{ margin: "10px 16px" }}
+            />
           )}
 
           <div className="melo-lyrics" id="lyrics-container">
@@ -1836,7 +1803,11 @@ export default function MeloPreview() {
       <footer className="melo-playbar">
         <div className="melo-playbar-left">
           {currentTrack ? (
-            <Cover track={currentTrack} className="melo-playbar-art" />
+            <Artwork
+              url={currentTrack.coverUrl}
+              className="melo-playbar-art"
+              size={20}
+            />
           ) : (
             <div className="melo-playbar-art">
               <Music2 size={20} />
@@ -1933,7 +1904,7 @@ export default function MeloPreview() {
             </button>
           </div>
           <div className="melo-scrub">
-            <span>{formatTime(currentTime)}</span>
+            <span>{fmt(currentTime)}</span>
             <input
               type="range"
               className="melo-range"
@@ -1944,7 +1915,7 @@ export default function MeloPreview() {
               aria-label="Seek"
               onChange={(e) => seek(Number(e.target.value))}
             />
-            <span>{formatTime(duration)}</span>
+            <span>{fmt(duration)}</span>
           </div>
         </div>
 
@@ -2164,11 +2135,4 @@ export default function MeloPreview() {
       />
     </div>
   );
-}
-
-function formatTime(seconds: number): string {
-  if (!Number.isFinite(seconds) || seconds < 0) return "0:00";
-  const m = Math.floor(seconds / 60);
-  const s = Math.floor(seconds % 60);
-  return `${m}:${String(s).padStart(2, "0")}`;
 }

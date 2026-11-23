@@ -10,14 +10,12 @@ import {
   ListMusic,
   Music2,
   Pencil,
-  Play,
   Plus,
   Search,
-  Trash2,
   UserRound,
 } from "lucide-react";
 import { MeloModal } from "./MeloModal";
-import { fmt, type Track } from "./meloData";
+import { EMPTY_COPY, fmt, type Track } from "./meloData";
 import type { CatalogIdentity } from "@/hooks/useArtistCatalog";
 import {
   LYRICS_SOURCES,
@@ -96,7 +94,6 @@ export function AddToPlaylistDialog({
       title="Add to playlist"
       description={track ? `Choose where "${track.title}" should go.` : undefined}
       icon={ListMusic}
-      size="sm"
     >
       <div className="melo-dialog-search">
         <Search size={16} />
@@ -130,8 +127,8 @@ export function AddToPlaylistDialog({
         ) : rows.length === 0 ? (
           <p className="melo-dialog-note">
             {playlists.length === 0
-              ? "You don't have any playlists yet."
-              : "No playlist matches that name."}
+              ? EMPTY_COPY.pickerEmpty.body
+              : EMPTY_COPY.pickerNoMatch.body}
           </p>
         ) : (
           rows.map((playlist) => {
@@ -215,7 +212,6 @@ export function PlaylistNameDialog({
           : "The new name replaces the current one everywhere it appears."
       }
       icon={mode === "create" ? Plus : Pencil}
-      size="sm"
       footer={
         <>
           <button type="button" className="melo-btn" onClick={onClose}>
@@ -285,7 +281,6 @@ export function ConfirmDialog({
       title={title}
       description={body}
       icon={danger ? AlertTriangle : undefined}
-      size="sm"
       footer={
         <>
           <button type="button" className="melo-btn" onClick={onClose}>
@@ -333,7 +328,6 @@ export function ShareDialog({
           : undefined
       }
       icon={Link2}
-      size="sm"
       footer={
         <>
           <button type="button" className="melo-btn" onClick={onClose}>
@@ -406,7 +400,6 @@ export function DownloadDialog({
           : "Nothing is playing."
       }
       icon={Download}
-      size="sm"
       footer={
         <>
           <button type="button" className="melo-btn" onClick={onClose}>
@@ -466,7 +459,6 @@ export function ArtistBioDialog({
       open={open}
       onClose={onClose}
       title="About the artist"
-      size="sm"
       footer={
         <button type="button" className="melo-btn primary" onClick={onClose}>
           Done
@@ -534,7 +526,6 @@ export function LyricsSourceDialog({
       onClose={onClose}
       title="Lyrics source"
       description="Where line and word timings come from."
-      size="sm"
       footer={
         <button type="button" className="melo-btn primary" onClick={onClose}>
           Done
@@ -581,7 +572,6 @@ export function ShortcutsDialog({
       title="Keyboard shortcuts"
       description="Available when you aren't typing in a field."
       icon={Keyboard}
-      size="sm"
       footer={
         <button type="button" className="melo-btn primary" onClick={onClose}>
           Done
@@ -603,40 +593,3 @@ export function ShortcutsDialog({
     </MeloModal>
   );
 }
-
-/* ------------------------------------------------------------------ */
-/* Queue / history clear (uses ConfirmDialog with real copy)            */
-/* ------------------------------------------------------------------ */
-
-export function ClearQueueDialog({
-  open,
-  onClose,
-  onConfirm,
-  kind,
-}: {
-  open: boolean;
-  onClose: () => void;
-  onConfirm: () => void;
-  kind: "queue" | "history";
-}) {
-  return (
-    <ConfirmDialog
-      open={open}
-      onClose={onClose}
-      title={kind === "queue" ? "Clear the queue?" : "Clear the history?"}
-      body={
-        kind === "queue"
-          ? "Every track waiting to play is removed. The song playing now keeps playing."
-          : "Your recently played list is wiped. This cannot be undone."
-      }
-      confirmLabel={kind === "queue" ? "Clear queue" : "Clear history"}
-      danger
-      onConfirm={onConfirm}
-    />
-  );
-}
-
-/** A row's destructive action inside the shared track menu. */
-export const RemoveIcon = Trash2;
-/** Kept for the menu's "Play" entry. */
-export const PlayIcon = Play;

@@ -3,6 +3,7 @@ import {
   useLayoutEffect,
   useRef,
   useState,
+  type CSSProperties,
   type ReactNode,
 } from "react";
 import { X } from "lucide-react";
@@ -27,8 +28,6 @@ import type { LucideIcon } from "lucide-react";
 const FOCUSABLE =
   'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
 
-export type MeloModalSize = "sm" | "md" | "lg";
-
 export function MeloModal({
   open,
   onClose,
@@ -37,7 +36,6 @@ export function MeloModal({
   icon: Icon,
   children,
   footer,
-  size = "md",
 }: {
   open: boolean;
   onClose: () => void;
@@ -46,7 +44,6 @@ export function MeloModal({
   icon?: LucideIcon;
   children?: ReactNode;
   footer?: ReactNode;
-  size?: MeloModalSize;
 }) {
   const panelRef = useRef<HTMLDivElement>(null);
   const restoreRef = useRef<HTMLElement | null>(null);
@@ -124,7 +121,7 @@ export function MeloModal({
     >
       <div
         ref={panelRef}
-        className={`melo-modal melo-modal-${size}`}
+        className="melo-modal"
         role="dialog"
         aria-modal="true"
         aria-label={title}
@@ -279,6 +276,29 @@ export function MeloMenu({
           );
         })}
       </div>
+    </div>
+  );
+}
+
+/**
+ * The shared empty state: a title, one line of what to do next, and optional
+ * actions. Both the shell and the detail views render this, so "nothing here"
+ * looks the same everywhere and its copy comes from `EMPTY_COPY`.
+ */
+export function MeloEmpty({
+  copy,
+  children,
+  style,
+}: {
+  copy: { title: string; body: string };
+  children?: ReactNode;
+  style?: CSSProperties;
+}) {
+  return (
+    <div className="melo-empty" style={style}>
+      <strong>{copy.title}</strong>
+      <span>{copy.body}</span>
+      {children}
     </div>
   );
 }
