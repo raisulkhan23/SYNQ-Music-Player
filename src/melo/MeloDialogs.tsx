@@ -127,8 +127,8 @@ export function AddToPlaylistDialog({
         ) : rows.length === 0 ? (
           <p className="melo-dialog-note">
             {playlists.length === 0
-              ? EMPTY_COPY.pickerEmpty.body
-              : EMPTY_COPY.pickerNoMatch.body}
+              ? `${EMPTY_COPY.pickerEmpty.title}. ${EMPTY_COPY.pickerEmpty.body}`
+              : `${EMPTY_COPY.pickerNoMatch.title}. ${EMPTY_COPY.pickerNoMatch.body}`}
           </p>
         ) : (
           rows.map((playlist) => {
