@@ -3,6 +3,7 @@ import { albumPath, artistPath } from "@/lib/artistLinks";
 import { cn } from "@/lib/utils";
 import { cleanArtistName, cleanTrackTitle, type YtItem } from "@/lib/youtube";
 import { usePlayerStore } from "@/store/player";
+import { useTrackTitleMap } from "@/lib/trackTitles";
 import { ListMusic, Loader2, Pause, Play } from "lucide-react";
 import { Link } from "react-router";
 import type { ReactNode } from "react";
@@ -61,10 +62,11 @@ export function MediaCard({
       ? albumPath(item.artist, item.album)
       : null;
 
+  const titleOverrides = useTrackTitleMap();
   const title =
     variant === "artist"
       ? cleanArtistName(item.artist, item.title)
-      : cleanTrackTitle(item.title);
+      : (titleOverrides[item.id] ?? cleanTrackTitle(item.title));
   // A release card's title is an ALBUM name, not a song name, so comparing the
   // artist against it is wrong: a self-titled record ("Taylor Swift" by Taylor
   // Swift, "Weezer" by Weezer) would have its artist credit thrown away and the

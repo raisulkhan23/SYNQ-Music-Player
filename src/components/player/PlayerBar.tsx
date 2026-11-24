@@ -39,6 +39,7 @@ import {
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { toast } from "sonner";
+import { useTrackTitle } from "@/lib/trackTitles";
 
 type SessionLayout = "off" | "study" | "work" | "sleep";
 
@@ -305,6 +306,9 @@ function ReadingSessionNav() {
 export function PlayerBar({ compact = false }: { compact?: boolean }) {
   const navigate = useNavigate();
   const current = usePlayerStore((s) => s.current);
+  // A local rename is what the listener called this track; the source title is
+  // still what search and provider calls use.
+  const currentTitle = useTrackTitle(current);
   const localCover = usePlayerStore((s) => s.localCover);
   const currentCover =
     localCover && current && localCover.trackId === current.id
@@ -656,14 +660,14 @@ export function PlayerBar({ compact = false }: { compact?: boolean }) {
     publishTrackMetadata(
       current
         ? {
-            title: current.title,
+            title: currentTitle || current.title,
             artistName: current.artistName,
             albumName: current.albumName ?? "SYNQ",
             coverUrl: currentCover ?? null,
           }
         : null,
     );
-  }, [current]);
+  }, [current, currentTitle]);
 
   // Keep lock-screen / headphone scrubber state synchronized with playback.
   useEffect(() => {
@@ -757,7 +761,7 @@ export function PlayerBar({ compact = false }: { compact?: boolean }) {
           <div className="min-w-0 flex-1 overflow-hidden">
             <div className="flex min-w-0 items-center gap-1.5">
               <MarqueeText
-                text={current.title}
+                text={currentTitle || current.title}
                 className={cn(
                   "min-w-0 flex-1 text-sm font-semibold",
                   isPlaying && "text-[rgb(var(--tint))]",

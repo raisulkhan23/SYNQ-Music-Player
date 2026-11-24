@@ -39,6 +39,12 @@ export interface CachedLyricsPayload {
   lines: CachedLyricLine[] | null;
   synced: boolean;
   wordLines: CachedWordLine[] | null;
+  /**
+   * Per-line timing corrections (line index -> seconds), written by the lyric
+   * sync controls. Kept with the lyrics record so a correction travels with
+   * the lines it was made against.
+   */
+  lineOffsets?: Record<number, number> | null;
   cachedAt: number;
 }
 
@@ -148,6 +154,10 @@ export async function cacheLyrics(
           patch.wordLines !== undefined
             ? patch.wordLines
             : (existing?.wordLines ?? null),
+        lineOffsets:
+          patch.lineOffsets !== undefined
+            ? patch.lineOffsets
+            : (existing?.lineOffsets ?? null),
         cachedAt: Date.now(),
       });
     };

@@ -68,6 +68,7 @@ import {
   Waves,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { useTrackTitleMap } from "@/lib/trackTitles";
 import { copyText } from "@/lib/clipboard";
 import { buildTrackShareUrl } from "@/lib/shareLink";
 import { formatRemaining, useSleepCountdown } from "@/lib/sleepTimer";
@@ -184,6 +185,7 @@ function LyricsPanel({
   activeIndex,
   wordLines,
   containerRef,
+  time,
 }: {
   onClose: () => void;
   lines: { t: number; text: string; blank?: boolean }[] | null;
@@ -198,6 +200,8 @@ function LyricsPanel({
     text: string;
   }[] | null;
   containerRef: React.RefObject<HTMLDivElement | null>;
+  /** Playback time already shifted by the global lyric offset. */
+  time: number;
 }) {
   const current = usePlayerStore((s) => s.current);
   const localCover = usePlayerStore((s) => s.localCover);
@@ -206,9 +210,8 @@ function LyricsPanel({
       ? localCover.url
       : current?.coverUrl;
   const seek = usePlayerStore((s) => s.seek);
-  // The karaoke fill follows the playhead; the panel is mounted only while
-  // open, so this subscription costs nothing when it is closed.
-  const currentTime = usePlayerStore((s) => s.currentTime);
+  // The karaoke fill follows the lyric clock (playhead + the user's offset),
+  // so a correction shifts the fill together with the highlight.
 
   //
   // Jump back to the line that is playing now. The panel already follows the
@@ -374,7 +377,7 @@ function LyricsPanel({
                        wrong highlight cannot be manufactured by a guess. */
                     <span className="whitespace-pre-wrap">
                       {wordLines[i].words.map((word, w) => {
-                        const fill = wordFill(word, currentTime);
+                        const fill = wordFill(word, time);
                         const sung = fill >= 1;
                         return (
                           <span
@@ -571,6 +574,10 @@ export function FullscreenPlayer() {
   const navigate = useNavigate();
   const fullscreen = usePlayerStore((s) => s.fullscreen);
   const current = usePlayerStore((s) => s.current);
+  const titleOverrides = useTrackTitleMap();
+  const currentTitle = current
+    ? (titleOverrides[current.id] ?? current.title)
+    : "";
   const localCover = usePlayerStore((s) => s.localCover);
   const currentCover =
     localCover && current && localCover.trackId === current.id
@@ -1294,7 +1301,7 @@ export function FullscreenPlayer() {
               }
             >
               <h2
-                title={current.title}
+                title={currentTitle}
                 className={cn(
                   "font-display text-lg font-bold tracking-tight transition-colors duration-200 sm:text-2xl lg:text-3xl",
                   metaExpanded || isMetaHovered
@@ -1302,7 +1309,7 @@ export function FullscreenPlayer() {
                     : "line-clamp-1 group-hover/meta:line-clamp-3",
                 )}
               >
-                {current.title}
+                {currentTitle}
               </h2>
               <p
                 className={cn(
@@ -1536,6 +1543,7 @@ export function FullscreenPlayer() {
               activeIndex={lyrics.activeIndex}
               wordLines={lyrics.wordLines}
               containerRef={lyrics.containerRef}
+              time={lyrics.time}
             />
           )}
         </AnimatePresence>

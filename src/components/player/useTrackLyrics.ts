@@ -8,6 +8,7 @@ import {
 } from "@/lib/lyricsCache";
 import { api } from "@/convex/_generated/api";
 import type { WordLyricLine } from "@/lib/yrcParse";
+import { applyLineOffsets, lyricClock, useLyricSync } from "@/lib/lyricSync";
 
 /** One line of lyrics. `blank` marks a section break, not a word. */
 export interface TrackLyricLine {
@@ -37,6 +38,12 @@ export interface UseTrackLyrics {
   wordLines: WordLyricLine[] | null;
   /** Attach to the scrolling panel so the active line can follow along. */
   containerRef: React.RefObject<HTMLDivElement | null>;
+  /**
+   * Playback time for lyric rendering, already shifted by the global lyric
+   * offset. Word fill must use this (not the raw store time) so the karaoke
+   * layer and the highlight agree about where the song is.
+   */
+  time: number;
 }
 
 /**
@@ -99,6 +106,10 @@ export function useTrackLyrics(
   const lyricsSource = usePlayerStore((s) => s.lyricsSource);
   const fetchLyrics = useAction(api.lyrics.fetchLyrics);
   const fetchWordLyrics = useAction(api.wordLyrics.fetchWordLyrics);
+  const offsetMs = useLyricSync((s) => s.offsetMs);
+  const lineOffsets = useLyricSync((s) =>
+    current ? s.lineOffsets[current.id] : undefined,
+  );
 
   const [lines, setLines] = useState<TrackLyricLine[] | null>(null);
   const [synced, setSynced] = useState(true);
@@ -255,15 +266,41 @@ export function useTrackLyrics(
   // Word-timed lines REPLACE per-line lyrics when present: one consistent
   // line set for every consumer (the karaoke fill, the active-line search and
   // the prev/next stack all read the same rows).
+  //
+  // Per-line nudges are applied here, once, so every surface sees the same
+  // corrected timings and a mid-song correction shifts the highlight rather
+  // than only the row's label.
   const effectiveLines = useMemo<TrackLyricLine[] | null>(() => {
-    if (wordLines && wordLines.length > 0) {
-      return wordLines.map((line) => ({
-        t: line.t,
-        text: line.text,
-      }));
-    }
-    return lines;
-  }, [wordLines, lines]);
+    const base =
+      wordLines && wordLines.length > 0
+        ? wordLines.map((line) => ({ t: line.t, text: line.text }))
+        : lines;
+    if (!base) return null;
+    return applyLineOffsets(base, lineOffsets);
+  }, [wordLines, lines, lineOffsets]);
+
+  // Word timings need the same per-line correction, or a nudged karaoke line
+  // would fill in the old place while the highlight moved.
+  const effectiveWordLines = useMemo<WordLyricLine[] | null>(() => {
+    if (!wordLines || wordLines.length === 0) return null;
+    if (!lineOffsets || Object.keys(lineOffsets).length === 0) return wordLines;
+    return wordLines.map((line, index) => {
+      const shift = lineOffsets[index];
+      if (!shift) return line;
+      return {
+        ...line,
+        t: line.t + shift,
+        end: line.end + shift,
+        words: line.words.map((word) => ({
+          ...word,
+          t0: word.t0 + shift,
+          t1: word.t1 + shift,
+        })),
+      };
+    });
+  }, [wordLines, lineOffsets]);
+
+  const lyricTime = lyricClock(currentTime, offsetMs);
 
   const activeIndex = useMemo(() => {
     if (!effectiveLines) return -1;
@@ -272,11 +309,11 @@ export function useTrackLyrics(
       // A section break is not a lyric. Highlighting it would flash an empty
       // gap between two words.
       if (effectiveLines[i].blank) continue;
-      if (effectiveLines[i].t <= currentTime + 0.2) idx = i;
+      if (effectiveLines[i].t <= lyricTime + 0.2) idx = i;
       else break;
     }
     return idx;
-  }, [effectiveLines, currentTime]);
+  }, [effectiveLines, lyricTime]);
 
   const activeLine =
     activeIndex >= 0 && effectiveLines
@@ -338,7 +375,8 @@ export function useTrackLyrics(
     activeLine,
     prevLine,
     nextLine,
-    wordLines: wordLines && wordLines.length > 0 ? wordLines : null,
+    wordLines: effectiveWordLines,
     containerRef,
+    time: lyricTime,
   };
 }

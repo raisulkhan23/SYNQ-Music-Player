@@ -4,7 +4,9 @@ import {
   ListMusic,
   Loader2,
   MicVocal,
+  Minus,
   Play,
+  Plus,
   X,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
@@ -12,6 +14,12 @@ import { usePlayerStore } from "@/store/player";
 import { useShellStore } from "@/lib/shell";
 import { useTrackLyrics } from "@/components/player/useTrackLyrics";
 import { wordFill } from "@/lib/yrcParse";
+import {
+  formatOffset,
+  LYRIC_OFFSET_STEP_MS,
+  useLyricSync,
+} from "@/lib/lyricSync";
+import { useTrackTitle } from "@/lib/trackTitles";
 
 /**
  * The reference layout's persistent right panel: lyrics / now-playing.
@@ -31,6 +39,7 @@ import { wordFill } from "@/lib/yrcParse";
 export function RightPanel() {
   const setRightPanelOpen = useShellStore((s) => s.setRightPanelOpen);
   const current = usePlayerStore((s) => s.current);
+  const currentTitle = useTrackTitle(current);
   const isPlaying = usePlayerStore((s) => s.isPlaying);
   const setFullscreen = usePlayerStore((s) => s.setFullscreen);
   const enabled = !!current;
@@ -38,6 +47,9 @@ export function RightPanel() {
   // `wordMode` only chooses which of the two renderings to show.
   const [wordMode, setWordMode] = useState(true);
   const lyrics = useTrackLyrics(enabled, true);
+  const offsetMs = useLyricSync((s) => s.offsetMs);
+  const nudgeOffset = useLyricSync((s) => s.nudgeOffset);
+  const resetOffset = useLyricSync((s) => s.resetOffset);
 
   return (
     <aside
@@ -50,6 +62,38 @@ export function RightPanel() {
           Now playing
         </span>
         <div className="flex items-center gap-1.5">
+          {/* Lyric timing. The value is the control: clicking it resets. */}
+          {lyrics.lines ? (
+            <span className="flex items-center gap-0.5 rounded-full border border-white/[0.08] px-0.5 py-0.5">
+              <button
+                type="button"
+                aria-label="Show lyrics earlier"
+                title={`Show lyrics earlier (${LYRIC_OFFSET_STEP_MS} ms)`}
+                onClick={() => nudgeOffset(-LYRIC_OFFSET_STEP_MS)}
+                className="rounded-full p-0.5 text-muted-foreground transition-colors hover:bg-white/[0.06] hover:text-foreground"
+              >
+                <Minus className="size-3" />
+              </button>
+              <button
+                type="button"
+                aria-label={`Lyric offset ${formatOffset(offsetMs)} — reset`}
+                title="Reset lyric offset"
+                onClick={resetOffset}
+                className="min-w-[3.1rem] px-1 text-[10px] font-semibold tabular-nums text-muted-foreground transition-colors hover:text-foreground"
+              >
+                {formatOffset(offsetMs)}
+              </button>
+              <button
+                type="button"
+                aria-label="Show lyrics later"
+                title={`Show lyrics later (${LYRIC_OFFSET_STEP_MS} ms)`}
+                onClick={() => nudgeOffset(LYRIC_OFFSET_STEP_MS)}
+                className="rounded-full p-0.5 text-muted-foreground transition-colors hover:bg-white/[0.06] hover:text-foreground"
+              >
+                <Plus className="size-3" />
+              </button>
+            </span>
+          ) : null}
           {lyrics.wordLines || lyrics.lines ? (
             <button
               type="button"
@@ -129,7 +173,9 @@ export function RightPanel() {
               ) : null}
             </div>
             <div className="min-w-0 text-center">
-              <p className="truncate text-sm font-semibold">{current.title}</p>
+              <p className="truncate text-sm font-semibold">
+                {currentTitle}
+              </p>
               <p className="truncate text-xs text-muted-foreground">
                 {current.artistName}
               </p>
@@ -167,7 +213,6 @@ function RightPanelLyrics({
   loading: boolean;
   wordMode: boolean;
 }) {
-  const currentTime = usePlayerStore((s) => s.currentTime);
   const seek = usePlayerStore((s) => s.seek);
   const containerRef = useRef<HTMLDivElement>(null);
   const hasCentredRef = useRef(false);
@@ -233,7 +278,7 @@ function RightPanelLyrics({
               {wordMode && lyrics.wordLines && i < lyrics.wordLines.length ? (
                 <span className="whitespace-pre-wrap">
                   {lyrics.wordLines[i].words.map((word, w) => {
-                    const fill = wordFill(word, currentTime);
+                    const fill = wordFill(word, lyrics.time);
                     return (
                       <span
                         key={`${word.t0}-${w}`}

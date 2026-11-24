@@ -18,6 +18,7 @@ import { useAction, useQuery } from "convex/react";
 import { api } from "@/convex/_generated/api";
 import type { Id } from "@/convex/_generated/dataModel";
 import type { Playable } from "@/lib/playable";
+import { useTrackTitleMap } from "@/lib/trackTitles";
 import { useArtistCatalog, type CatalogRelease } from "@/hooks/useArtistCatalog";
 import { usePlayerStore } from "@/store/player";
 import { MeloEmpty, MeloMenu, type MeloMenuItem } from "./MeloModal";
@@ -181,6 +182,7 @@ function DetailRow({
 }) {
   const liked = actions.isLiked(track.id);
   const playing = currentId === track.id;
+  const titleOverrides = useTrackTitleMap();
   return (
     <div
       className={`melo-row detail${playing ? " playing" : ""}`}
@@ -215,7 +217,7 @@ function DetailRow({
       </span>
       <Artwork url={track.coverUrl} className="melo-row-art" />
       <div className="melo-row-title">
-        <strong>{track.title}</strong>
+        <strong>{titleOverrides[track.id] ?? track.title}</strong>
         <span>{track.artistName}</span>
       </div>
       <span className="melo-row-album">{track.albumName || "—"}</span>

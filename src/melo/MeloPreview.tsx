@@ -20,6 +20,7 @@ import {
   ListMusic,
   ListPlus,
   Maximize2,
+  Minus,
   MoreHorizontal,
   Music2,
   Pause,
@@ -53,6 +54,13 @@ import { useAuthGate } from "@/store/authGate";
 import type { Playable } from "@/lib/playable";
 import { useShellStore } from "@/lib/shell";
 import { useTrackLyrics } from "@/components/player/useTrackLyrics";
+import { wordFill } from "@/lib/yrcParse";
+import {
+  formatOffset,
+  LYRIC_OFFSET_STEP_MS,
+  useLyricSync,
+} from "@/lib/lyricSync";
+import { useTrackTitleMap, useTrackTitles } from "@/lib/trackTitles";
 import { useAudioSettingsStore } from "@/store/audioSettings";
 import {
   MELO_DEFAULT_PRESETS,
@@ -107,6 +115,7 @@ import {
   PresetNameDialog,
   ShortcutsDialog,
   ArtistBioDialog,
+  TrackRenameDialog,
   type PlaylistSummary,
 } from "./MeloDialogs";
 import {
@@ -229,6 +238,7 @@ type Dialog =
   | { kind: "confirm-clear-history" }
   | { kind: "share"; track: Track }
   | { kind: "download"; track: Track }
+  | { kind: "rename"; track: Track }
   | { kind: "bio"; name: string }
   | { kind: "lyrics" }
   | { kind: "shortcuts" }
@@ -304,6 +314,7 @@ function TrackRow({
   onAddToQueue: () => void;
   onMenu: (at: { x: number; y: number }) => void;
 }) {
+  const titleOverrides = useTrackTitleMap();
   return (
     <div
       className={`melo-row${playing ? " playing" : ""}`}
@@ -324,7 +335,7 @@ function TrackRow({
       <span className="melo-row-index">{playing ? "▶" : index + 1}</span>
       <Artwork url={track.coverUrl} className="melo-row-art" size={20} />
       <div className="melo-row-title">
-        <strong>{track.title}</strong>
+        <strong>{titleOverrides[track.id] ?? track.title}</strong>
         <span>{track.artistName}</span>
       </div>
       <span className="melo-row-album">{track.albumName || "—"}</span>
@@ -393,6 +404,7 @@ function buildTrackMenuItems(args: {
   openAddToPlaylist: () => void;
   openShare: () => void;
   openDownload: () => void;
+  openRename: () => void;
   openArtist: () => void;
   openAlbum: (album: AlbumTarget) => void;
   removeFromPlaylist: (playlistId: string) => void;
@@ -448,6 +460,12 @@ function buildTrackMenuItems(args: {
       label: "Download",
       icon: Download,
       onSelect: args.openDownload,
+    },
+    {
+      id: "rename",
+      label: "Rename track",
+      icon: Pencil,
+      onSelect: args.openRename,
     },
     {
       id: "artist",
@@ -902,8 +920,30 @@ export default function MeloPreview() {
     synced: lyricsSynced,
     activeIndex,
     loading: lyricsLoading,
+    wordLines,
+    time: lyricsTime,
     containerRef: lyricsContainerRef,
   } = useTrackLyrics(true, panelOpen || miniLyricsOn);
+  const lyricOffsetMs = useLyricSync((s) => s.offsetMs);
+  const nudgeLyricOffset = useLyricSync((s) => s.nudgeOffset);
+  const resetLyricOffset = useLyricSync((s) => s.resetOffset);
+  const nudgeLine = useLyricSync((s) => s.nudgeLine);
+  const resetLines = useLyricSync((s) => s.resetLines);
+  const lineOffsets = useLyricSync((s) =>
+    current ? s.lineOffsets[current.id] : undefined,
+  );
+  /** The line whose timing is being edited, if any. */
+  const [lineSelection, setLineSelection] = useState<{
+    trackId: string;
+    index: number;
+  } | null>(null);
+  // Derived, so a new track cannot inherit the previous selection and no
+  // effect is needed to reset it.
+  const selectedLine =
+    current && lineSelection?.trackId === current.id
+      ? lineSelection.index
+      : null;
+  const titleOverrides = useTrackTitles((s) => s.titles);
 
   const bioName = dialog?.kind === "bio" ? dialog.name : "";
   const bioCatalog = useArtistCatalog(bioName);
@@ -972,6 +1012,11 @@ export default function MeloPreview() {
   }, [tracks]);
 
   const currentTrack = current ? asTrack(current) : null;
+  /** A local rename wins over the catalogue title everywhere in this shell. */
+  const currentDisplayTitle = currentTrack
+    ? (titleOverrides[currentTrack.id] ?? currentTrack.title)
+    : "";
+
 
   /* ---------------- search ---------------- */
 
@@ -1217,6 +1262,7 @@ export default function MeloPreview() {
           setDownloadStatus(undefined);
           setDialog({ kind: "download", track });
         },
+        openRename: () => setDialog({ kind: "rename", track }),
         openArtist: () => openArtist(track.artistName),
         openAlbum: (album) => openAlbum(album),
         removeFromPlaylist: (playlistId) =>
@@ -2131,7 +2177,7 @@ export default function MeloPreview() {
                             >
                               <Artwork url={track.coverUrl} className="melo-art" size={22} />
                               <span className="melo-card-title">
-                                {track.title}
+                                {titleOverrides[track.id] ?? track.title}
                               </span>
                               <span className="melo-card-sub">
                                 {track.artistName}
@@ -2179,7 +2225,7 @@ export default function MeloPreview() {
                             >
                               <Artwork url={track.coverUrl} className="melo-art" size={22} />
                               <span className="melo-card-title">
-                                {track.title}
+                                {titleOverrides[track.id] ?? track.title}
                               </span>
                               <span className="melo-card-sub">
                                 {track.artistName}
@@ -2528,11 +2574,91 @@ export default function MeloPreview() {
             </button>
           </div>
 
+          {/* Lyric timing: the global offset is always reachable; a selected
+              line adds its own nudge so a single wrong stamp is fixable. */}
+          <div className="melo-lyric-sync" role="group" aria-label="Lyric timing">
+            <span className="melo-sync-label">Offset</span>
+            <div className="melo-sync-steps">
+              <button
+                type="button"
+                aria-label="Show lyrics earlier"
+                title={`${LYRIC_OFFSET_STEP_MS} ms earlier`}
+                onClick={() => nudgeLyricOffset(-LYRIC_OFFSET_STEP_MS)}
+              >
+                <Minus size={13} />
+              </button>
+              <button
+                type="button"
+                className="melo-sync-value"
+                title="Reset lyric offset"
+                aria-label={`Lyric offset ${formatOffset(lyricOffsetMs)} — reset`}
+                onClick={resetLyricOffset}
+              >
+                {formatOffset(lyricOffsetMs)}
+              </button>
+              <button
+                type="button"
+                aria-label="Show lyrics later"
+                title={`${LYRIC_OFFSET_STEP_MS} ms later`}
+                onClick={() => nudgeLyricOffset(LYRIC_OFFSET_STEP_MS)}
+              >
+                <Plus size={13} />
+              </button>
+            </div>
+          </div>
+
+          {current ? selectedLine !== null ? (
+            <div className="melo-line-nudge">
+              <span className="melo-sync-label">Line {selectedLine + 1}</span>
+              <div className="melo-sync-steps">
+                <button
+                  type="button"
+                  aria-label="Move this line earlier"
+                  onClick={() =>
+                    nudgeLine(
+                      current.id,
+                      selectedLine,
+                      -LYRIC_OFFSET_STEP_MS,
+                    )
+                  }
+                >
+                  <Minus size={13} />
+                </button>
+                <span className="melo-sync-value" aria-live="polite">
+                  {formatOffset((lineOffsets?.[selectedLine] ?? 0) * 1000)}
+                </span>
+                <button
+                  type="button"
+                  aria-label="Move this line later"
+                  onClick={() =>
+                    nudgeLine(
+                      current.id,
+                      selectedLine,
+                      LYRIC_OFFSET_STEP_MS,
+                    )
+                  }
+                >
+                  <Plus size={13} />
+                </button>
+              </div>
+              <button
+                type="button"
+                className="melo-sync-reset"
+                onClick={() => {
+                  resetLines(current.id);
+                  setLineSelection(null);
+                }}
+              >
+                Reset line
+              </button>
+            </div>
+          ) : null : null}
+
           {currentTrack ? (
             <>
               <Artwork url={currentTrack.coverUrl} className="melo-panel-art" />
               <div className="melo-panel-meta">
-                <h3>{currentTrack.title}</h3>
+                <h3>{currentDisplayTitle}</h3>
                 <span>{currentTrack.artistName}</span>
               </div>
             </>
@@ -2552,6 +2678,53 @@ export default function MeloPreview() {
               <p style={{ color: "var(--m-faint)", fontSize: 13 }}>
                 Loading lyrics…
               </p>
+            ) : lyricsMode === "word" && wordLines && wordLines.length > 0 ? (
+              wordLines.map((line, i) => (
+                <button
+                  key={`w-${i}-${line.t}`}
+                  type="button"
+                  data-active={i === activeIndex}
+                  className={`melo-lyric${i === activeIndex ? " active" : ""}${
+                    selectedLine === i ? " selected" : ""
+                  }`}
+                  onClick={() => {
+                    if (current) {
+                      setLineSelection({ trackId: current.id, index: i });
+                    }
+                    seek(line.t);
+                  }}
+                >
+                  <span style={{ whiteSpace: "pre-wrap" }}>
+                    {line.words.map((word, w) => {
+                      const fill = wordFill(word, lyricsTime);
+                      const sung = fill >= 1;
+                      return (
+                        <span
+                          key={`${word.t0}-${w}`}
+                          style={
+                            sung
+                              ? { color: "rgb(var(--m-accent))" }
+                              : fill > 0
+                                ? {
+                                    backgroundImage: `linear-gradient(90deg, rgb(var(--m-accent)) 0 ${Math.round(
+                                      fill * 100,
+                                    )}%, currentColor ${Math.round(
+                                      fill * 100,
+                                    )}% 100%)`,
+                                    WebkitBackgroundClip: "text",
+                                    backgroundClip: "text",
+                                    color: "transparent",
+                                  }
+                                : undefined
+                          }
+                        >
+                          {word.text}
+                        </span>
+                      );
+                    })}
+                  </span>
+                </button>
+              ))
             ) : lines && lines.length > 0 ? (
               lines.map((line, i) =>
                 line.blank ? (
@@ -2563,8 +2736,15 @@ export default function MeloPreview() {
                     key={`${i}-${line.t}`}
                     type="button"
                     data-active={i === activeIndex}
-                    className={`melo-lyric${i === activeIndex ? " active" : ""}`}
-                    onClick={() => seek(line.t)}
+                    className={`melo-lyric${i === activeIndex ? " active" : ""}${
+                      selectedLine === i ? " selected" : ""
+                    }`}
+                    onClick={() => {
+                      if (current) {
+                        setLineSelection({ trackId: current.id, index: i });
+                      }
+                      seek(line.t);
+                    }}
                   >
                     {line.text}
                   </button>
@@ -2594,7 +2774,9 @@ export default function MeloPreview() {
             </div>
           )}
           <div className="melo-playbar-meta">
-            <strong>{currentTrack?.title ?? "No track playing"}</strong>
+            <strong>
+              {currentTrack ? currentDisplayTitle : "No track playing"}
+            </strong>
             <span>
               {currentTrack
                 ? starting
@@ -2944,6 +3126,28 @@ export default function MeloPreview() {
           status={downloadStatus}
           busy={busy}
           onDownload={() => void handleDownloadCurrent(dialog.track)}
+        />
+      ) : null}
+
+      {dialog?.kind === "rename" ? (
+        <TrackRenameDialog
+          open
+          track={dialog.track}
+          initialTitle={
+            titleOverrides[dialog.track.id] ?? dialog.track.title
+          }
+          onClose={() => setDialog(null)}
+          onSubmit={(name) => {
+            const ok = useTrackTitles
+              .getState()
+              .renameTrack(dialog.track.id, name);
+            if (ok) {
+              pushToast(`Renamed to "${name}"`, "success");
+              setDialog(null);
+            } else {
+              pushToast("A track title cannot be empty", "error");
+            }
+          }}
         />
       ) : null}
 

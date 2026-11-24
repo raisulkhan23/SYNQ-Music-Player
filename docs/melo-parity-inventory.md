@@ -241,18 +241,28 @@ parity was not audited** — no device session was available.
    implement the safe foundation and leave it disabled until configured.
 2. **Lyrics translation** — needs a translation provider; the word/line
    pipelines are internal, a translator is not.
-3. **Lyric timing controls** — speed/ease/gradient tightness plus a manual
-   offset. Offsets are the cheap half and fix genuinely wrong files.
+3. ~~**Lyric timing controls**~~ — DONE on `redesign/melo-reference`: a global
+   ±5 s offset in 250 ms steps (applied to the lyric clock, so the highlight,
+   karaoke fill and auto-scroll all move) plus per-line nudges persisted per
+   track and mirrored into the lyric cache record. The speed/ease/gradient
+   tightness controls are still NOT implemented.
 4. **Custom CSS editor** — sandboxed into a `<style>` element, no eval.
-5. **Download format selector** — SYNQ's native agents pick the container from
-   the bytes, so this must be honest about what it can actually control.
+5. ~~**Download format selector**~~ — DONE as the honest half: the download
+   dialog offers the original file (naming the real container when the
+   provider serves exactly one) and lists every other container as
+   unavailable with the reason, because the native agents save the granted
+   file and never transcode. A real transcode choice needs a server-side
+   encoder.
 6. **Word source preference** (`melo_word_source`) — word timings currently come
    from NetEase only, so a preference needs a second provider first.
 7. **TV karaoke visualizer** — self-contained view; no new provider.
 8. **Mini player + mini lyrics** — layout work over the existing shell.
 9. **App icon selection** — Electron `nativeImage` + a bundled icon set.
 10. **In-app update check UI** — the updater plumbing exists in Electron.
-11. **Track rename** — local override table; affects display only.
+11. ~~**Track rename**~~ — DONE: a device-local override table, applied to the
+   Melo rows/cards/panel/playbar, the shell player bar, the now-playing panel,
+   the queue and the fullscreen player; empty names are rejected in the dialog
+   and again in the store.
 12. **Plugins** — Melo's plugin host is a large subsystem; needs its own design
     decision (SYNQ runs in a browser too, so a plugin host must be sandboxed).
 

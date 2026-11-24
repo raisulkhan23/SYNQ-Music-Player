@@ -23,6 +23,8 @@ import { nativeDownloadsSupported } from "@/lib/nativeDownloads";
 import { useAction } from "convex/react";
 import { cleanArtistName, cleanTrackTitle, type YtItem } from "@/lib/youtube";
 import { usePlayerStore } from "@/store/player";
+import { useTrackTitleMap } from "@/lib/trackTitles";
+import { RenameTrackDialog } from "@/components/tracks/RenameTrackDialog";
 import {
   Download,
   Heart,
@@ -30,6 +32,7 @@ import {
   ListMusic,
   ListStart,
   MoreVertical,
+  Pencil,
   ThumbsDown,
   UserX,
 } from "lucide-react";
@@ -52,11 +55,16 @@ export function useTrackActions(
   const toggleLike = usePlayerStore((s) => s.toggleLike);
   const isLiked = liked[item.id] !== undefined;
   const title = cleanTrackTitle(item.title);
+  // Display name only; provider calls and like snapshots keep the source
+  // title, because a rename is a local label, not new catalogue metadata.
+  const titleOverrides = useTrackTitleMap();
+  const displayName = titleOverrides[item.id] ?? title;
   const artistName = cleanArtistName(item.artist, item.title);
 
   // The menu can create a playlist, so the dialog has to live outside the
   // dropdown content — that unmounts the moment an item is selected.
   const [playlistDialogOpen, setPlaylistDialogOpen] = useState(false);
+  const [renameOpen, setRenameOpen] = useState(false);
 
   const track = useMemo(() => {
     const playable = toPlayableYoutube(item, "");
@@ -196,7 +204,7 @@ export function useTrackActions(
 
   return {
     track,
-    title,
+    title: displayName,
     artistName,
     isLiked,
     likeThis,
@@ -206,12 +214,22 @@ export function useTrackActions(
     notInterestedInArtist,
     playlistDialogOpen,
     setPlaylistDialogOpen,
+    setRenameOpen,
     renderPlaylistDialog: (
-      <PlaylistDialog
-        open={playlistDialogOpen}
-        onOpenChange={setPlaylistDialogOpen}
-        onCreate={(id, name) => void addTo(id, name)}
-      />
+      <>
+        <PlaylistDialog
+          open={playlistDialogOpen}
+          onOpenChange={setPlaylistDialogOpen}
+          onCreate={(id, name) => void addTo(id, name)}
+        />
+        <RenameTrackDialog
+          open={renameOpen}
+          onOpenChange={setRenameOpen}
+          trackId={item.id}
+          initialTitle={displayName}
+          onRenamed={(name) => toast.success(`Renamed to "${name}"`)}
+        />
+      </>
     ),
   };
 }
@@ -391,6 +409,16 @@ export function TrackActionsMenu({
           >
             <UserX className="size-4" />
             Not interested in {actions.artistName}
+          </DropdownMenuItem>
+          <DropdownMenuItem
+            className="gap-2"
+            onSelect={(event) => {
+              event.stopPropagation();
+              actions.setRenameOpen(true);
+            }}
+          >
+            <Pencil className="size-4" />
+            Rename track
           </DropdownMenuItem>
           {extraItems ? (
             <>

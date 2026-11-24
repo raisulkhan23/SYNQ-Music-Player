@@ -24,6 +24,13 @@ import {
 } from "@/lib/lyricsSource";
 import { copyText } from "@/lib/clipboard";
 import { SHORTCUTS } from "@/lib/shortcuts";
+import { downloadTargetId } from "@/lib/downloadAuth";
+import { providerForTrackId } from "@/lib/downloadProviders";
+import {
+  defaultDownloadFormat,
+  downloadFormatOptions,
+  type DownloadFormatId,
+} from "@/lib/downloadFormats";
 
 /**
  * Every dialog the redesign needs, as presentation only.
@@ -255,6 +262,98 @@ export function PlaylistNameDialog({
 
 /** Melo's "Save preset" / "Rename preset" dialog: one 28-character name
  * field and the two pill buttons from its reference modals. */
+/**
+ * Rename a track.
+ *
+ * Melo renames the track itself; SYNQ's catalogue is read-only, so this is a
+ * local display name. The dialog cannot submit an empty name — the primary
+ * button stays disabled — and the store rejects one as a second line of
+ * defence, so a failed rename never clears the title you already had.
+ */
+export function TrackRenameDialog({
+  open,
+  track,
+  initialTitle,
+  onClose,
+  onSubmit,
+}: {
+  open: boolean;
+  track: Track | null;
+  initialTitle: string;
+  onClose: () => void;
+  onSubmit: (title: string) => void;
+}) {
+  // Derived draft state: `null` means "show what the track is called now",
+  // so reopening for another track never inherits a stale name and opening
+  // needs no effect.
+  const [draft, setDraft] = useState<string | null>(null);
+  const name = draft ?? initialTitle;
+  const inputRef = useRef<HTMLInputElement>(null);
+
+  useLayoutEffect(() => {
+    if (!open) return;
+    inputRef.current?.focus();
+    inputRef.current?.select();
+  }, [open]);
+
+  const trimmed = name.trim();
+
+  return (
+    <MeloModal
+      open={open}
+      onClose={() => {
+        setDraft(null);
+        onClose();
+      }}
+      title="Rename track"
+      description={
+        track
+          ? `Choose how "${initialTitle}" appears in your library, the player and the queue.`
+          : "Nothing selected."
+      }
+      icon={Pencil}
+      footer={
+        <>
+          <button type="button" className="melo-btn" onClick={onClose}>
+            Cancel
+          </button>
+          <button
+            type="button"
+            className="melo-btn primary"
+            disabled={!track || !trimmed}
+            onClick={() => trimmed && onSubmit(trimmed)}
+          >
+            Save
+          </button>
+        </>
+      }
+    >
+      <form
+        onSubmit={(event) => {
+          event.preventDefault();
+          if (trimmed) onSubmit(trimmed);
+        }}
+      >
+        <input
+          ref={inputRef}
+          className="melo-input"
+          value={name}
+          onChange={(event) => setDraft(event.target.value)}
+          placeholder="Track title"
+          maxLength={160}
+          aria-label="Track title"
+          autoComplete="off"
+        />
+      </form>
+      <p className="melo-dialog-note">
+        {trimmed
+          ? "Renames are stored on this device only — the catalogue entry itself is unchanged."
+          : "A title cannot be empty. Cancel to keep the current one."}
+      </p>
+    </MeloModal>
+  );
+}
+
 export function PresetNameDialog({
   open,
   mode,
@@ -462,6 +561,14 @@ export function DownloadDialog({
   busy: boolean;
   onDownload: () => void;
 }) {
+  const targetId = track ? downloadTargetId(track.id, track.jamendoId) : null;
+  const providerId = targetId ? providerForTrackId(targetId)?.id : null;
+  const options = useMemo(() => downloadFormatOptions(providerId), [providerId]);
+  // Derived: the default is whatever the backend can actually produce, and a
+  // click only has to record a deviation from it.
+  const [chosenFormat, setChosenFormat] = useState<DownloadFormatId | null>(null);
+  const formatId = chosenFormat ?? defaultDownloadFormat(providerId);
+
   return (
     <MeloModal
       open={open}
@@ -504,6 +611,45 @@ export function DownloadDialog({
           <dd>{fmt(track?.duration)}</dd>
         </div>
       </dl>
+
+      <div
+        className="melo-format-list"
+        role="radiogroup"
+        aria-label="Download format"
+      >
+        {options.map((option) => {
+          const selected = option.id === formatId;
+          return (
+            <button
+              key={option.id}
+              type="button"
+              role="radio"
+              aria-checked={selected}
+              disabled={!option.available}
+              data-selected={selected ? "on" : undefined}
+              onClick={() => {
+                if (option.available) setChosenFormat(option.id);
+              }}
+              className="melo-format-option"
+            >
+              <span className="melo-format-dot" aria-hidden="true" />
+              <span className="melo-format-copy">
+                <strong>
+                  {option.label}
+                  {option.available ? null : (
+                    <em className="melo-format-unavailable">Unavailable</em>
+                  )}
+                </strong>
+                <span>{option.detail}</span>
+              </span>
+            </button>
+          );
+        })}
+      </div>
+      <p className="melo-dialog-note">
+        The chosen format applies to this download. SYNQ never re-encodes a
+        file it was not given permission to alter.
+      </p>
       <p className="melo-dialog-note">
         Downloads are saved by the app, not the browser. Only tracks SYNQ is
         licensed to distribute can be saved. Everything else answers with the

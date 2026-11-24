@@ -987,6 +987,99 @@
   opacity: 0.3;
 }
 
+/* The line whose timing is being edited. A ring rather than a colour change,
+   so it reads as "selected" next to the active line's accent. */
+.melo-lyric.selected {
+  box-shadow: inset 2px 0 0 rgb(var(--m-accent));
+  padding-left: 8px;
+  margin-left: -8px;
+}
+
+/* ---------- lyric timing ---------- */
+
+.melo-lyric-sync,
+.melo-line-nudge {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 16px 8px;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--m-faint);
+}
+
+.melo-line-nudge {
+  padding-bottom: 10px;
+}
+
+.melo-sync-label {
+  white-space: nowrap;
+}
+
+.melo-sync-steps {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  border-radius: 999px;
+  border: 1px solid var(--m-line-soft);
+  padding: 2px;
+}
+
+.melo-sync-steps button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 999px;
+  color: var(--m-muted);
+  transition: background-color 160ms var(--m-ease), color 160ms var(--m-ease),
+    transform 120ms var(--m-ease);
+}
+
+.melo-sync-steps button:hover {
+  background: var(--m-surface-soft);
+  color: var(--m-text);
+}
+
+.melo-sync-steps button:active {
+  transform: scale(0.94);
+}
+
+.melo-sync-steps .melo-sync-value {
+  width: auto;
+  min-width: 52px;
+  padding: 0 4px;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.02em;
+  text-transform: none;
+  font-size: 11px;
+}
+
+.melo-sync-reset {
+  margin-left: auto;
+  color: var(--m-muted);
+  text-transform: none;
+  letter-spacing: 0;
+  font-size: 11px;
+  transition: color 160ms var(--m-ease);
+}
+
+.melo-sync-reset:hover {
+  color: var(--m-text);
+}
+
+/* The panel lives at >=1121px, where the extra row costs no lyrics height
+   that matters; below that it is not rendered at all. */
+@media (max-width: 1120px) {
+  .melo-lyric-sync,
+  .melo-line-nudge {
+    display: none;
+  }
+}
+
 /* ---------- playbar ---------- */
 
 .melo-playbar {
@@ -1848,6 +1941,86 @@
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+/* ---------- download formats ---------- */
+
+.melo-format-list {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  margin: 12px 0;
+  border-radius: var(--m-radius-sm);
+  overflow: hidden;
+  border: 1px solid var(--m-line-soft);
+}
+
+.melo-format-option {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 10px 12px;
+  text-align: left;
+  background: rgba(255, 255, 255, 0.03);
+  transition: background-color 160ms var(--m-ease);
+}
+
+.melo-format-option:hover:not(:disabled) {
+  background: rgba(255, 255, 255, 0.06);
+}
+
+.melo-format-option:disabled {
+  cursor: not-allowed;
+  opacity: 0.55;
+}
+
+.melo-format-dot {
+  flex: none;
+  width: 14px;
+  height: 14px;
+  margin-top: 2px;
+  border-radius: 999px;
+  border: 1px solid var(--m-line-soft);
+  transition: border-color 160ms var(--m-ease), box-shadow 160ms var(--m-ease);
+}
+
+.melo-format-option[data-selected="on"] .melo-format-dot {
+  border-color: rgb(var(--m-accent));
+  box-shadow: inset 0 0 0 3px rgb(var(--m-accent));
+}
+
+.melo-format-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.melo-format-copy strong {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--m-text);
+}
+
+.melo-format-copy span {
+  font-size: 11.5px;
+  line-height: 1.4;
+  color: var(--m-muted);
+}
+
+.melo-format-unavailable {
+  font-style: normal;
+  font-size: 9.5px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--m-faint);
+  border: 1px solid var(--m-line-soft);
+  border-radius: 999px;
+  padding: 1px 6px;
 }
 
 .melo-bio {

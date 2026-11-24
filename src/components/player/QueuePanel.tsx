@@ -14,6 +14,7 @@ import { formatTime } from "@/lib/format";
 import { toPlayableYoutube, type Playable } from "@/lib/playable";
 import type { YtItem } from "@/lib/youtube";
 import { usePlayerStore } from "@/store/player";
+import { titleOverride, useTrackTitleMap } from "@/lib/trackTitles";
 import { toast } from "sonner";
 import {
   ArrowLeftRight,
@@ -145,7 +146,9 @@ function QueueReorderRow({
         onPointerDown={(event) => event.stopPropagation()}
         onClick={() => playIndex(queueIndex + 1 + rowIndex)}
       >
-        <p className="truncate text-sm font-medium">{track.title}</p>
+        <p className="truncate text-sm font-medium">
+        {titleOverride(track.id) ?? track.title}
+      </p>
         <p className="truncate text-xs text-muted-foreground">
           {track.artistName}
         </p>
@@ -233,6 +236,7 @@ export function QueuePanel() {
   const open = usePlayerStore((s) => s.queueOpen);
   const setOpen = usePlayerStore((s) => s.setQueueOpen);
   const current = usePlayerStore((s) => s.current);
+  const titleOverrides = useTrackTitleMap();
   const localCover = usePlayerStore((s) => s.localCover);
   const currentCover =
     localCover && current && localCover.trackId === current.id
@@ -543,7 +547,7 @@ export function QueuePanel() {
                 />
                 <div className="min-w-0 flex-1">
                   <p className="truncate text-sm font-semibold">
-                    {current.title}
+                    {titleOverrides[current.id] ?? current.title}
                   </p>
                   <p className="truncate text-xs text-muted-foreground">
                     {current.artistName}
@@ -645,7 +649,7 @@ export function QueuePanel() {
                     />
                     <div className="min-w-0 flex-1">
                       <p className="truncate text-sm font-medium">
-                        {track.title}
+                        {titleOverrides[track.id] ?? track.title}
                       </p>
                       <p className="truncate text-xs text-muted-foreground">
                         Matches what&apos;s playing
