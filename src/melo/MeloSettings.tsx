@@ -26,6 +26,11 @@ import {
   useLyricSync,
 } from "@/lib/lyricSync";
 import { MAX_CUSTOM_CSS } from "@/lib/meloCustomCss";
+import {
+  MELO_TVK_OPACITY_MAX,
+  MELO_TVK_OPACITY_MIN,
+  useMeloTvKaraoke,
+} from "@/lib/meloTvKaraoke";
 import { useShellStore } from "@/lib/shell";
 import { usePlayerStore } from "@/store/player";
 import { MeloModal, type MeloTone } from "./MeloModal";
@@ -357,6 +362,8 @@ export function MeloSettingsSheet({
   const setLyricsSource = usePlayerStore((s) => s.setLyricsSource);
   const lyricTuning = useLyricSync((s) => s.tuning);
   const setLyricTuning = useLyricSync((s) => s.setTuning);
+  const tvPrefs = useMeloTvKaraoke((s) => s.prefs);
+  const setTvPrefs = useMeloTvKaraoke((s) => s.setPrefs);
   const discordPresence = usePlayerStore((s) => s.discordPresence);
   const toggleDiscordPresence = usePlayerStore((s) => s.toggleDiscordPresence);
   const animationLevel = usePlayerStore((s) => s.animationLevel);
@@ -1001,6 +1008,40 @@ export function MeloSettingsSheet({
         step={2}
         format={(value) => `${value}`}
         onChange={(value) => setLyricTuning({ tightness: value })}
+      />
+      {/* The reference's TV-karaoke rows: btn-tvk-visualizer-setting,
+          btn-tvk-visualizer-lyrics-setting, slider-tvk-vis-opacity-setting. */}
+      <Row
+        label="TV karaoke visualizer"
+        hint="Draws the ambient spectrum behind the TV lyric view."
+      >
+        <Toggle
+          label="TV karaoke visualizer"
+          on={tvPrefs.visualizer}
+          onChange={() => setTvPrefs({ visualizer: !tvPrefs.visualizer })}
+        />
+      </Row>
+      <Row
+        label="Visualizer behind lyrics"
+        hint="Off hides it whenever the TV view has lyrics to read."
+      >
+        <Toggle
+          label="Visualizer behind lyrics"
+          on={tvPrefs.visualizerLyrics}
+          onChange={() =>
+            setTvPrefs({ visualizerLyrics: !tvPrefs.visualizerLyrics })
+          }
+        />
+      </Row>
+      <RangeRow
+        label="TV visualizer opacity"
+        hint="How strongly the spectrum shows on the TV view."
+        value={tvPrefs.visualizerOpacity}
+        min={MELO_TVK_OPACITY_MIN}
+        max={MELO_TVK_OPACITY_MAX}
+        step={0.05}
+        format={(value) => `${Math.round(value * 100)}%`}
+        onChange={(value) => setTvPrefs({ visualizerOpacity: value })}
       />
     </Group>
   );

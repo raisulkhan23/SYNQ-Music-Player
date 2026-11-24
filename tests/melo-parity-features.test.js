@@ -24,6 +24,7 @@ const titles = await import("../src/lib/trackTitles.ts");
 const sync = await import("../src/lib/lyricSync.ts");
 const formats = await import("../src/lib/downloadFormats.ts");
 const customCss = await import("../src/lib/meloCustomCss.ts");
+const tvKaraoke = await import("../src/lib/meloTvKaraoke.ts");
 
 beforeAll(() => {
   win.localStorage.clear();
@@ -207,5 +208,51 @@ describe("download formats", () => {
   test("an unknown provider still defaults to the original", () => {
     expect(formats.defaultDownloadFormat(null)).toBe("original");
     expect(formats.downloadFormatOptions(null)[0].available).toBe(true);
+  });
+});
+
+describe("tv karaoke preferences", () => {
+  test("a hand-edited blob is clamped on read", () => {
+    win.localStorage.setItem(
+      "melo_tvk",
+      JSON.stringify({
+        scale: 99,
+        visualizer: "0",
+        visualizerLyrics: 0,
+        visualizerOpacity: 12,
+      }),
+    );
+    const prefs = tvKaraoke.readMeloTvPrefs();
+    expect(prefs.scale).toBe(tvKaraoke.MELO_TVK_SCALE_MAX);
+    expect(prefs.visualizer).toBe(false);
+    expect(prefs.visualizerLyrics).toBe(false);
+    expect(prefs.visualizerOpacity).toBe(tvKaraoke.MELO_TVK_OPACITY_MAX);
+  });
+
+  test("garbage falls back to the defaults instead of a broken view", () => {
+    win.localStorage.setItem("melo_tvk", "{not json");
+    expect(tvKaraoke.readMeloTvPrefs()).toEqual(tvKaraoke.MELO_TVK_DEFAULTS);
+    win.localStorage.setItem("melo_tvk", JSON.stringify({ scale: "abc" }));
+    expect(tvKaraoke.readMeloTvPrefs().scale).toBe(
+      tvKaraoke.MELO_TVK_DEFAULTS.scale,
+    );
+  });
+
+  test("the lyric-size scale stays on its step and clamps at both ends", () => {
+    expect(tvKaraoke.clampMeloTvScale(1.03)).toBe(1);
+    expect(tvKaraoke.clampMeloTvScale(99)).toBe(tvKaraoke.MELO_TVK_SCALE_MAX);
+    expect(tvKaraoke.clampMeloTvScale(-5)).toBe(tvKaraoke.MELO_TVK_SCALE_MIN);
+  });
+
+  test("a change is written back as its clamped value", () => {
+    tvKaraoke.useMeloTvKaraoke.setState({
+      prefs: { ...tvKaraoke.MELO_TVK_DEFAULTS },
+    });
+    tvKaraoke.useMeloTvKaraoke
+      .getState()
+      .setPrefs({ scale: 5, visualizerOpacity: -1 });
+    const stored = JSON.parse(win.localStorage.getItem("melo_tvk"));
+    expect(stored.scale).toBe(tvKaraoke.MELO_TVK_SCALE_MAX);
+    expect(stored.visualizerOpacity).toBe(tvKaraoke.MELO_TVK_OPACITY_MIN);
   });
 });

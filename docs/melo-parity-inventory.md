@@ -125,8 +125,8 @@ derivable from the source with certainty).
 | Lyrics source preference | `melo_lyrics_source` | `lib/lyricsSource.ts`, `useTrackLyrics` | **Existing** — auto / LRCLIB / NetEase, persisted |
 | Word source preference | `melo_word_source` | — | **Missing** |
 | Lyrics translation | `melo_tr_*`, `TRANSLATION_LANGUAGES` | — | **Missing** |
-| TV karaoke visualizer | `melo_tvk*` | — | **Missing** |
-| Lyric speed/ease/tightness | `melo_lyrics_{speed,ease,gradient_tightness}` | — | **Missing** |
+| TV karaoke visualizer | `#tvk-panel`, `melo_tvk*` | `melo/MeloTv.tsx` | **Existing** — full-bleed view from the right panel, `melo_tvk` prefs |
+| Lyric speed/ease/tightness | `melo_lyrics_{speed,ease,gradient_tightness}` | `lib/lyricSync.ts`, Tracks settings | **Existing** — speed + tightness; "ease" is not a separate curve |
 | Mini lyrics | `melo_mini_lyrics` | — | **Missing** |
 
 ### 3.6 Settings categories
@@ -259,7 +259,18 @@ parity was not audited** — no device session was available.
    encoder.
 6. **Word source preference** (`melo_word_source`) — word timings currently come
    from NetEase only, so a preference needs a second provider first.
-7. **TV karaoke visualizer** — self-contained view; no new provider.
+7. ~~**TV karaoke visualizer**~~ — DONE: `#tvk-panel` as a full-bleed surface
+   opened from the right panel's `btn-tv-karaoke` ("Fullscreen karaoke"), with
+   cover/title/artist/progress, word-karaoke lines driven by the same
+   `--m-lyric-dur` / `gradientStops()` / offset + per-line nudges as the panel,
+   an ambient cover glow, the visualizer behind the lyrics, chrome that
+   auto-hides after 2.8 s of idle while playing, Escape and an Exit control,
+   and an idle/empty stage. Preferences (`scale`, `visualizer`,
+   `visualizerLyrics`, `visualizerOpacity`) live in `melo_tvk`, clamped on read
+   and write, with the reference's three TV rows in Tracks settings. The
+   reference's exact internal layout and whether it carries transport controls
+   are unconfirmed, so the view is display-only and the layout is the closest
+   honest match.
 8. **Mini player + mini lyrics** — layout work over the existing shell.
 9. **App icon selection** — Electron `nativeImage` + a bundled icon set.
 10. **In-app update check UI** — the updater plumbing exists in Electron.

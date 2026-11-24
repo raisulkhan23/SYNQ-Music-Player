@@ -1,0 +1,485 @@
+/* Melo's TV karaoke surface (the reference's #tvk-panel).
+   Kept beside melo.css because it is a full-bleed surface of its own; it reads
+   the same tokens, so it still inherits the shell's accent and easing. */
+
+/* A full-bleed surface rather than a window: the shell, its panels and its
+   playbar all stay mounted underneath. It sits above the shell but below the
+   dialog layer, so a sheet opened from inside it still wins. */
+.melo-tvk {
+  position: fixed;
+  inset: 0;
+  z-index: 85;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  background: #070708;
+  color: var(--m-text);
+  isolation: isolate;
+  animation: melo-tvk-in 240ms var(--m-ease);
+}
+
+@keyframes melo-tvk-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+/* Ambient glow: the cover, blurred past recognition, so the surface takes the
+   song's colour without showing a recognisable second copy of the art. */
+.melo-tvk-glow {
+  position: absolute;
+  /* inset 0 (no scale): the blurred copy stays the size of the surface, so
+     the panel never reports a horizontal overflow it then has to clip. */
+  inset: 0;
+  z-index: 0;
+  background-image: radial-gradient(
+    60% 60% at 30% 30%,
+    rgba(var(--m-accent) / 0.32),
+    transparent 70%
+  );
+  background-position: center;
+  background-size: cover;
+  filter: blur(96px) saturate(170%);
+  opacity: 0.42;
+  pointer-events: none;
+}
+
+.melo-tvk-vignette {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  background:
+    radial-gradient(120% 80% at 50% 0%, transparent 40%, rgba(0, 0, 0, 0.55) 100%),
+    linear-gradient(
+      180deg,
+      rgba(0, 0, 0, 0.65) 0%,
+      rgba(0, 0, 0, 0.2) 40%,
+      rgba(0, 0, 0, 0.72) 100%
+    );
+  pointer-events: none;
+}
+
+.melo-tvk-visualizer {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  width: 100%;
+  height: 100%;
+  opacity: var(--melo-tvk-vis-opacity, 0);
+  transition: opacity 320ms var(--m-ease);
+  pointer-events: none;
+}
+
+/* Chrome fades rather than disappearing, and never blocks the lyrics while
+   hidden — pointer-events off is what makes auto-hide safe. */
+.melo-tvk-chrome {
+  position: relative;
+  z-index: 3;
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  padding: 0 clamp(20px, 4vw, 64px);
+  opacity: 1;
+  transition: opacity 260ms var(--m-ease);
+}
+
+.melo-tvk[data-chrome="hidden"] .melo-tvk-chrome {
+  opacity: 0;
+  pointer-events: none;
+}
+
+.melo-tvk[data-chrome="hidden"] {
+  cursor: none;
+}
+
+.melo-tvk-head {
+  height: clamp(64px, 9vh, 104px);
+  flex: none;
+}
+
+.melo-tvk-foot {
+  height: clamp(48px, 7vh, 76px);
+  flex: none;
+  justify-content: center;
+  gap: 10px;
+  font-size: clamp(11px, 0.85vw, 14px);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--m-faint);
+}
+
+.melo-tvk-foot .sep {
+  opacity: 0.5;
+}
+
+.melo-tvk-brand {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  font-size: clamp(11px, 0.85vw, 14px);
+  font-weight: 600;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--m-muted);
+}
+
+.melo-tvk-brand .dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 999px;
+  background: rgb(var(--m-accent));
+}
+
+.melo-tvk-controls {
+  margin-left: auto;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.melo-tvk .melo-tvk-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 40px;
+  padding: 0 16px;
+  border-radius: 999px;
+  border: 1px solid var(--m-line);
+  background: rgba(255, 255, 255, 0.04);
+  color: var(--m-muted);
+  font-size: 13px;
+  font-weight: 600;
+  transition:
+    background-color 160ms var(--m-ease),
+    color 160ms var(--m-ease),
+    transform 120ms var(--m-ease);
+}
+
+.melo-tvk .melo-tvk-btn:hover {
+  background: rgba(255, 255, 255, 0.08);
+  color: var(--m-text);
+}
+
+.melo-tvk .melo-tvk-btn:active {
+  transform: scale(0.97);
+}
+
+.melo-tvk .melo-tvk-btn.on {
+  color: rgb(var(--m-accent));
+  border-color: rgba(var(--m-accent) / 0.4);
+  background: rgba(var(--m-accent) / 0.12);
+}
+
+.melo-tvk .melo-tvk-btn:focus-visible,
+.melo-tvk .melo-tvk-scale button:focus-visible,
+.melo-tvk .melo-tvk-line:focus-visible {
+  outline: 2px solid rgba(var(--m-accent) / 0.7);
+  outline-offset: 3px;
+}
+
+.melo-tvk-scale {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  height: 40px;
+  padding: 0 4px;
+  border-radius: 999px;
+  border: 1px solid var(--m-line);
+  background: rgba(255, 255, 255, 0.04);
+}
+
+.melo-tvk-scale button {
+  min-width: 34px;
+  height: 32px;
+  border-radius: 999px;
+  color: var(--m-muted);
+  font-size: 12px;
+  font-weight: 700;
+  transition:
+    background-color 160ms var(--m-ease),
+    color 160ms var(--m-ease);
+}
+
+.melo-tvk-scale button:hover:not(:disabled) {
+  background: rgba(255, 255, 255, 0.08);
+  color: var(--m-text);
+}
+
+.melo-tvk-scale button:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+
+.melo-tvk-scale output {
+  min-width: 46px;
+  text-align: center;
+  font-size: 12px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: var(--m-muted);
+}
+
+/* Two columns, with the lyric column taking the slack. Gutters and type both
+   scale with the viewport, so 1920 and 2560 render the same composition
+   instead of a stretched one. */
+.melo-tvk-body {
+  position: relative;
+  z-index: 2;
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: minmax(240px, 0.85fr) minmax(0, 2.15fr);
+  align-items: center;
+  gap: clamp(24px, 4vw, 88px);
+  padding: 0 clamp(24px, 5vw, 96px);
+  max-width: 2480px;
+  width: 100%;
+  margin: 0 auto;
+}
+
+.melo-tvk-track {
+  display: flex;
+  flex-direction: column;
+  gap: clamp(14px, 2.2vh, 30px);
+  min-width: 0;
+}
+
+.melo-tvk-art {
+  width: 100%;
+  aspect-ratio: 1;
+  max-width: clamp(200px, 24vw, 460px);
+  /* Melo's shaped covers: a squircle, not a plain rounded rectangle. */
+  border-radius: 24%;
+  overflow: hidden;
+  display: grid;
+  place-items: center;
+  color: var(--m-faint);
+  background: linear-gradient(
+    135deg,
+    rgba(255, 255, 255, 0.14),
+    rgba(255, 255, 255, 0.03)
+  );
+  box-shadow: 0 40px 120px rgba(0, 0, 0, 0.62);
+}
+
+.melo-tvk-art img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.melo-tvk-meta {
+  min-width: 0;
+}
+
+.melo-tvk-meta h2 {
+  margin: 0;
+  font-size: clamp(24px, 2.6vw, 54px);
+  font-weight: 700;
+  line-height: 1.08;
+  letter-spacing: -0.025em;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.melo-tvk-meta p {
+  margin: 8px 0 0;
+  font-size: clamp(14px, 1.2vw, 24px);
+  color: var(--m-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.melo-tvk-progress {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.melo-tvk-progress-track {
+  height: 6px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.14);
+  overflow: hidden;
+}
+
+.melo-tvk-progress-fill {
+  height: 100%;
+  border-radius: inherit;
+  background: rgb(var(--m-accent));
+  /* Progress is a continuous value: linear, not eased. */
+  transition: width 220ms linear;
+}
+
+.melo-tvk-times {
+  display: flex;
+  justify-content: space-between;
+  font-size: clamp(11px, 0.9vw, 16px);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.04em;
+  color: var(--m-faint);
+}
+
+.melo-tvk-lyrics {
+  min-height: 0;
+  max-height: 100%;
+  overflow-y: auto;
+  overflow-x: hidden;
+  padding: 12vh 0;
+  scrollbar-width: none;
+  overscroll-behavior: contain;
+  mask-image: linear-gradient(
+    180deg,
+    transparent 0,
+    #000 14%,
+    #000 86%,
+    transparent 100%
+  );
+}
+
+.melo-tvk-lyrics::-webkit-scrollbar {
+  display: none;
+}
+
+.melo-tvk .melo-tvk-line {
+  display: block;
+  width: 100%;
+  text-align: left;
+  padding: clamp(6px, 1vh, 16px) 0;
+  font-size: calc(clamp(22px, 3.1vw, 60px) * var(--melo-tvk-scale, 1));
+  font-weight: 700;
+  line-height: 1.22;
+  letter-spacing: -0.02em;
+  color: rgba(243, 241, 236, 0.32);
+  transition: color var(--m-lyric-dur, 220ms) var(--m-ease);
+}
+
+.melo-tvk .melo-tvk-line:hover {
+  color: rgba(243, 241, 236, 0.55);
+}
+
+/* The active line is emphasised with light, not with scale: a scaled
+   full-width block overflows its column and the long lines get clipped. */
+.melo-tvk .melo-tvk-line.active {
+  color: var(--m-text);
+  text-shadow: 0 0 64px rgba(var(--m-accent) / 0.45);
+}
+
+.melo-tvk .melo-tvk-line.blank {
+  pointer-events: none;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  opacity: 0.3;
+}
+
+.melo-tvk-line.blank i {
+  width: 4px;
+  height: 4px;
+  border-radius: 999px;
+  background: currentColor;
+}
+
+.melo-tvk-note {
+  margin: 0;
+  font-size: clamp(15px, 1.3vw, 22px);
+  font-weight: 500;
+  color: var(--m-muted);
+}
+
+.melo-tvk-idle {
+  position: relative;
+  z-index: 2;
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  text-align: center;
+  padding: 24px;
+}
+
+.melo-tvk-idle-art {
+  width: clamp(140px, 16vw, 240px);
+  aspect-ratio: 1;
+  border-radius: 24%;
+  display: grid;
+  place-items: center;
+  border: 1px dashed var(--m-line);
+  color: var(--m-faint);
+  margin-bottom: 6px;
+}
+
+.melo-tvk-idle h2 {
+  margin: 0;
+  font-size: clamp(28px, 3vw, 52px);
+  font-weight: 700;
+  letter-spacing: -0.025em;
+}
+
+.melo-tvk-idle p {
+  margin: 0;
+  font-size: clamp(14px, 1.1vw, 20px);
+  color: var(--m-muted);
+}
+
+/* Below the panel's own breakpoint the cover moves above the lyrics instead of
+   being squeezed into a column too narrow to read a title in. */
+@media (max-width: 900px) {
+  .melo-tvk-body {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, 1fr);
+    align-items: start;
+    gap: 16px;
+    padding-top: 8px;
+  }
+
+  .melo-tvk-track {
+    flex-direction: row;
+    align-items: center;
+    gap: 14px;
+  }
+
+  .melo-tvk-art {
+    width: clamp(56px, 14vw, 96px);
+    max-width: none;
+    flex: none;
+  }
+
+  .melo-tvk-progress,
+  .melo-tvk-meta p {
+    display: none;
+  }
+
+  .melo-tvk-lyrics {
+    padding: 10vh 0;
+  }
+
+  .melo-tvk-controls span {
+    display: none;
+  }
+
+  .melo-tvk-btn {
+    padding: 0 12px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .melo-tvk {
+    animation: none;
+  }
+
+  .melo-tvk-line,
+  .melo-tvk-progress-fill,
+  .melo-tvk-visualizer {
+    transition-duration: 1ms;
+  }
+}

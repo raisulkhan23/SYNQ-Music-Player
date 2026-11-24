@@ -135,6 +135,7 @@ import {
 } from "./MeloModal";
 import { MeloAudioSheet, type MeloAudioTab } from "./MeloAudio";
 import { CompactMiniIcon, MeloMiniPlayer } from "./MeloMini";
+import { MeloTvKaraoke } from "./MeloTv";
 import {
   MeloSettingsSheet,
   type MeloBannerPrefs,
@@ -711,6 +712,9 @@ export default function MeloPreview() {
     };
   }, [presetsOpen]);
   const [lyricsMode, setLyricsMode] = useState<"word" | "line">("word");
+  // The reference's #tvk-panel: a full-bleed surface over the shell, opened
+  // from the right panel's btn-tv-karaoke.
+  const [tvOpen, setTvOpen] = useState(false);
   // Melo's Audio button opens a sheet over the app rather than leaving the
   // page. The sheet is mounted per open, so it always starts on the tab that
   // asked for it and re-reads the engine's failure flag.
@@ -930,7 +934,7 @@ export default function MeloPreview() {
     wordLines,
     time: lyricsTime,
     containerRef: lyricsContainerRef,
-  } = useTrackLyrics(true, panelOpen || miniLyricsOn);
+  } = useTrackLyrics(true, panelOpen || miniLyricsOn || tvOpen);
   const lyricOffsetMs = useLyricSync((s) => s.offsetMs);
   const lyricTuning = useLyricSync((s) => s.tuning);
   const lyricTightness = lyricTuning.tightness;
@@ -2579,7 +2583,7 @@ export default function MeloPreview() {
               className="melo-icon-btn"
               title="Fullscreen karaoke"
               aria-label="Fullscreen karaoke"
-              onClick={() => usePlayerStore.getState().setFullscreen(true)}
+              onClick={() => setTvOpen(true)}
             >
               <Maximize2 size={16} />
             </button>
@@ -2978,6 +2982,24 @@ export default function MeloPreview() {
           onToggleLyrics={toggleMiniLyrics}
           onExpand={expandMini}
           onClose={() => setMiniOpen(false)}
+        />
+      ) : null}
+
+      {/* ---------- TV karaoke (the reference's #tvk-panel) ---------- */}
+      {tvOpen ? (
+        <MeloTvKaraoke
+          track={currentTrack}
+          title={currentTrack ? currentDisplayTitle : "Nothing playing"}
+          lyrics={{
+            lines,
+            wordLines,
+            synced: lyricsSynced,
+            loading: lyricsLoading,
+            activeIndex,
+            time: lyricsTime,
+          }}
+          mode={lyricsMode}
+          onExit={() => setTvOpen(false)}
         />
       ) : null}
 
