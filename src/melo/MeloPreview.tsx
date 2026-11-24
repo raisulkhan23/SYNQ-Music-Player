@@ -595,6 +595,16 @@ export default function MeloPreview() {
   const searchInput = useRef<HTMLInputElement | null>(null);
   const mainRef = useRef<HTMLElement | null>(null);
   const [query, setQuery] = useState(searchQuery);
+  // The URL owns the search term and the field only mirrors it. Typing writes
+  // both at once, anything else that moves the URL (a rail press, Back/Forward,
+  // a deep link) pulls the field along, so the box can never keep a query the
+  // pane is no longer showing.
+  const writtenQuery = useRef(searchQuery);
+  useEffect(() => {
+    if (searchQuery === writtenQuery.current) return;
+    writtenQuery.current = searchQuery;
+    setQuery(searchQuery);
+  }, [searchQuery]);
   const [favoritesQuery, setFavoritesQuery] = useState("");
   const [localQuery, setLocalQuery] = useState("");
   const [platform, setPlatform] = useState<PlatformId>(readPlatform);
@@ -820,9 +830,11 @@ export default function MeloPreview() {
   const openDetail = useCallback(
     (next: Detail) => {
       openedDetails.set(detailKey(next), next);
-      navigate(meloHref({ view, detail: next }));
+      // Keep the term that produced the result, so the box still describes
+      // the pane behind this detail and Back lands on the same search.
+      navigate(meloHref({ view, q: searchQuery || undefined, detail: next }));
     },
-    [navigate, openedDetails, view],
+    [navigate, openedDetails, searchQuery, view],
   );
 
   /** Both the rail's views and the detail views are history entries, so the
@@ -1069,6 +1081,7 @@ export default function MeloPreview() {
    * it restores the discover feed. No search ever leaves the shell. */
   function updateSearch(value: string) {
     setQuery(value);
+    writtenQuery.current = value;
     const trimmed = value.trim();
     navigate(
       trimmed ? meloHref({ view: "search", q: value }) : meloHref({ view: "home" }),
@@ -1082,6 +1095,8 @@ export default function MeloPreview() {
       searchInput.current?.focus();
       return;
     }
+    writtenQuery.current = value;
+    setQuery(value);
     navigate(meloHref({ view: "search", q: value }), { replace: true });
   }
 
