@@ -414,14 +414,24 @@ function makeReverbImpulse(
 /**
  * Cubic soft-clip curve for the distortion WaveShaper, matching melo's
  * `_makeDistortionCurve` shape: k drives how hard the wave is folded.
+ *
+ * The 20 is DEGREES in melo's formula and must be converted to radians. The
+ * old version multiplied by 20π instead of 20π/180, so every sample came out
+ * ~57× hotter than the curve can ever be: the shaper was a gain bomb with a
+ * hard clipper after it, not a distortion. A clean curve is linear at 0 and
+ * stays inside ±1 at full drive.
  */
 function makeDistortionCurve(amount: number): Float32Array<ArrayBuffer> {
-  const k = amount * 1.2;
+  const k = amount * 2.5;
   const samples = 1024;
   const curve = new Float32Array(samples);
+  const deg = Math.PI / 180;
   for (let i = 0; i < samples; i++) {
     const x = (i * 2) / samples - 1;
-    curve[i] = ((3 + k) * x * 20 * Math.PI) / (Math.PI + k * Math.abs(x));
+    curve[i] =
+      k <= 0
+        ? x
+        : ((3 + k) * x * 20 * deg) / (Math.PI + k * Math.abs(x));
   }
   return curve;
 }
@@ -948,6 +958,10 @@ export function ensureGraph(): boolean {
       }
       if (echoDelay && echoWet) {
         gainOut.connect(echoDelay);
+        // The delayed signal has to reach its own wet gain — the feedback
+        // loop alone never leaves the delay. Without this line echo was
+        // wired end to end except for the output, so the slider did nothing.
+        echoDelay.connect(echoWet);
         echoWet.connect(userGain);
       }
       if (normGain && normLimiter) {
