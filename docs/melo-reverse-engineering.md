@@ -71,6 +71,18 @@ so a preset pressed there lands immediately rather than crawling for a second.
 Assumption: the reference's easing is linear over its 400 ms; that is what this
 glide uses.
 
+### Playlists drawer (`#playlists-list`)
+
+The same `#rail-drawer`, second mode. Both sections stay mounted, as in the
+reference, which keeps `#presets-container` and `#playlists-list` inside one
+drawer; the active one is swapped with a 160 ms opacity / 220 ms translate fade —
+presets leaves upward and playlists enters from below when its toggle is pressed,
+and the reverse on the way back. The section carries its own header ("Playlists",
+`btn-new-playlist`, `btn-close-rail-drawer`), a loading line while the query
+resolves, the rows (name + song count, opening that playlist's detail view), and
+a "no playlists yet" empty state. Signed out there are no server playlists to
+list, so the drawer says that instead of pretending the account is empty.
+
 ### Platform switch
 
 `button.platform-btn[data-platform]` — `youtube`, `ytmusic`, `soundcloud`; exactly one

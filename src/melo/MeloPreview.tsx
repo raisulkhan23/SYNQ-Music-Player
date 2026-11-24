@@ -104,6 +104,7 @@ import {
   fmt,
   groupAlbums,
   playableFor,
+  songCount,
   uniqueTracks,
   type AlbumTarget,
   type Track,
@@ -1974,78 +1975,39 @@ export default function MeloPreview() {
           aria-hidden={!railDrawer}
           inert={!railDrawer}
         >
-          <div className="melo-rail-drawer-head">
-            <span className="melo-rail-drawer-title">
-              {playlistsOpen ? "Playlists" : "Presets"}
-            </span>
-            <div className="melo-rail-drawer-actions">
-              {playlistsOpen ? (
-                <button
-                  type="button"
-                  className="melo-icon-btn"
-                  title="New playlist"
-                  aria-label="New playlist"
-                  onClick={() =>
-                    setDialog({ kind: "playlist-name", mode: "create", initialName: "" })
-                  }
-                >
-                  <Plus size={18} />
-                </button>
-              ) : (
-                <button
-                  type="button"
-                  className="melo-icon-btn"
-                  title="Save preset"
-                  aria-label="Save preset"
-                  onClick={() => setPresetDialog({ mode: "save" })}
-                >
-                  <Plus size={18} />
-                </button>
-              )}
-              <button
-                type="button"
-                className="melo-icon-btn"
-                title="Close drawer"
-                aria-label="Close drawer"
-                onClick={() => setRailDrawer(null)}
-              >
-                <X size={18} />
-              </button>
-            </div>
-          </div>
-
-          {playlistsOpen ? (
-            <div
-              className="melo-drawer-list"
-              id="playlists-list"
-              role="group"
-              aria-label="Playlists"
+          <div
+            className="melo-drawer-body"
+            data-mode={playlistsOpen ? "playlists" : "presets"}
+          >
+            <section
+              id="presets-container"
+              className="melo-drawer-section"
+              aria-hidden={!presetsOpen}
+              inert={!presetsOpen}
             >
-              {(playlists ?? []).length === 0 ? (
-                <p className="melo-drawer-empty">
-                  No playlists yet. Use the plus button to make one.
-                </p>
-              ) : (
-                (playlists ?? []).map((playlist) => (
+              <div className="melo-rail-drawer-head">
+                <span className="melo-rail-drawer-title">Presets</span>
+                <div className="melo-rail-drawer-actions">
                   <button
-                    key={playlist._id}
                     type="button"
-                    className="melo-drawer-row"
-                    onClick={() => {
-                      setRailDrawer(null);
-                      openDetail({ kind: "playlist", id: playlist._id });
-                    }}
+                    className="melo-icon-btn"
+                    title="Save preset"
+                    aria-label="Save preset"
+                    onClick={() => setPresetDialog({ mode: "save" })}
                   >
-                    <ListMusic size={15} />
-                    <span className="melo-drawer-row-name">{playlist.name}</span>
-                    <span className="melo-drawer-row-count">
-                      {(playlist as { trackCount?: number }).trackCount ?? ""}
-                    </span>
+                    <Plus size={18} />
                   </button>
-                ))
-              )}
-            </div>
-          ) : (
+                  <button
+                    type="button"
+                    className="melo-icon-btn"
+                    title="Close drawer"
+                    aria-label="Close drawer"
+                    onClick={() => setRailDrawer(null)}
+                  >
+                    <X size={18} />
+                  </button>
+                </div>
+              </div>
 
           <div
             ref={presetsScroll}
@@ -2113,7 +2075,84 @@ export default function MeloPreview() {
               );
             })}
             </div>
-          )}
+            </section>
+
+            <section
+              id="playlists-list"
+              className="melo-drawer-section"
+              aria-hidden={!playlistsOpen}
+              inert={!playlistsOpen}
+            >
+              <div className="melo-rail-drawer-head">
+                <span className="melo-rail-drawer-title">Playlists</span>
+                <div className="melo-rail-drawer-actions">
+                  <button
+                    type="button"
+                    className="melo-icon-btn"
+                    title="New playlist"
+                    aria-label="New playlist"
+                    onClick={() =>
+                      setDialog({
+                        kind: "playlist-name",
+                        mode: "create",
+                        initialName: "",
+                      })
+                    }
+                  >
+                    <Plus size={18} />
+                  </button>
+                  <button
+                    type="button"
+                    className="melo-icon-btn"
+                    title="Close drawer"
+                    aria-label="Close drawer"
+                    onClick={() => setRailDrawer(null)}
+                  >
+                    <X size={18} />
+                  </button>
+                </div>
+              </div>
+
+              <div
+                className="melo-drawer-playlists"
+                role="group"
+                aria-label="Playlists"
+              >
+                {!isAuthenticated ? (
+                  <p className="melo-drawer-empty">
+                    Sign in to see your playlists — they follow your account
+                    across devices.
+                  </p>
+                ) : playlists === undefined ? (
+                  <p className="melo-drawer-empty">Loading playlists…</p>
+                ) : playlists.length === 0 ? (
+                  <p className="melo-drawer-empty">
+                    No playlists yet. Use the plus button to make one.
+                  </p>
+                ) : (
+                  playlists.map((playlist) => (
+                    <button
+                      key={playlist._id}
+                      type="button"
+                      className="melo-drawer-row"
+                      onClick={() => {
+                        setRailDrawer(null);
+                        openDetail({ kind: "playlist", id: playlist._id });
+                      }}
+                    >
+                      <ListMusic size={15} />
+                      <span className="melo-drawer-row-name">
+                        {playlist.name}
+                      </span>
+                      <span className="melo-drawer-row-count">
+                        {songCount(playlist.trackIds.length)}
+                      </span>
+                    </button>
+                  ))
+                )}
+              </div>
+            </section>
+          </div>
         </div>
         </div>
 

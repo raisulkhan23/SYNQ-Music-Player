@@ -363,6 +363,60 @@
     visibility 0s;
 }
 
+/* The reference keeps #presets-container and #playlists-list side by side in
+   #rail-drawer and swaps which one is showing. Both stay mounted so the swap
+   keeps its height and the outgoing section can fade; the incoming one enters
+   from the side its rail button lives on. */
+.melo-drawer-body {
+  display: grid;
+  flex: 1 1 auto;
+  min-height: 0;
+  min-width: 0;
+}
+
+.melo-drawer-section {
+  grid-area: 1 / 1;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-height: 0;
+  min-width: 0;
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transform: translateY(10px);
+  transition:
+    opacity 160ms ease,
+    transform 220ms cubic-bezier(0.2, 0, 0, 1),
+    visibility 0s linear 220ms;
+}
+
+.melo-drawer-body[data-mode="presets"] #presets-container,
+.melo-drawer-body[data-mode="playlists"] #playlists-list {
+  opacity: 1;
+  visibility: visible;
+  pointer-events: auto;
+  transform: none;
+  transition:
+    opacity 160ms ease,
+    transform 220ms cubic-bezier(0.2, 0, 0, 1),
+    visibility 0s;
+}
+
+.melo-drawer-body[data-mode="presets"] #playlists-list {
+  transform: translateY(10px);
+}
+
+.melo-drawer-body[data-mode="playlists"] #presets-container {
+  transform: translateY(-10px);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .melo-drawer-section {
+    transform: none !important;
+  }
+}
+
 .melo-rail-drawer-head {
   display: flex;
   align-items: center;
@@ -3985,13 +4039,16 @@ button.melo-mini-lyric:hover {
 
 /* ---------- rail drawer: playlists ---------- */
 
-.melo-drawer-list {
+.melo-drawer-playlists {
   display: flex;
+  flex: 1 1 auto;
   flex-direction: column;
   gap: 2px;
   min-height: 0;
   overflow-y: auto;
-  padding: 4px 8px 12px;
+  padding: 2px 2px 12px;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(255, 255, 255, 0.16) transparent;
 }
 
 .melo-drawer-row {
