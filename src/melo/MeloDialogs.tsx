@@ -253,6 +253,79 @@ export function PlaylistNameDialog({
 /* Confirm                                                             */
 /* ------------------------------------------------------------------ */
 
+/** Melo's "Save preset" / "Rename preset" dialog: one 28-character name
+ * field and the two pill buttons from its reference modals. */
+export function PresetNameDialog({
+  open,
+  mode,
+  initialName,
+  onClose,
+  onSubmit,
+}: {
+  open: boolean;
+  mode: "save" | "rename";
+  initialName: string;
+  onClose: () => void;
+  onSubmit: (name: string) => void;
+}) {
+  const [name, setName] = useState(initialName);
+  const inputRef = useRef<HTMLInputElement>(null);
+
+  useLayoutEffect(() => {
+    if (!open) return;
+    inputRef.current?.focus();
+    inputRef.current?.select();
+  }, [open]);
+
+  const trimmed = name.trim();
+  const saving = mode === "save";
+
+  return (
+    <MeloModal
+      open={open}
+      onClose={onClose}
+      title={saving ? "Save preset" : "Rename preset"}
+      footer={
+        <>
+          <button type="button" className="melo-btn" onClick={onClose}>
+            Cancel
+          </button>
+          <button
+            type="button"
+            className="melo-btn primary"
+            disabled={!trimmed}
+            onClick={() => onSubmit(trimmed)}
+          >
+            {saving ? "Save preset" : "Save"}
+          </button>
+        </>
+      }
+    >
+      <form
+        onSubmit={(event) => {
+          event.preventDefault();
+          if (trimmed) onSubmit(trimmed);
+        }}
+      >
+        <input
+          ref={inputRef}
+          className="melo-input"
+          value={name}
+          onChange={(event) => setName(event.target.value)}
+          placeholder={saving ? "Preset name..." : "New preset name..."}
+          maxLength={28}
+          aria-label={saving ? "Preset name" : "New preset name"}
+          autoComplete="off"
+        />
+      </form>
+    </MeloModal>
+  );
+}
+
+/* ------------------------------------------------------------------ */
+/* Confirm                                                             */
+/* ------------------------------------------------------------------ */
+
 export function ConfirmDialog({
   open,
   title,

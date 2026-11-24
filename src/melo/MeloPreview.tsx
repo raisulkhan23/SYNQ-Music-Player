@@ -32,6 +32,7 @@ import {
   Settings,
   Share2,
   Shuffle,
+  Sliders,
   SkipBack,
   SkipForward,
   Sparkles,
@@ -52,6 +53,16 @@ import { useAuthGate } from "@/store/authGate";
 import type { Playable } from "@/lib/playable";
 import { useShellStore } from "@/lib/shell";
 import { useTrackLyrics } from "@/components/player/useTrackLyrics";
+import { useAudioSettingsStore } from "@/store/audioSettings";
+import {
+  MELO_DEFAULT_PRESETS,
+  applyMeloPreset,
+  createCustomPreset,
+  presetIsActive,
+  readCustomPresets,
+  writeCustomPresets,
+  type MeloPreset,
+} from "./meloPresets";
 import { useNativeDownloads } from "@/hooks/useNativeDownloads";
 import {
   localArtworkUrl,
@@ -93,6 +104,7 @@ import {
   LyricsSourceDialog,
   PlaylistNameDialog,
   ShareDialog,
+  PresetNameDialog,
   ShortcutsDialog,
   ArtistBioDialog,
   type PlaylistSummary,
@@ -595,6 +607,31 @@ export default function MeloPreview() {
   const searchInput = useRef<HTMLInputElement | null>(null);
   const mainRef = useRef<HTMLElement | null>(null);
   const [query, setQuery] = useState(searchQuery);
+  // Melo's rail extras open a drawer over the pane instead of navigating.
+  // The presets drawer is a full sound snapshot: the six presets melo ships
+  // plus whatever the listener saved, applied through the audio store.
+  const [presetsOpen, setPresetsOpen] = useState(false);
+  const presetsButton = useRef<HTMLButtonElement | null>(null);
+  const presetsDrawer = useRef<HTMLDivElement | null>(null);
+  const presetsScroll = useRef<HTMLDivElement | null>(null);
+  const audio = useAudioSettingsStore((s) => s.audio);
+  const [customPresets, setCustomPresets] = useState<MeloPreset[]>(readCustomPresets);
+  // Melo keeps one active preset id, not "every preset that happens to
+  // match": saving a preset over the current sound lights the new chip only.
+  const [activePresetId, setActivePresetId] = useState<string | null>(() => {
+    try {
+      return window.localStorage.getItem("melo_active_preset") ?? "p_default";
+    } catch {
+      return "p_default";
+    }
+  });
+  const [presetDialog, setPresetDialog] = useState<
+    | { mode: "save" }
+    | { mode: "rename"; preset: MeloPreset }
+    | { mode: "delete"; preset: MeloPreset }
+    | null
+  >(null);
+  const [presetFade, setPresetFade] = useState({ top: false, bottom: false });
   // The URL owns the search term and the field only mirrors it. Typing writes
   // both at once, anything else that moves the URL (a rail press, Back/Forward,
   // a deep link) pulls the field along, so the box can never keep a query the
@@ -628,6 +665,26 @@ export default function MeloPreview() {
     mq.addEventListener("change", sync);
     return () => mq.removeEventListener("change", sync);
   }, []);
+  // The drawer closes the way Melo's does: Escape, the close button, or a
+  // press anywhere that is neither the drawer nor its rail trigger.
+  useEffect(() => {
+    if (!presetsOpen) return;
+    const onPointerDown = (event: PointerEvent) => {
+      const target = event.target as Node;
+      if (presetsDrawer.current?.contains(target)) return;
+      if (presetsButton.current?.contains(target)) return;
+      setPresetsOpen(false);
+    };
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setPresetsOpen(false);
+    };
+    document.addEventListener("pointerdown", onPointerDown);
+    document.addEventListener("keydown", onKeyDown);
+    return () => {
+      document.removeEventListener("pointerdown", onPointerDown);
+      document.removeEventListener("keydown", onKeyDown);
+    };
+  }, [presetsOpen]);
   const [lyricsMode, setLyricsMode] = useState<"word" | "line">("word");
   // Melo's Audio button opens a sheet over the app rather than leaving the
   // page. The sheet is mounted per open, so it always starts on the tab that
@@ -674,6 +731,121 @@ export default function MeloPreview() {
       setToasts((list) => list.filter((entry) => entry.id !== id));
     }, 4200);
   }, []);
+
+  const allPresets = useMemo(
+    () => [...MELO_DEFAULT_PRESETS, ...customPresets],
+    [customPresets],
+  );
+  const activePresetRef = useRef(activePresetId);
+  const allPresetsRef = useRef(allPresets);
+  useEffect(() => {
+    activePresetRef.current = activePresetId;
+  }, [activePresetId]);
+  useEffect(() => {
+    allPresetsRef.current = allPresets;
+  }, [allPresets]);
+
+  const rememberActivePreset = useCallback((id: string | null) => {
+    activePresetRef.current = id;
+    setActivePresetId(id);
+    try {
+      if (id) window.localStorage.setItem("melo_active_preset", id);
+      else window.localStorage.removeItem("melo_active_preset");
+    } catch {
+      /* storage blocked — the session keeps its active chip in memory */
+    }
+  }, []);
+
+  // A slider moved off the active preset's values clears it, as melo's own
+  // listeners do. Applying a preset sets the new id after the setters run.
+  useEffect(() => {
+    const unsubscribe = useAudioSettingsStore.subscribe((state) => {
+      const id = activePresetRef.current;
+      if (!id) return;
+      const preset = allPresetsRef.current.find((entry) => entry.id === id);
+      if (!preset || !presetIsActive(preset, state.audio)) {
+        activePresetRef.current = null;
+        setActivePresetId(null);
+        try {
+          window.localStorage.removeItem("melo_active_preset");
+        } catch {
+          /* ignore */
+        }
+      }
+    });
+    return unsubscribe;
+  }, []);
+
+  // Storage can outlive the sound (persistence off, a hand-edited preset): an
+  // id whose values no longer match must not light a chip after a reload.
+  useEffect(() => {
+    const id = activePresetRef.current;
+    if (!id) return;
+    const preset = allPresets.find((entry) => entry.id === id);
+    if (
+      !preset ||
+      !presetIsActive(preset, useAudioSettingsStore.getState().audio)
+    ) {
+      activePresetRef.current = null;
+      setActivePresetId(null);
+    }
+  }, [allPresets]);
+
+  // melo fades the preset list's edges only while it is actually scrollable.
+  const syncPresetFade = useCallback(() => {
+    const list = presetsScroll.current;
+    if (!list) return;
+    setPresetFade({
+      top: list.scrollTop > 4,
+      bottom: list.scrollTop + list.clientHeight < list.scrollHeight - 4,
+    });
+  }, []);
+
+  useEffect(() => {
+    if (!presetsOpen) return;
+    const frame = requestAnimationFrame(syncPresetFade);
+    return () => cancelAnimationFrame(frame);
+  }, [presetsOpen, customPresets, syncPresetFade]);
+
+  const savePreset = useCallback(
+    (name: string) => {
+      const preset = createCustomPreset(name);
+      setCustomPresets((list) => {
+        const next = [...list, preset];
+        writeCustomPresets(next);
+        return next;
+      });
+      rememberActivePreset(preset.id);
+      setPresetDialog(null);
+      pushToast(`Preset "${preset.name}" saved`, "success");
+    },
+    [pushToast, rememberActivePreset],
+  );
+
+  const renamePreset = useCallback((id: string, name: string) => {
+    setCustomPresets((list) => {
+      const next = list.map((preset) =>
+        preset.id === id ? { ...preset, name: name.trim() } : preset,
+      );
+      writeCustomPresets(next);
+      return next;
+    });
+    setPresetDialog(null);
+  }, []);
+
+  const removePreset = useCallback(
+    (id: string) => {
+      setCustomPresets((list) => {
+        const next = list.filter((preset) => preset.id !== id);
+        writeCustomPresets(next);
+        return next;
+      });
+      if (activePresetRef.current === id) rememberActivePreset("p_default");
+      setPresetDialog(null);
+      pushToast("Preset deleted", "info");
+    },
+    [pushToast, rememberActivePreset],
+  );
 
   // Wallpapers picked in an earlier session are persisted as an IndexedDB
   // marker, not a URL, so the runtime slot has to be re-resolved on entry.
@@ -1547,6 +1719,7 @@ export default function MeloPreview() {
 
       {/* ---------- workspace ---------- */}
       <div className={`melo-workspace${panelOpen ? "" : " panel-closed"}`}>
+        <div className="melo-rail-wrap">
         <nav className="melo-rail" aria-label="Primary">
           {NAV.map(({ id, label, icon: Icon }) => {
             const count =
@@ -1578,13 +1751,17 @@ export default function MeloPreview() {
           })}
           <div className="melo-rail-divider" />
           <button
+            ref={presetsButton}
             type="button"
-            className="melo-rail-item"
+            className={`melo-rail-item${presetsOpen ? " active" : ""}`}
             title="Audio presets"
             aria-label="Audio presets"
-            onClick={() => setAudioTab("eq")}
+            aria-haspopup="dialog"
+            aria-expanded={presetsOpen}
+            aria-controls="melo-rail-drawer"
+            onClick={() => setPresetsOpen((open) => !open)}
           >
-            <Sparkles size={20} />
+            <Sliders size={20} />
           </button>
           <div className="melo-rail-spacer" />
           <button
@@ -1598,6 +1775,100 @@ export default function MeloPreview() {
             <Settings size={20} />
           </button>
         </nav>
+
+        <div
+          id="melo-rail-drawer"
+          ref={presetsDrawer}
+          className={`melo-rail-drawer${presetsOpen ? " open" : ""}`}
+          role="dialog"
+          aria-label="Audio presets"
+          aria-hidden={!presetsOpen}
+          inert={!presetsOpen}
+        >
+          <div className="melo-rail-drawer-head">
+            <span className="melo-rail-drawer-title">Presets</span>
+            <div className="melo-rail-drawer-actions">
+              <button
+                type="button"
+                className="melo-icon-btn"
+                title="Save preset"
+                aria-label="Save preset"
+                onClick={() => setPresetDialog({ mode: "save" })}
+              >
+                <Plus size={18} />
+              </button>
+              <button
+                type="button"
+                className="melo-icon-btn"
+                title="Close drawer"
+                aria-label="Close drawer"
+                onClick={() => setPresetsOpen(false)}
+              >
+                <X size={18} />
+              </button>
+            </div>
+          </div>
+
+          <div
+            ref={presetsScroll}
+            className={`melo-preset-chips${presetFade.top ? " fade-top" : ""}${
+              presetFade.bottom ? " fade-bottom" : ""
+            }`}
+            role="group"
+            aria-label="Audio presets"
+            onScroll={syncPresetFade}
+          >
+            {allPresets.map((preset) => {
+              const active =
+                preset.id === activePresetId && presetIsActive(preset, audio);
+              const custom = preset.id.startsWith("custom_");
+              return (
+                <div
+                  key={preset.id}
+                  className={`melo-preset-chip${active ? " active" : ""}${
+                    custom ? " custom" : ""
+                  }`}
+                >
+                  <button
+                    type="button"
+                    className="melo-preset-pick"
+                    aria-pressed={active}
+                    title={preset.name}
+                    onClick={() => {
+                      applyMeloPreset(preset);
+                      rememberActivePreset(preset.id);
+                    }}
+                  >
+                    <span className="melo-preset-name">{preset.name}</span>
+                  </button>
+                  {custom ? (
+                    <span className="melo-preset-actions">
+                      <button
+                        type="button"
+                        className="melo-preset-action"
+                        title="Rename"
+                        aria-label={`Rename ${preset.name}`}
+                        onClick={() => setPresetDialog({ mode: "rename", preset })}
+                      >
+                        <Pencil size={14} />
+                      </button>
+                      <button
+                        type="button"
+                        className="melo-preset-action"
+                        title="Delete"
+                        aria-label={`Delete ${preset.name}`}
+                        onClick={() => setPresetDialog({ mode: "delete", preset })}
+                      >
+                        <X size={14} />
+                      </button>
+                    </span>
+                  ) : null}
+                </div>
+              );
+            })}
+          </div>
+        </div>
+        </div>
 
         <main className="melo-main" data-app-scroll ref={mainRef}>
           {detail ? (
@@ -2567,6 +2838,36 @@ export default function MeloPreview() {
               void handleCreatePlaylist(name);
             }
           }}
+        />
+      ) : null}
+
+      {/* Melo's preset dialogs: save and rename share one 28-character name
+          field, delete asks for confirmation before dropping the chip. */}
+      {presetDialog && presetDialog.mode !== "delete" ? (
+        <PresetNameDialog
+          open
+          mode={presetDialog.mode}
+          initialName={
+            presetDialog.mode === "rename" ? presetDialog.preset.name : ""
+          }
+          onClose={() => setPresetDialog(null)}
+          onSubmit={(name) =>
+            presetDialog.mode === "save"
+              ? savePreset(name)
+              : renamePreset(presetDialog.preset.id, name)
+          }
+        />
+      ) : null}
+
+      {presetDialog?.mode === "delete" ? (
+        <ConfirmDialog
+          open
+          title="Delete preset"
+          body={`Delete "${presetDialog.preset.name}"?`}
+          confirmLabel="Delete"
+          danger
+          onClose={() => setPresetDialog(null)}
+          onConfirm={() => removePreset(presetDialog.preset.id)}
         />
       ) : null}
 
