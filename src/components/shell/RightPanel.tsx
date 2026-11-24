@@ -34,13 +34,15 @@ export function RightPanel() {
   const isPlaying = usePlayerStore((s) => s.isPlaying);
   const setFullscreen = usePlayerStore((s) => s.setFullscreen);
   const enabled = !!current;
-  const [lyricsOpen, setLyricsOpen] = useLyricsToggle(enabled);
-  const lyrics = useTrackLyrics(enabled, lyricsOpen);
+  // The panel is always mounted here, so the lyrics hook is always "open";
+  // `wordMode` only chooses which of the two renderings to show.
+  const [wordMode, setWordMode] = useState(true);
+  const lyrics = useTrackLyrics(enabled, true);
 
   return (
     <aside
       aria-label="Lyrics and now playing"
-      className="hidden min-h-0 w-[320px] shrink-0 flex-col gap-4 rounded-[var(--radius-panel)] border border-white/[0.06] bg-[var(--surface-low)] p-4 xl:flex"
+      className="hidden min-h-0 w-[280px] shrink-0 flex-col gap-4 rounded-[var(--radius-panel)] border border-white/[0.06] bg-[var(--surface-low)] p-4 lg:flex xl:w-[320px]"
     >
       {/* header controls: word/line mode + collapse */}
       <div className="flex items-center justify-between gap-2">
@@ -51,11 +53,11 @@ export function RightPanel() {
           {lyrics.wordLines || lyrics.lines ? (
             <button
               type="button"
-              onClick={() => setLyricsOpen(!lyricsOpen)}
+              onClick={() => setWordMode(!wordMode)}
               className="rounded-full px-2 py-1 text-[11px] font-semibold text-muted-foreground transition-colors hover:text-foreground"
               title="Toggle word / line lyrics"
             >
-              {lyrics.wordLines ? "Word" : "Line"}
+              {wordMode && lyrics.wordLines ? "Word" : "Line"}
             </button>
           ) : null}
           {current ? (
@@ -142,7 +144,7 @@ export function RightPanel() {
             <RightPanelLyrics
               lyrics={lyrics}
               loading={lyrics.loading}
-              wordMode={!!lyrics.wordLines}
+              wordMode={wordMode && !!lyrics.wordLines}
             />
           </div>
         </>
@@ -263,8 +265,3 @@ function RightPanelLyrics({
   );
 }
 
-/** Word/Line toggle state for the panel. */
-function useLyricsToggle(_enabled: boolean): [boolean, (v: boolean) => void] {
-  const [open, setValue] = useState(true);
-  return [open, setValue];
-}

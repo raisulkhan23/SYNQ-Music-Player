@@ -133,7 +133,7 @@ export function TopBar() {
           aria-label={rightPanelOpen ? "Hide lyrics panel" : "Show lyrics panel"}
           title={rightPanelOpen ? "Hide lyrics panel" : "Show lyrics panel"}
           onClick={() => setRightPanelOpen(!rightPanelOpen)}
-          className="shrink-0 flex size-8 items-center justify-center rounded-lg border border-white/[0.08] text-muted-foreground transition-colors hover:border-white/25 hover:text-foreground"
+          className="hidden size-8 shrink-0 items-center justify-center rounded-lg border border-white/[0.08] text-muted-foreground transition-colors hover:border-white/25 hover:text-foreground lg:flex"
         >
           {rightPanelOpen ? (
             <X className="size-4" />

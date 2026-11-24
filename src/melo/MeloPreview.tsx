@@ -902,6 +902,7 @@ export default function MeloPreview() {
     synced: lyricsSynced,
     activeIndex,
     loading: lyricsLoading,
+    containerRef: lyricsContainerRef,
   } = useTrackLyrics(true, panelOpen || miniLyricsOn);
 
   const bioName = dialog?.kind === "bio" ? dialog.name : "";
@@ -2542,7 +2543,11 @@ export default function MeloPreview() {
             />
           )}
 
-          <div className="melo-lyrics" id="lyrics-container">
+          <div
+            className="melo-lyrics"
+            id="lyrics-container"
+            ref={lyricsContainerRef}
+          >
             {!currentTrack ? null : lyricsLoading ? (
               <p style={{ color: "var(--m-faint)", fontSize: 13 }}>
                 Loading lyrics…
@@ -2557,6 +2562,7 @@ export default function MeloPreview() {
                   <button
                     key={`${i}-${line.t}`}
                     type="button"
+                    data-active={i === activeIndex}
                     className={`melo-lyric${i === activeIndex ? " active" : ""}`}
                     onClick={() => seek(line.t)}
                   >
