@@ -59,6 +59,18 @@ back to `devsize_custom_presets` on release, so the order survives a reload.
 Assumption: the reference is a desktop app, so the drag is wired to mouse and pen
 pointers only — a touch drag would fight the drawer's own scrolling.
 
+`melo_smooth_presets` ("Smooth preset transitions") ships on. With it on, a
+preset press glides the sound over 400 ms instead of jumping: rate, pitch,
+reverb, distortion, echo, output gain and all ten EQ bands interpolate to the
+preset's snapshot, and only the final frame is persisted (the glide itself
+writes no storage). SYNQ's two rate sliders share one deck rate, so the glide
+hands the deck to the slider the preset uses at frame zero, starting from the
+rate that is audible now — moving between the preserving and tape controls
+never doubles up and never jumps the rate. A hidden tab cannot animate frames,
+so a preset pressed there lands immediately rather than crawling for a second.
+Assumption: the reference's easing is linear over its 400 ms; that is what this
+glide uses.
+
 ### Platform switch
 
 `button.platform-btn[data-platform]` — `youtube`, `ytmusic`, `soundcloud`; exactly one

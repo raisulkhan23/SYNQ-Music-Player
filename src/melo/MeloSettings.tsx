@@ -25,6 +25,7 @@ import {
   useLyricSync,
 } from "@/lib/lyricSync";
 import { MAX_CUSTOM_CSS } from "@/lib/meloCustomCss";
+import { useMeloSmoothPresets } from "@/lib/meloSmoothPresets";
 import {
   MELO_TVK_OPACITY_MAX,
   MELO_TVK_OPACITY_MIN,
@@ -376,6 +377,8 @@ export function MeloSettingsSheet({
   const setFontScale = usePlayerStore((s) => s.setInterfaceFontScale);
   const textOpacity = usePlayerStore((s) => s.interfaceTextOpacity);
   const setTextOpacity = usePlayerStore((s) => s.setInterfaceTextOpacity);
+  const smoothPresets = useMeloSmoothPresets((s) => s.enabled);
+  const setSmoothPresets = useMeloSmoothPresets((s) => s.setEnabled);
   const searchSource = useShellStore((s) => s.searchSource);
   const setSearchSource = useShellStore((s) => s.setSearchSource);
 
@@ -894,8 +897,15 @@ export function MeloSettingsSheet({
       <Row label="Show Albums tab" disabled note={UNAVAILABLE}>
         <Toggle label="Show Albums tab" on disabled />
       </Row>
-      <Row label="Smooth preset transitions" disabled note={UNAVAILABLE}>
-        <Toggle label="Smooth preset transitions" on={false} disabled />
+      <Row
+        label="Smooth preset transitions"
+        hint="Glide between sound presets over 400 ms instead of jumping"
+      >
+        <Toggle
+          label="Smooth preset transitions"
+          on={smoothPresets}
+          onChange={() => setSmoothPresets(!smoothPresets)}
+        />
       </Row>
       <Row
         label="Save sound settings"

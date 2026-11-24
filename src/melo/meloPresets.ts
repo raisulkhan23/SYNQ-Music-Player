@@ -1,5 +1,6 @@
 import { EQ_PRESETS, type AudioSettings } from "@/lib/audioSettings";
 import { useAudioSettingsStore } from "@/store/audioSettings";
+import { useMeloSmoothPresets } from "@/lib/meloSmoothPresets";
 
 /**
  * Melo's sound presets, ported from `app.js` (`defaultPresets`,
@@ -195,12 +196,140 @@ export function presetEqBands(settings: MeloPresetSettings): number[] {
   );
 }
 
+/** The reference's `melo_smooth_presets` move length. */
+export const MELO_PRESET_TRANSITION_MS = 400;
+
+let transitionFrame: number | null = null;
+let transitionRun = 0;
+
+/**
+ * Frames come from `requestAnimationFrame` while the tab is visible, and from
+ * a 16 ms timer while it is hidden — a background tab still plays audio, so a
+ * preset press there must still glide rather than freeze half-way.
+ */
+function scheduleFrame(cb: (now: number) => void): number {
+  if (typeof document !== "undefined" && document.visibilityState === "visible") {
+    return requestAnimationFrame(cb);
+  }
+  return window.setTimeout(() => cb(performance.now()), 16);
+}
+
+function unscheduleFrame(id: number): void {
+  cancelAnimationFrame(id);
+  clearTimeout(id);
+}
+
+/** Stop an in-flight glide — a second preset press takes over from here. */
+export function cancelPresetTransition(): void {
+  transitionRun += 1;
+  if (transitionFrame !== null) {
+    unscheduleFrame(transitionFrame);
+    transitionFrame = null;
+  }
+}
+
+/**
+ * Applies a preset the way the drawer does: a 400 ms glide unless the listener
+ * turned `melo_smooth_presets` off, in which case it lands immediately.
+ */
+export function applyMeloPreset(preset: MeloPreset): void {
+  cancelPresetTransition();
+  // Browsers throttle frames in a hidden tab; a glide there would crawl for a
+  // second and then jump, so a background preset press lands immediately.
+  if (
+    !useMeloSmoothPresets.getState().enabled ||
+    (typeof document !== "undefined" && document.visibilityState !== "visible")
+  ) {
+    applyMeloPresetNow(preset);
+    return;
+  }
+  glideToPreset(preset);
+}
+
+/** The preset's sound as stored values, before the setters normalize it. */
+function presetTarget(preset: MeloPreset, start: AudioSettings): AudioSettings {
+  const { settings } = preset;
+  const tape = settings.speedPitch !== 1;
+  return {
+    ...start,
+    speed: tape ? 1 : settings.speed,
+    speedPitch: tape ? settings.speedPitch : 1,
+    pitch: settings.pitch,
+    reverb: settings.reverb,
+    distortion: settings.distortion,
+    echo: settings.echo,
+    volumeGain: Math.round(settings.volume * 100),
+    eqBass: settings.eq.low,
+    eqTreble: settings.eq.high,
+    eqBands: presetEqBands(settings),
+  };
+}
+
+/**
+ * Melo's smooth preset transition. Every frame writes an interpolated
+ * snapshot through `applyAudioFrame` (engine + UI, no storage write) and the
+ * last frame commits the preset exactly, so the EQ label and the persisted
+ * blob are the same as an instant apply.
+ *
+ * SYNQ's two rate sliders share one deck rate (melo's model keeps both). The
+ * glide therefore hands the deck to the slider the preset uses at frame zero,
+ * starting at the rate that is audible right now; the retired slider reads
+ * 1.00x for the whole move. No frame ever has both sliders set.
+ */
+function glideToPreset(preset: MeloPreset): void {
+  const start = useAudioSettingsStore.getState().audio;
+  const target = presetTarget(preset, start);
+  const tape = target.speedPitch !== 1;
+  const fromRate = tape
+    ? start.speedPitch !== 1
+      ? start.speedPitch
+      : start.speed
+    : start.speed !== 1
+      ? start.speed
+      : start.speedPitch;
+  const toRate = tape ? target.speedPitch : target.speed;
+  const run = (transitionRun += 1);
+  let t0: number | null = null;
+
+  const step = (now: number) => {
+    if (run !== transitionRun) return;
+    if (t0 === null) t0 = now;
+    const t = Math.min(1, (now - t0) / MELO_PRESET_TRANSITION_MS);
+    if (t >= 1) {
+      transitionFrame = null;
+      applyMeloPresetNow(preset);
+      return;
+    }
+    const mix = (from: number, to: number) => from + (to - from) * t;
+    const rate = mix(fromRate, toRate);
+    const current = useAudioSettingsStore.getState().audio;
+    useAudioSettingsStore.getState().applyAudioFrame({
+      // Fields a preset does not own keep whatever the listener changed.
+      ...current,
+      speed: tape ? 1 : rate,
+      speedPitch: tape ? rate : 1,
+      pitch: mix(start.pitch, target.pitch),
+      reverb: mix(start.reverb, target.reverb),
+      distortion: mix(start.distortion, target.distortion),
+      echo: mix(start.echo, target.echo),
+      volumeGain: mix(start.volumeGain, target.volumeGain),
+      eqBass: mix(start.eqBass, target.eqBass),
+      eqTreble: mix(start.eqTreble, target.eqTreble),
+      eqBands: start.eqBands.map((value, index) =>
+        mix(value, target.eqBands[index] ?? 0),
+      ),
+    });
+    transitionFrame = scheduleFrame(step);
+  };
+  transitionFrame = scheduleFrame(step);
+}
+
 /**
  * Applies a preset through the store's own setters. Speed and tape speed are
  * mutually exclusive in SYNQ (melo's model keeps both), so the preset picks
  * whichever one it moves and leaves the other at 1.00x.
  */
-export function applyMeloPreset(preset: MeloPreset): void {
+export function applyMeloPresetNow(preset: MeloPreset): void {
   const { settings } = preset;
   const store = useAudioSettingsStore.getState();
 

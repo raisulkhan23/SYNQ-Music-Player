@@ -93,6 +93,12 @@ interface AudioSettingsStore {
   setKeepKey(v: boolean): void;
   /** Restore every setting to its default and apply the result. */
   resetAll(): void;
+  /**
+   * One frame of melo's smooth preset transition: engine and state, no
+   * storage write. The glide commits through the normal setters once it
+   * lands, so a 400 ms move is one persisted write, not sixty.
+   */
+  applyAudioFrame(next: AudioSettings): void;
 }
 
 const isModified = (a: AudioSettings): boolean => {
@@ -163,6 +169,12 @@ export const useAudioSettingsStore = create<AudioSettingsStore>()((set, get) => 
   return {
     audio,
     modified: isModified(audio),
+
+    applyAudioFrame(next) {
+      const normalized = normalizeAudioSettings(next);
+      applyToEngine(normalized);
+      set({ audio: normalized, modified: isModified(normalized) });
+    },
 
     setSpeed(v) {
       // Mutual exclusion, as in melo: the preserving slider takes ownership
