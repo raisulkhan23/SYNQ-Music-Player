@@ -2120,7 +2120,7 @@ export default function MeloPreview() {
               >
                 {!isAuthenticated ? (
                   <p className="melo-drawer-empty">
-                    Sign in to see your playlists — they follow your account
+                    Sign in to see your playlists. They follow your account
                     across devices.
                   </p>
                 ) : playlists === undefined ? (
@@ -2867,7 +2867,7 @@ export default function MeloPreview() {
                 type="button"
                 className="melo-sync-value"
                 title="Reset lyric offset"
-                aria-label={`Lyric offset ${formatOffset(lyricOffsetMs)} — reset`}
+                aria-label={`Lyric offset ${formatOffset(lyricOffsetMs)}. Reset`}
                 onClick={resetLyricOffset}
               >
                 {formatOffset(lyricOffsetMs)}
@@ -3279,7 +3279,7 @@ export default function MeloPreview() {
       {/*
         Each dialog is mounted only while it is the active one. That is what
         gives it a fresh filter box, a fresh name field and a fresh "copied"
-        state on every open — no effects copying props into state.
+        state on every open. No effects copying props into state.
       */}
       {dialog?.kind === "add-to-playlist" ? (
         <AddToPlaylistDialog

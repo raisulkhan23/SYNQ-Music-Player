@@ -185,7 +185,7 @@ export function CacheDialog({
             onClick={() => {
               void measure();
               notify(
-                "Settings, playlists and preferences are kept — clear them from your browser's site settings.",
+                "Settings, playlists and preferences are kept. Clear them from your browser's site settings.",
                 "info",
               );
             }}

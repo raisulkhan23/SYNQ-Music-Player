@@ -225,7 +225,7 @@ export function SyncLyricsOverlay({
       <div className="melo-sync-stage">
         {texts.length === 0 ? (
           <p className="melo-sync-empty">
-            No lyrics to sync yet — add them first with Edit lyrics.
+            No lyrics to sync yet. Add them first with Edit lyrics.
           </p>
         ) : done ? (
           <p className="melo-sync-empty">
@@ -352,7 +352,7 @@ export function TranslateLyricsDialog({
             <span className="melo-option-mark" aria-hidden="true" />
             <span className="melo-option-text">
               <strong>{label}</strong>
-              <span>Unavailable — no translation provider is configured.</span>
+              <span>Unavailable. No translation provider is configured.</span>
             </span>
           </li>
         ))}

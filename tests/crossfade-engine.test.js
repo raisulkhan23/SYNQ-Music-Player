@@ -116,7 +116,7 @@ describe("RC2 — the crossfade engine has to be reachable at all", () => {
   // cut — while the settings screen said crossfade was on.
   const load = playerCode.slice(
     playerCode.indexOf("const wantFilter ="),
-    playerCode.indexOf("if (wantDeckEngine && track.youtubeId)"),
+    playerCode.indexOf("if (wantDeckEngine && deckHasStream && track.youtubeId)"),
   );
 
   test("asking for a crossfade routes playback onto the audio decks", () => {
@@ -133,7 +133,7 @@ describe("RC2 — the crossfade engine has to be reachable at all", () => {
   });
 
   test("the deck engine branch is the one that loads", () => {
-    expect(playerCode).toMatch(/if \(wantDeckEngine && track\.youtubeId\) \{/);
+    expect(playerCode).toMatch(/if \(wantDeckEngine && .*track\.youtubeId\) \{/);
   });
 });
 

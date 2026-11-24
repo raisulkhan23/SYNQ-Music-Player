@@ -347,7 +347,7 @@ export function TrackRenameDialog({
       </form>
       <p className="melo-dialog-note">
         {trimmed
-          ? "Renames are stored on this device only — the catalogue entry itself is unchanged."
+          ? "Renames are stored on this device only. The catalogue entry itself is unchanged."
           : "A title cannot be empty. Cancel to keep the current one."}
       </p>
     </MeloModal>

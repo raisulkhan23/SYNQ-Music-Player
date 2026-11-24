@@ -1824,6 +1824,7 @@ function restartCurrent(): void {
         ytEngine.seek(0);
         ytEngine.resume();
       });
+    syncMediaSession(s.current, true);
     return;
   }
   s.seek(0);
@@ -3346,7 +3347,6 @@ function armAudioBufferWatchdog(audio: HTMLAudioElement): void {
       try {
         audio.pause();
         audio.removeAttribute("src");
-        audio.load();
       } catch {
         /* the element is already gone */
       }
@@ -3398,7 +3398,10 @@ function armAudioBufferWatchdog(audio: HTMLAudioElement): void {
     // "buffering" indefinitely and never recovered. Reload ONLY when nothing
     // at all has arrived (HAVE_NOTHING); otherwise keep the partial buffer and
     // simply re-issue `play()`.
-    if (audio.readyState === HTMLMediaElement.HAVE_NOTHING) {
+    if (
+      audio.readyState === HTMLMediaElement.HAVE_NOTHING &&
+      !(videoId && ytEngine.getLoadedVideoId() !== videoId)
+    ) {
       audio.load();
       if (resumeAt > 0) {
         const restorePosition = () => {
@@ -3575,6 +3578,8 @@ function bindAudioDeck(audio: HTMLAudioElement): void {
     clearAudioBufferWatchdog();
     clearDeckStartWatchdog();
     usePlayerStore.setState({ isBuffering: false, isPlaying: true });
+    const t = usePlayerStore.getState().current;
+    if (t) syncMediaSession(t, true);
   }) as EventListener);
 
   on("pause", (() => {
@@ -3589,11 +3594,15 @@ function bindAudioDeck(audio: HTMLAudioElement): void {
       clearDeckStartWatchdog();
     }
     usePlayerStore.setState({ isPlaying: false, isBuffering: false });
+    const t = usePlayerStore.getState().current;
+    if (t) syncMediaSession(t, false);
   }) as EventListener);
 
   on("play", (() => {
     if (!live()) return;
     usePlayerStore.setState({ isPlaying: true });
+    const t = usePlayerStore.getState().current;
+    if (t) syncMediaSession(t, true);
   }) as EventListener);
 
   on("ended", (() => {
@@ -3650,11 +3659,17 @@ function wireYoutubeEngine() {
           // it untouched made the miniplayer keep showing a paused transport
           // for the whole reload.
           usePlayerStore.setState({ isPlaying: true, isBuffering: false });
+          const t0 = usePlayerStore.getState().current;
+          if (t0) syncMediaSession(t0, true);
           return;
         }
         usePlayerStore.setState({ isPlaying: true, isBuffering: false });
+        const t1 = usePlayerStore.getState().current;
+        if (t1) syncMediaSession(t1, true);
       } else if (state === 2) {
         usePlayerStore.setState({ isPlaying: false, isBuffering: false });
+        const t2 = usePlayerStore.getState().current;
+        if (t2) syncMediaSession(t2, false);
       } else if (state === 3) {
         usePlayerStore.setState({ isBuffering: true });
       } else if (state === 0) {
@@ -4712,13 +4727,16 @@ export const usePlayerStore = create<PlayerStore>()((set, get) => {
               : s.isPlaying;
         if (enginePlaying) {
           ytEngine.pause();
+          syncMediaSession(s.current, false);
         } else if (ytEngine.getLoadedVideoId() === s.current.youtubeId) {
           // Already has this video — resume in place so the position survives.
           ytEngine.resume();
+          syncMediaSession(s.current, true);
         } else {
           void ytEngine
             .play(s.current.youtubeId, { volume: s.volume, muted: s.muted })
             .catch(() => undefined);
+          syncMediaSession(s.current, true);
         }
         return;
       }

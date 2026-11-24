@@ -227,7 +227,7 @@ export function MeloAudioSheet({
           {graphFailed ? (
             <p className="melo-audio-note">
               Web Audio couldn&apos;t start on this device, so processing
-              controls are unavailable — playback still works.
+              controls are unavailable. Playback still works.
             </p>
           ) : null}
 

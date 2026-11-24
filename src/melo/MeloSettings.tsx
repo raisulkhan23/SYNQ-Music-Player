@@ -1343,7 +1343,7 @@ export function MeloSettingsSheet({
         <p>
           Melo loads .css files from a themes folder; a browser tab has no such
           folder, so the sheet lives here instead. It is applied live and kept
-          on this device — nothing is evaluated.
+          on this device. Nothing is evaluated.
         </p>
         <p>
           Melo sets its colour variables from JavaScript, so a theme must use

@@ -141,8 +141,8 @@ export function MeloMiniPlayer({
           <button
             type="button"
             className="melo-window-btn"
-            title="Minimize — the browser cannot minimize this surface"
-            aria-label="Minimize — the browser cannot minimize this surface"
+            title="Minimize. The browser cannot minimize this surface"
+            aria-label="Minimize. The browser cannot minimize this surface"
             disabled
           >
             <svg
