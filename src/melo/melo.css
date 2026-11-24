@@ -446,6 +446,23 @@
 
 .melo-preset-chip.custom {
   padding-right: 2px;
+  cursor: grab;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.melo-preset-chip.custom .melo-preset-pick {
+  cursor: inherit;
+}
+
+/* Saved chips can be dragged into a new order; the six shipped ones cannot,
+   so only a custom chip ever lifts off the list. */
+.melo-preset-chip.custom.dragging {
+  position: relative;
+  z-index: 2;
+  cursor: grabbing;
+  transform: scale(1.04);
+  box-shadow: 0 8px 22px rgba(0, 0, 0, 0.45);
 }
 
 /* Named with the chip as ancestor so it outranks `.melo-app button`, whose
@@ -3774,5 +3791,352 @@ button.melo-mini-lyric:hover {
 
   .melo-mini-main {
     gap: 8px;
+  }
+}
+
+
+/* ---------- lyric actions, editor and tap-to-sync ---------- */
+
+.melo-lyric-actions {
+  display: flex;
+  gap: 6px;
+  padding: 0 14px 10px;
+}
+
+.melo-lyric-action {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 30px;
+  padding: 0 12px;
+  border-radius: 999px;
+  border: 1px solid var(--m-line-soft);
+  color: var(--m-muted);
+  font-size: 11.5px;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+  transition: background-color 160ms var(--m-ease), color 160ms var(--m-ease),
+    transform 120ms var(--m-ease);
+}
+
+.melo-lyric-action:hover:not(:disabled) {
+  background: var(--m-surface-soft);
+  color: var(--m-text);
+}
+
+.melo-lyric-action:active:not(:disabled) {
+  transform: scale(0.96);
+}
+
+.melo-lyric-action:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.melo-lyric-editor-text {
+  min-height: 320px;
+  font-family: "Space Grotesk", ui-monospace, monospace;
+  font-size: 12.5px;
+  line-height: 1.7;
+}
+
+.melo-lyric-editor-count {
+  margin: 8px 2px 0;
+  font-size: 11.5px;
+  color: var(--m-faint);
+}
+
+/* Tap-to-sync is the reference's sync-mode-overlay: a full scrim with one
+   enormous "next line", because the listener is looking at the song while
+   tapping, not at a form. */
+.melo-sync-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 96;
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto minmax(0, 1fr) auto;
+  gap: 12px;
+  padding: 20px clamp(16px, 4vw, 48px) 24px;
+  background: rgba(8, 8, 10, 0.92);
+  backdrop-filter: blur(24px) saturate(140%);
+  animation: melo-sync-in 180ms var(--m-ease);
+}
+
+@keyframes melo-sync-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+.melo-sync-head {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.melo-sync-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--m-muted);
+}
+
+.melo-sync-clock {
+  margin-left: auto;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+  color: var(--m-muted);
+}
+
+.melo-sync-stage {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 10px;
+  min-height: 0;
+  text-align: center;
+}
+
+.melo-sync-next {
+  margin: 0;
+  font-size: clamp(22px, 3vw, 44px);
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  line-height: 1.2;
+}
+
+.melo-sync-after {
+  margin: 0;
+  font-size: clamp(14px, 1.5vw, 22px);
+  color: var(--m-faint);
+  line-height: 1.3;
+}
+
+.melo-sync-empty {
+  margin: 0;
+  color: var(--m-muted);
+  font-size: 14px;
+}
+
+.melo-sync-controls {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+}
+
+.melo-sync-tap {
+  min-width: 220px;
+  height: 46px;
+  font-size: 14px;
+}
+
+.melo-sync-list {
+  min-height: 0;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 8px 4px;
+  scrollbar-width: thin;
+}
+
+.melo-sync-row {
+  display: flex;
+  gap: 12px;
+  padding: 6px 10px;
+  border-radius: 10px;
+  font-size: 13px;
+  color: var(--m-faint);
+}
+
+.melo-sync-row.done {
+  color: var(--m-muted);
+}
+
+.melo-sync-row.current {
+  background: rgba(var(--m-accent) / 0.1);
+  color: var(--m-text);
+}
+
+.melo-sync-row-time {
+  min-width: 64px;
+  font-variant-numeric: tabular-nums;
+  color: var(--m-faint);
+}
+
+.melo-sync-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: 11.5px;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--m-faint);
+}
+
+/* ---------- rail drawer: playlists ---------- */
+
+.melo-drawer-list {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 4px 8px 12px;
+}
+
+.melo-drawer-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 9px 10px;
+  border-radius: 10px;
+  color: var(--m-muted);
+  font-size: 13px;
+  font-weight: 500;
+  text-align: left;
+  transition: background-color 160ms var(--m-ease), color 160ms var(--m-ease);
+}
+
+.melo-drawer-row:hover {
+  background: var(--m-surface-soft);
+  color: var(--m-text);
+}
+
+.melo-drawer-row-name {
+  flex: 1;
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.melo-drawer-row-count {
+  font-size: 11px;
+  color: var(--m-faint);
+  font-variant-numeric: tabular-nums;
+}
+
+.melo-drawer-empty {
+  margin: 10px 12px;
+  font-size: 12.5px;
+  line-height: 1.5;
+  color: var(--m-faint);
+}
+
+/* ---------- cache + update dialogs ---------- */
+
+.melo-cache-meters {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.melo-cache-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 8px 12px;
+  align-items: center;
+}
+
+.melo-cache-label {
+  grid-column: 1 / 2;
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: 12.5px;
+  color: var(--m-muted);
+}
+
+.melo-cache-label span:last-child {
+  color: var(--m-faint);
+  font-variant-numeric: tabular-nums;
+}
+
+.melo-cache-bar {
+  grid-column: 1 / 2;
+  height: 6px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.1);
+  overflow: hidden;
+}
+
+.melo-cache-bar i {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: rgb(var(--m-accent));
+  transition: width 220ms var(--m-ease);
+}
+
+.melo-cache-row .melo-pill {
+  grid-column: 2 / 3;
+  grid-row: 1 / 3;
+}
+
+.melo-update-facts {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0 0 14px;
+}
+
+.melo-update-facts div {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: 12.5px;
+}
+
+.melo-update-facts dt {
+  color: var(--m-faint);
+}
+
+.melo-update-facts dd {
+  margin: 0;
+  color: var(--m-text);
+  font-variant-numeric: tabular-nums;
+}
+
+.melo-update-notes {
+  margin: 0;
+  padding-left: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 12.5px;
+  line-height: 1.5;
+  color: var(--m-muted);
+}
+
+.melo-spin {
+  animation: melo-spin 900ms linear infinite;
+}
+
+@keyframes melo-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.melo-option.is-disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .melo-sync-overlay,
+  .melo-spin {
+    animation: none;
   }
 }

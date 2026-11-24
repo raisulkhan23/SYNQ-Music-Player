@@ -42,6 +42,23 @@ Rail extras: `btn-toggle-presets-drawer`, `btn-toggle-playlists-drawer` each ope
 `#rail-drawer` (`#presets-container`, `#playlists-list`), plus `btn-new-playlist` and
 `btn-close-rail-drawer`. Favorites, albums, local, history and queue carry count badges.
 
+### Presets drawer (`#presets-container`)
+
+`btn-toggle-presets-drawer` opens the rail drawer with melo's six shipped presets
+(Default, Speed up (orig pitch), Speed up, Slowed + reverb, Nightcore, Distortion)
+followed by the listener's saved ones. Each chip applies a full sound snapshot
+(speed, tape speed, pitch, reverb, distortion, output gain, echo, EQ) through the
+existing audio setters. The lit chip is remembered in `melo_active_preset` and
+clears for good once the sound moves off it. Saved presets are full snapshots in
+`devsize_custom_presets`; save, rename and delete use melo's `save-preset-modal`,
+`rename-preset-modal` and `delete-preset-modal` copy.
+
+Saved chips can be dragged into a new order. Only the saved ones move: the six
+shipped presets stay fixed at the head of the list. The reordered array is written
+back to `devsize_custom_presets` on release, so the order survives a reload.
+Assumption: the reference is a desktop app, so the drag is wired to mouse and pen
+pointers only — a touch drag would fight the drawer's own scrolling.
+
 ### Platform switch
 
 `button.platform-btn[data-platform]` — `youtube`, `ytmusic`, `soundcloud`; exactly one

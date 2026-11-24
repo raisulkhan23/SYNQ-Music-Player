@@ -17,6 +17,7 @@ import {
   Heart,
   Home,
   Keyboard,
+  Languages,
   ListMusic,
   ListPlus,
   Maximize2,
@@ -25,6 +26,7 @@ import {
   Music2,
   Pause,
   Pencil,
+  PenLine,
   Play,
   Plus,
   RefreshCw,
@@ -37,6 +39,7 @@ import {
   SkipBack,
   SkipForward,
   Sparkles,
+  Timer,
   Trash2,
   Volume2,
   VolumeX,
@@ -70,6 +73,7 @@ import {
 import { useTrackTitleMap, useTrackTitles } from "@/lib/trackTitles";
 import { useAudioSettingsStore } from "@/store/audioSettings";
 import {
+  ACTIVE_PRESET_KEY,
   MELO_DEFAULT_PRESETS,
   applyMeloPreset,
   createCustomPreset,
@@ -136,6 +140,13 @@ import {
 import { MeloAudioSheet, type MeloAudioTab } from "./MeloAudio";
 import { CompactMiniIcon, MeloMiniPlayer } from "./MeloMini";
 import { MeloTvKaraoke } from "./MeloTv";
+import { MELO_VERSION } from "./MeloSettings";
+import {
+  CustomLyricsDialog,
+  SyncLyricsOverlay,
+  TranslateLyricsDialog,
+} from "./MeloLyricEditor";
+import { CacheDialog, UpdateDialog } from "./MeloSystemDialogs";
 import {
   MeloSettingsSheet,
   type MeloBannerPrefs,
@@ -636,7 +647,14 @@ export default function MeloPreview() {
   // Melo's rail extras open a drawer over the pane instead of navigating.
   // The presets drawer is a full sound snapshot: the six presets melo ships
   // plus whatever the listener saved, applied through the audio store.
-  const [presetsOpen, setPresetsOpen] = useState(false);
+  // One drawer, two contents — the reference's #rail-drawer is shared by the
+  // presets and playlists toggles, so only one can be open at a time.
+  const [railDrawer, setRailDrawer] = useState<"presets" | "playlists" | null>(
+    null,
+  );
+  const presetsOpen = railDrawer === "presets";
+  const playlistsOpen = railDrawer === "playlists";
+  const playlistsButton = useRef<HTMLButtonElement | null>(null);
   const presetsButton = useRef<HTMLButtonElement | null>(null);
   const presetsDrawer = useRef<HTMLDivElement | null>(null);
   const presetsScroll = useRef<HTMLDivElement | null>(null);
@@ -646,7 +664,7 @@ export default function MeloPreview() {
   // match": saving a preset over the current sound lights the new chip only.
   const [activePresetId, setActivePresetId] = useState<string | null>(() => {
     try {
-      return window.localStorage.getItem("melo_active_preset") ?? "p_default";
+      return window.localStorage.getItem(ACTIVE_PRESET_KEY) ?? "p_default";
     } catch {
       return "p_default";
     }
@@ -658,6 +676,17 @@ export default function MeloPreview() {
     | null
   >(null);
   const [presetFade, setPresetFade] = useState({ top: false, bottom: false });
+  // Melo lets the listener reorder their own presets; the six shipped ones
+  // never move, so dragging is only wired to `.custom` chips below.
+  const [draggingPresetId, setDraggingPresetId] = useState<string | null>(null);
+  const presetDrag = useRef<{
+    id: string;
+    pointerId: number;
+    startX: number;
+    startY: number;
+    moved: boolean;
+  } | null>(null);
+  const presetClickGuard = useRef(0);
   // The URL owns the search term and the field only mirrors it. Typing writes
   // both at once, anything else that moves the URL (a rail press, Back/Forward,
   // a deep link) pulls the field along, so the box can never keep a query the
@@ -694,15 +723,16 @@ export default function MeloPreview() {
   // The drawer closes the way Melo's does: Escape, the close button, or a
   // press anywhere that is neither the drawer nor its rail trigger.
   useEffect(() => {
-    if (!presetsOpen) return;
+    if (!railDrawer) return;
     const onPointerDown = (event: PointerEvent) => {
       const target = event.target as Node;
       if (presetsDrawer.current?.contains(target)) return;
       if (presetsButton.current?.contains(target)) return;
-      setPresetsOpen(false);
+      if (playlistsButton.current?.contains(target)) return;
+      setRailDrawer(null);
     };
     const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape") setPresetsOpen(false);
+      if (event.key === "Escape") setRailDrawer(null);
     };
     document.addEventListener("pointerdown", onPointerDown);
     document.addEventListener("keydown", onKeyDown);
@@ -710,11 +740,18 @@ export default function MeloPreview() {
       document.removeEventListener("pointerdown", onPointerDown);
       document.removeEventListener("keydown", onKeyDown);
     };
-  }, [presetsOpen]);
+  }, [railDrawer]);
   const [lyricsMode, setLyricsMode] = useState<"word" | "line">("word");
   // The reference's #tvk-panel: a full-bleed surface over the shell, opened
   // from the right panel's btn-tv-karaoke.
   const [tvOpen, setTvOpen] = useState(false);
+  // The reference's three lyric actions on the right panel.
+  const [lyricEditorOpen, setLyricEditorOpen] = useState(false);
+  const [syncOpen, setSyncOpen] = useState(false);
+  const [translateOpen, setTranslateOpen] = useState(false);
+  // The reference's cache-modal and update-modal, both opened from Settings.
+  const [cacheOpen, setCacheOpen] = useState(false);
+  const [updateOpen, setUpdateOpen] = useState(false);
   // Melo's Audio button opens a sheet over the app rather than leaving the
   // page. The sheet is mounted per open, so it always starts on the tab that
   // asked for it and re-reads the engine's failure flag.
@@ -765,60 +802,44 @@ export default function MeloPreview() {
     () => [...MELO_DEFAULT_PRESETS, ...customPresets],
     [customPresets],
   );
-  const activePresetRef = useRef(activePresetId);
-  const allPresetsRef = useRef(allPresets);
-  useEffect(() => {
-    activePresetRef.current = activePresetId;
-  }, [activePresetId]);
-  useEffect(() => {
-    allPresetsRef.current = allPresets;
-  }, [allPresets]);
 
-  const rememberActivePreset = useCallback((id: string | null) => {
-    activePresetRef.current = id;
-    setActivePresetId(id);
+  // What the drawer actually lights: the remembered id while its sound still
+  // matches. The subscription below makes that clear permanent, so moving a
+  // slider back onto the old value does not relight the chip.
+  const activePreset = activePresetId
+    ? allPresets.find((entry) => entry.id === activePresetId)
+    : undefined;
+  const livePresetId =
+    activePreset && presetIsActive(activePreset, audio)
+      ? activePreset.id
+      : null;
+
+  useEffect(
+    () =>
+      useAudioSettingsStore.subscribe(() => {
+        const audio = useAudioSettingsStore.getState().audio;
+        setActivePresetId((id) => {
+          if (!id) return null;
+          const preset = allPresets.find((entry) => entry.id === id);
+          return preset && presetIsActive(preset, audio) ? id : null;
+        });
+      }),
+    [allPresets],
+  );
+
+  // The reference's remembered chip survives a reload via this key, and only
+  // ever stores an id that still describes the sound.
+  useEffect(() => {
     try {
-      if (id) window.localStorage.setItem("melo_active_preset", id);
-      else window.localStorage.removeItem("melo_active_preset");
+      if (livePresetId) {
+        window.localStorage.setItem(ACTIVE_PRESET_KEY, livePresetId);
+      } else {
+        window.localStorage.removeItem(ACTIVE_PRESET_KEY);
+      }
     } catch {
       /* storage blocked — the session keeps its active chip in memory */
     }
-  }, []);
-
-  // A slider moved off the active preset's values clears it, as melo's own
-  // listeners do. Applying a preset sets the new id after the setters run.
-  useEffect(() => {
-    const unsubscribe = useAudioSettingsStore.subscribe((state) => {
-      const id = activePresetRef.current;
-      if (!id) return;
-      const preset = allPresetsRef.current.find((entry) => entry.id === id);
-      if (!preset || !presetIsActive(preset, state.audio)) {
-        activePresetRef.current = null;
-        setActivePresetId(null);
-        try {
-          window.localStorage.removeItem("melo_active_preset");
-        } catch {
-          /* ignore */
-        }
-      }
-    });
-    return unsubscribe;
-  }, []);
-
-  // Storage can outlive the sound (persistence off, a hand-edited preset): an
-  // id whose values no longer match must not light a chip after a reload.
-  useEffect(() => {
-    const id = activePresetRef.current;
-    if (!id) return;
-    const preset = allPresets.find((entry) => entry.id === id);
-    if (
-      !preset ||
-      !presetIsActive(preset, useAudioSettingsStore.getState().audio)
-    ) {
-      activePresetRef.current = null;
-      setActivePresetId(null);
-    }
-  }, [allPresets]);
+  }, [livePresetId]);
 
   // melo fades the preset list's edges only while it is actually scrollable.
   const syncPresetFade = useCallback(() => {
@@ -844,11 +865,11 @@ export default function MeloPreview() {
         writeCustomPresets(next);
         return next;
       });
-      rememberActivePreset(preset.id);
+      setActivePresetId(preset.id);
       setPresetDialog(null);
       pushToast(`Preset "${preset.name}" saved`, "success");
     },
-    [pushToast, rememberActivePreset],
+    [pushToast],
   );
 
   const renamePreset = useCallback((id: string, name: string) => {
@@ -869,12 +890,90 @@ export default function MeloPreview() {
         writeCustomPresets(next);
         return next;
       });
-      if (activePresetRef.current === id) rememberActivePreset("p_default");
+      if (livePresetId === id) setActivePresetId("p_default");
       setPresetDialog(null);
       pushToast("Preset deleted", "info");
     },
-    [pushToast, rememberActivePreset],
+    [livePresetId, pushToast],
   );
+
+  // Reordering is pure state while the pointer moves; the order is written
+  // once on release, so a drag cannot spray storage writes.
+  const moveCustomPreset = useCallback(
+    (fromId: string, toId: string, place: "before" | "after") => {
+      setCustomPresets((list) => {
+        const from = list.findIndex((preset) => preset.id === fromId);
+        const to = list.findIndex((preset) => preset.id === toId);
+        if (from < 0 || to < 0 || from === to) return list;
+        const next = list.filter((preset) => preset.id !== fromId);
+        const anchor = next.findIndex((preset) => preset.id === toId);
+        next.splice(anchor + (place === "after" ? 1 : 0), 0, list[from]);
+        return next;
+      });
+    },
+    [],
+  );
+
+  const startPresetDrag = useCallback(
+    (event: React.PointerEvent<HTMLDivElement>, id: string) => {
+      // Mouse and pen only: a touch drag would fight the drawer's scrolling.
+      if (event.button !== 0 || event.pointerType === "touch") return;
+      if ((event.target as HTMLElement).closest(".melo-preset-action")) return;
+      presetDrag.current = {
+        id,
+        pointerId: event.pointerId,
+        startX: event.clientX,
+        startY: event.clientY,
+        moved: false,
+      };
+      try {
+        event.currentTarget.setPointerCapture(event.pointerId);
+      } catch {
+        /* synthetic or already-released pointer: tracking still works */
+      }
+    },
+    [],
+  );
+
+  const movePresetDrag = useCallback(
+    (event: React.PointerEvent<HTMLDivElement>) => {
+      const drag = presetDrag.current;
+      if (!drag || drag.pointerId !== event.pointerId) return;
+      if (!drag.moved) {
+        const dx = event.clientX - drag.startX;
+        const dy = event.clientY - drag.startY;
+        if (Math.hypot(dx, dy) < 4) return;
+        drag.moved = true;
+        setDraggingPresetId(drag.id);
+      }
+      const over = document
+        .elementFromPoint(event.clientX, event.clientY)
+        ?.closest<HTMLElement>(".melo-preset-chip.custom");
+      const overId = over?.dataset.presetId;
+      if (!overId || overId === drag.id) return;
+      const rect = over.getBoundingClientRect();
+      moveCustomPreset(
+        drag.id,
+        overId,
+        event.clientX > rect.left + rect.width / 2 ? "after" : "before",
+      );
+    },
+    [moveCustomPreset],
+  );
+
+  const endPresetDrag = useCallback((event: React.PointerEvent<HTMLDivElement>) => {
+    const drag = presetDrag.current;
+    if (!drag || drag.pointerId !== event.pointerId) return;
+    presetDrag.current = null;
+    setDraggingPresetId(null);
+    if (!drag.moved) return;
+    // The pointer-up that ends a drag must not also apply the preset.
+    presetClickGuard.current = performance.now() + 250;
+    setCustomPresets((list) => {
+      writeCustomPresets(list);
+      return list;
+    });
+  }, []);
 
   // Wallpapers picked in an earlier session are persisted as an IndexedDB
   // marker, not a URL, so the runtime slot has to be re-resolved on entry.
@@ -1830,9 +1929,28 @@ export default function MeloPreview() {
             aria-haspopup="dialog"
             aria-expanded={presetsOpen}
             aria-controls="melo-rail-drawer"
-            onClick={() => setPresetsOpen((open) => !open)}
+            onClick={() =>
+              setRailDrawer((open) => (open === "presets" ? null : "presets"))
+            }
           >
             <Sliders size={20} />
+          </button>
+          <button
+            ref={playlistsButton}
+            type="button"
+            className={`melo-rail-item${playlistsOpen ? " active" : ""}`}
+            title="Playlists"
+            aria-label="Playlists drawer"
+            aria-haspopup="dialog"
+            aria-expanded={playlistsOpen}
+            aria-controls="melo-rail-drawer"
+            onClick={() =>
+              setRailDrawer((open) =>
+                open === "playlists" ? null : "playlists",
+              )
+            }
+          >
+            <ListMusic size={20} />
           </button>
           <div className="melo-rail-spacer" />
           <button
@@ -1850,35 +1968,84 @@ export default function MeloPreview() {
         <div
           id="melo-rail-drawer"
           ref={presetsDrawer}
-          className={`melo-rail-drawer${presetsOpen ? " open" : ""}`}
+          className={`melo-rail-drawer${railDrawer ? " open" : ""}`}
           role="dialog"
-          aria-label="Audio presets"
-          aria-hidden={!presetsOpen}
-          inert={!presetsOpen}
+          aria-label={playlistsOpen ? "Playlists" : "Audio presets"}
+          aria-hidden={!railDrawer}
+          inert={!railDrawer}
         >
           <div className="melo-rail-drawer-head">
-            <span className="melo-rail-drawer-title">Presets</span>
+            <span className="melo-rail-drawer-title">
+              {playlistsOpen ? "Playlists" : "Presets"}
+            </span>
             <div className="melo-rail-drawer-actions">
-              <button
-                type="button"
-                className="melo-icon-btn"
-                title="Save preset"
-                aria-label="Save preset"
-                onClick={() => setPresetDialog({ mode: "save" })}
-              >
-                <Plus size={18} />
-              </button>
+              {playlistsOpen ? (
+                <button
+                  type="button"
+                  className="melo-icon-btn"
+                  title="New playlist"
+                  aria-label="New playlist"
+                  onClick={() =>
+                    setDialog({ kind: "playlist-name", mode: "create", initialName: "" })
+                  }
+                >
+                  <Plus size={18} />
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  className="melo-icon-btn"
+                  title="Save preset"
+                  aria-label="Save preset"
+                  onClick={() => setPresetDialog({ mode: "save" })}
+                >
+                  <Plus size={18} />
+                </button>
+              )}
               <button
                 type="button"
                 className="melo-icon-btn"
                 title="Close drawer"
                 aria-label="Close drawer"
-                onClick={() => setPresetsOpen(false)}
+                onClick={() => setRailDrawer(null)}
               >
                 <X size={18} />
               </button>
             </div>
           </div>
+
+          {playlistsOpen ? (
+            <div
+              className="melo-drawer-list"
+              id="playlists-list"
+              role="group"
+              aria-label="Playlists"
+            >
+              {(playlists ?? []).length === 0 ? (
+                <p className="melo-drawer-empty">
+                  No playlists yet. Use the plus button to make one.
+                </p>
+              ) : (
+                (playlists ?? []).map((playlist) => (
+                  <button
+                    key={playlist._id}
+                    type="button"
+                    className="melo-drawer-row"
+                    onClick={() => {
+                      setRailDrawer(null);
+                      openDetail({ kind: "playlist", id: playlist._id });
+                    }}
+                  >
+                    <ListMusic size={15} />
+                    <span className="melo-drawer-row-name">{playlist.name}</span>
+                    <span className="melo-drawer-row-count">
+                      {(playlist as { trackCount?: number }).trackCount ?? ""}
+                    </span>
+                  </button>
+                ))
+              )}
+            </div>
+          ) : (
 
           <div
             ref={presetsScroll}
@@ -1890,15 +2057,22 @@ export default function MeloPreview() {
             onScroll={syncPresetFade}
           >
             {allPresets.map((preset) => {
-              const active =
-                preset.id === activePresetId && presetIsActive(preset, audio);
+              const active = preset.id === livePresetId;
               const custom = preset.id.startsWith("custom_");
+              const dragging = draggingPresetId === preset.id;
               return (
                 <div
                   key={preset.id}
+                  data-preset-id={preset.id}
                   className={`melo-preset-chip${active ? " active" : ""}${
                     custom ? " custom" : ""
-                  }`}
+                  }${dragging ? " dragging" : ""}`}
+                  onPointerDown={
+                    custom ? (event) => startPresetDrag(event, preset.id) : undefined
+                  }
+                  onPointerMove={custom ? movePresetDrag : undefined}
+                  onPointerUp={custom ? endPresetDrag : undefined}
+                  onPointerCancel={custom ? endPresetDrag : undefined}
                 >
                   <button
                     type="button"
@@ -1906,8 +2080,9 @@ export default function MeloPreview() {
                     aria-pressed={active}
                     title={preset.name}
                     onClick={() => {
+                      if (performance.now() < presetClickGuard.current) return;
                       applyMeloPreset(preset);
-                      rememberActivePreset(preset.id);
+                      setActivePresetId(preset.id);
                     }}
                   >
                     <span className="melo-preset-name">{preset.name}</span>
@@ -1937,7 +2112,8 @@ export default function MeloPreview() {
                 </div>
               );
             })}
-          </div>
+            </div>
+          )}
         </div>
         </div>
 
@@ -2598,6 +2774,43 @@ export default function MeloPreview() {
             </button>
           </div>
 
+          {/* The reference's lyric actions, in its order: edit, sync, translate. */}
+          <div className="melo-lyric-actions" role="group" aria-label="Lyrics">
+            <button
+              type="button"
+              className="melo-lyric-action"
+              title="Edit lyrics"
+              aria-label="Edit lyrics"
+              disabled={!current}
+              onClick={() => setLyricEditorOpen(true)}
+            >
+              <PenLine size={14} />
+              <span>Edit</span>
+            </button>
+            <button
+              type="button"
+              className="melo-lyric-action"
+              title="Sync lyrics"
+              aria-label="Sync lyrics"
+              disabled={!current}
+              onClick={() => setSyncOpen(true)}
+            >
+              <Timer size={14} />
+              <span>Sync</span>
+            </button>
+            <button
+              type="button"
+              className="melo-lyric-action"
+              title="Translate lyrics"
+              aria-label="Translate lyrics"
+              disabled={!current}
+              onClick={() => setTranslateOpen(true)}
+            >
+              <Languages size={14} />
+              <span>Translate</span>
+            </button>
+          </div>
+
           {/* Lyric timing: the global offset is always reachable; a selected
               line adds its own nudge so a single wrong stamp is fixable. */}
           <div className="melo-lyric-sync" role="group" aria-label="Lyric timing">
@@ -3212,6 +3425,50 @@ export default function MeloPreview() {
         />
       ) : null}
 
+      {lyricEditorOpen ? (
+        <CustomLyricsDialog
+          open
+          onClose={() => setLyricEditorOpen(false)}
+          trackId={current?.id ?? null}
+          trackTitle={currentDisplayTitle}
+          seedLines={lines}
+          notify={pushToast}
+        />
+      ) : null}
+
+      {translateOpen ? (
+        <TranslateLyricsDialog
+          open
+          onClose={() => setTranslateOpen(false)}
+        />
+      ) : null}
+
+      {syncOpen ? (
+        <SyncLyricsOverlay
+          open
+          onClose={() => setSyncOpen(false)}
+          trackId={current?.id ?? null}
+          seedLines={lines}
+          notify={pushToast}
+        />
+      ) : null}
+
+      {cacheOpen ? (
+        <CacheDialog
+          open
+          onClose={() => setCacheOpen(false)}
+          notify={pushToast}
+        />
+      ) : null}
+
+      {updateOpen ? (
+        <UpdateDialog
+          open
+          onClose={() => setUpdateOpen(false)}
+          version={MELO_VERSION}
+        />
+      ) : null}
+
       {audioTab ? (
         <MeloAudioSheet
           initialTab={audioTab}
@@ -3225,6 +3482,8 @@ export default function MeloPreview() {
           initialCategory={settingsCategory}
           onClose={() => setSettingsCategory(null)}
           onOpenShortcuts={() => setDialog({ kind: "shortcuts" })}
+          onOpenCache={() => setCacheOpen(true)}
+          onOpenUpdate={() => setUpdateOpen(true)}
           notify={pushToast}
           bannerPrefs={bannerPrefs}
           onBannerPrefs={setBannerPrefs}

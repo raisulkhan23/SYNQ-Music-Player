@@ -9,6 +9,7 @@ import {
 import { api } from "@/convex/_generated/api";
 import type { WordLyricLine } from "@/lib/yrcParse";
 import { applyLineOffsets, lyricClock, useLyricSync } from "@/lib/lyricSync";
+import { useLyricOverrides } from "@/lib/meloLyricsOverride";
 
 /** One line of lyrics. `blank` marks a section break, not a word. */
 export interface TrackLyricLine {
@@ -109,6 +110,11 @@ export function useTrackLyrics(
   const offsetMs = useLyricSync((s) => s.offsetMs);
   const lineOffsets = useLyricSync((s) =>
     current ? s.lineOffsets[current.id] : undefined,
+  );
+  // A track with a custom or tap-synced lyric set uses it instead of whatever
+  // the providers returned — see `meloLyricsOverride`.
+  const override = useLyricOverrides((s) =>
+    current ? s.byTrack[current.id] : undefined,
   );
 
   const [lines, setLines] = useState<TrackLyricLine[] | null>(null);
@@ -271,17 +277,21 @@ export function useTrackLyrics(
   // corrected timings and a mid-song correction shifts the highlight rather
   // than only the row's label.
   const effectiveLines = useMemo<TrackLyricLine[] | null>(() => {
-    const base =
-      wordLines && wordLines.length > 0
+    const base = override
+      ? override.lines
+      : wordLines && wordLines.length > 0
         ? wordLines.map((line) => ({ t: line.t, text: line.text }))
         : lines;
     if (!base) return null;
     return applyLineOffsets(base, lineOffsets);
-  }, [wordLines, lines, lineOffsets]);
+  }, [override, wordLines, lines, lineOffsets]);
 
   // Word timings need the same per-line correction, or a nudged karaoke line
   // would fill in the old place while the highlight moved.
   const effectiveWordLines = useMemo<WordLyricLine[] | null>(() => {
+    // A custom set has no word timings, and mixing the two would show the
+    // provider's words over the listener's lines.
+    if (override) return null;
     if (!wordLines || wordLines.length === 0) return null;
     if (!lineOffsets || Object.keys(lineOffsets).length === 0) return wordLines;
     return wordLines.map((line, index) => {
@@ -298,7 +308,7 @@ export function useTrackLyrics(
         })),
       };
     });
-  }, [wordLines, lineOffsets]);
+  }, [override, wordLines, lineOffsets]);
 
   const lyricTime = lyricClock(currentTime, offsetMs);
 
@@ -369,8 +379,8 @@ export function useTrackLyrics(
 
   return {
     lines: effectiveLines,
-    synced,
-    loading,
+    synced: override ? override.synced : synced,
+    loading: override ? false : loading,
     activeIndex,
     activeLine,
     prevLine,

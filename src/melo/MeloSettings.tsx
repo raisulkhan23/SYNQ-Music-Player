@@ -15,7 +15,6 @@ import {
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 
-import { clearAllCachedLyrics } from "@/lib/lyricsCache";
 import { LYRICS_SOURCES, LYRICS_SOURCE_META } from "@/lib/lyricsSource";
 import {
   lyricTransitionMs,
@@ -313,12 +312,14 @@ const ACCENTS = [
   { id: "orange", label: "Orange", swatch: "rgb(251 146 60)" },
 ] as const;
 
-const MELO_VERSION = "1.0.1";
+export const MELO_VERSION = "1.0.1";
 
 export function MeloSettingsSheet({
   initialCategory,
   onClose,
   onOpenShortcuts,
+  onOpenCache,
+  onOpenUpdate,
   notify,
   bannerPrefs,
   onBannerPrefs,
@@ -331,6 +332,8 @@ export function MeloSettingsSheet({
   initialCategory: MeloSettingsCategory;
   onClose: () => void;
   onOpenShortcuts: () => void;
+  onOpenCache: () => void;
+  onOpenUpdate: () => void;
   notify: (text: string, tone?: MeloTone) => void;
   bannerPrefs: MeloBannerPrefs;
   onBannerPrefs: (patch: Partial<MeloBannerPrefs>) => void;
@@ -344,7 +347,6 @@ export function MeloSettingsSheet({
   const [category, setCategory] = useState(initialCategory);
   const paneRef = useRef<HTMLDivElement>(null);
   const fileRef = useRef<HTMLInputElement>(null);
-  const [clearing, setClearing] = useState(false);
 
   const themeMode = usePlayerStore((s) => s.themeMode);
   const setThemeMode = usePlayerStore((s) => s.setThemeMode);
@@ -404,18 +406,6 @@ export function MeloSettingsSheet({
       notify("Diagnostics copied to the clipboard", "success");
     } catch {
       notify("The browser blocked clipboard access", "error");
-    }
-  };
-
-  const clearCache = async () => {
-    setClearing(true);
-    try {
-      await clearAllCachedLyrics();
-      notify("Cached lyrics cleared", "success");
-    } catch {
-      notify("Could not clear the lyrics cache", "error");
-    } finally {
-      setClearing(false);
     }
   };
 
@@ -1096,16 +1086,14 @@ export function MeloSettingsSheet({
     <Group>
       <Row
         label="Clear cache"
-        hint="Temporary web and partial data — clears cached lyrics"
-        disabled={clearing}
+        hint="Cached lyrics, web cache and local site data, with their real sizes"
       >
         <button
           type="button"
           className="melo-pill"
-          onClick={() => void clearCache()}
-          disabled={clearing}
+          onClick={onOpenCache}
         >
-          {clearing ? "Clearing…" : "Clear"}
+          Open
         </button>
       </Row>
       <Row label="Required tools" hint="yt-dlp and ffmpeg" disabled>
@@ -1301,7 +1289,11 @@ export function MeloSettingsSheet({
               <span>Version {MELO_VERSION} · updates ship with the app</span>
             </div>
           </div>
-          <button type="button" className="melo-pill" disabled>
+          <button
+            type="button"
+            className="melo-pill"
+            onClick={onOpenUpdate}
+          >
             Check for updates
           </button>
         </div>

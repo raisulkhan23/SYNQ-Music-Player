@@ -36,6 +36,9 @@ export type MeloPreset = {
  * that still matches the current sound is lit again after a reload. */
 export const CUSTOM_PRESETS_KEY = "devsize_custom_presets";
 
+/** The id of the lit chip, as melo stores it. */
+export const ACTIVE_PRESET_KEY = "melo_active_preset";
+
 const ZERO_BANDS = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0];
 
 const zeroSettings = (
@@ -180,6 +183,19 @@ export function snapshotAudioSettings(
 const EQ_BAND_INDEX_MID = 4;
 
 /**
+ * The ten band targets a preset asks for. SYNQ has one mid band where melo's
+ * snapshot keeps a 3-band mid next to the ten bands, so a non-zero mid rides
+ * on the 500 Hz band. Both applying and matching use this one mapping.
+ */
+export function presetEqBands(settings: MeloPresetSettings): number[] {
+  return settings.eqBands.map((value, index) =>
+    index === EQ_BAND_INDEX_MID && settings.eq.mid !== 0
+      ? settings.eq.mid
+      : value,
+  );
+}
+
+/**
  * Applies a preset through the store's own setters. Speed and tape speed are
  * mutually exclusive in SYNQ (melo's model keeps both), so the preset picks
  * whichever one it moves and leaves the other at 1.00x.
@@ -196,48 +212,34 @@ export function applyMeloPreset(preset: MeloPreset): void {
     store.setSpeed(settings.speed);
   }
 
-  const current = store.audio;
-  if (settings.pitch !== current.pitch) store.setPitch(settings.pitch);
-  if (settings.reverb !== current.reverb) store.setReverb(settings.reverb);
-  if (settings.distortion !== current.distortion) {
-    store.setDistortion(settings.distortion);
-  }
-  if (settings.echo !== current.echo) store.setEcho(settings.echo);
-  const volumeGain = Math.round(settings.volume * 100);
-  if (volumeGain !== current.volumeGain) store.setVolumeGain(volumeGain);
+  store.setPitch(settings.pitch);
+  store.setReverb(settings.reverb);
+  store.setDistortion(settings.distortion);
+  store.setEcho(settings.echo);
+  store.setVolumeGain(Math.round(settings.volume * 100));
 
-  // SYNQ's EQ has one mid band; melo's 3-band mid rides on the 500 Hz one.
-  const targetBands = settings.eqBands.map((value, index) =>
-    index === EQ_BAND_INDEX_MID && settings.eq.mid !== 0
-      ? settings.eq.mid
-      : value,
-  );
-  const bandsFlat = targetBands.every((value) => value === 0);
-  const shipped = bandsFlat
+  const bands = presetEqBands(settings);
+  // A flat band set that lands on one of SYNQ's shipped shelf curves keeps the
+  // EQ panel's own label instead of reading "Custom" for an untouched curve.
+  const shipped = bands.every((value) => value === 0)
     ? EQ_PRESETS.find(
         (candidate) =>
           candidate.bass === settings.eq.low &&
           candidate.treble === settings.eq.high,
       )
     : undefined;
-
+  const before = store.audio;
   if (shipped) {
-    // A preset that lands on one of the shipped shelf curves keeps the EQ
-    // panel's own label instead of reading "Custom" for an untouched curve.
-    if (current.eqPreset !== shipped.id) store.setEqPreset(shipped.id);
-    if (current.eqBands.some((value) => value !== 0)) store.resetEqBands();
+    store.setEqPreset(shipped.id);
+    if (before.eqBands.some((value) => value !== 0)) store.resetEqBands();
     return;
   }
 
-  targetBands.forEach((value, index) => {
-    if (useAudioSettingsStore.getState().audio.eqBands[index] !== value) {
-      store.setEqBand(index, value);
-    }
+  bands.forEach((value, index) => {
+    if (before.eqBands[index] !== value) store.setEqBand(index, value);
   });
-  if (settings.eq.low !== store.audio.eqBass) store.setEqBass(settings.eq.low);
-  if (settings.eq.high !== store.audio.eqTreble) {
-    store.setEqTreble(settings.eq.high);
-  }
+  store.setEqBass(settings.eq.low);
+  store.setEqTreble(settings.eq.high);
 }
 
 const nearly = (a: number, b: number): boolean => Math.abs(a - b) < 1e-6;
@@ -251,7 +253,13 @@ export function presetIsActive(
 ): boolean {
   const current = snapshotAudioSettings(audio);
   const target = preset.settings;
+  const bands = presetEqBands(target);
+  const shelvesMatch =
+    nearly(current.eq.low, target.eq.low) &&
+    nearly(current.eq.mid, target.eq.mid) &&
+    nearly(current.eq.high, target.eq.high);
   return (
+    shelvesMatch &&
     nearly(current.speed, target.speed) &&
     nearly(current.speedPitch, target.speedPitch) &&
     nearly(current.pitch, target.pitch) &&
@@ -259,17 +267,8 @@ export function presetIsActive(
     nearly(current.distortion, target.distortion) &&
     nearly(current.volume, target.volume) &&
     nearly(current.echo, target.echo) &&
-    nearly(current.eq.low, target.eq.low) &&
-    nearly(current.eq.mid, target.eq.mid) &&
-    nearly(current.eq.high, target.eq.high) &&
-    target.eqBands.length === 10 &&
-    target.eqBands.every((value, index) =>
-      nearly(
-        current.eqBands[index] ?? 0,
-        index === EQ_BAND_INDEX_MID && target.eq.mid !== 0
-          ? target.eq.mid
-          : value,
-      ),
+    bands.every((value, index) =>
+      nearly(current.eqBands[index] ?? 0, value),
     )
   );
 }

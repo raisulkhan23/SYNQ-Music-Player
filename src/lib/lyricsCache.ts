@@ -188,6 +188,30 @@ export async function readCachedLyrics(
   return result ?? null;
 }
 
+/**
+ * How much the lyric cache actually holds, for the reference's Clear-cache
+ * modal: the number of cached tracks and their approximate byte size (JSON of
+ * the records, which is what they cost in storage terms).
+ */
+export async function lyricCacheStats(): Promise<{
+  count: number;
+  bytes: number;
+}> {
+  const rows = await withStore<Record<string, unknown>[]>("readonly", (store) =>
+    store.getAll(),
+  );
+  if (!rows || rows.length === 0) return { count: 0, bytes: 0 };
+  let bytes = 0;
+  for (const row of rows) {
+    try {
+      bytes += JSON.stringify(row).length;
+    } catch {
+      /* unreadable record: it costs nothing we can account for */
+    }
+  }
+  return { count: rows.length, bytes };
+}
+
 export async function clearCachedLyrics(trackId: string): Promise<void> {
   if (!trackId) return;
   await withStore("readwrite", (store) => store.delete(trackId));
