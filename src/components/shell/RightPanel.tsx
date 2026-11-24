@@ -16,6 +16,7 @@ import { useTrackLyrics } from "@/components/player/useTrackLyrics";
 import { wordFill } from "@/lib/yrcParse";
 import {
   formatOffset,
+  gradientStops,
   LYRIC_OFFSET_STEP_MS,
   useLyricSync,
 } from "@/lib/lyricSync";
@@ -214,6 +215,7 @@ function RightPanelLyrics({
   wordMode: boolean;
 }) {
   const seek = usePlayerStore((s) => s.seek);
+  const tightness = useLyricSync((s) => s.tuning.tightness);
   const containerRef = useRef<HTMLDivElement>(null);
   const hasCentredRef = useRef(false);
 
@@ -279,13 +281,14 @@ function RightPanelLyrics({
                 <span className="whitespace-pre-wrap">
                   {lyrics.wordLines[i].words.map((word, w) => {
                     const fill = wordFill(word, lyrics.time);
+                    const wipe = gradientStops(fill, tightness);
                     return (
                       <span
                         key={`${word.t0}-${w}`}
                         style={
                           fill > 0 && fill < 1
                             ? {
-                                backgroundImage: `linear-gradient(90deg, rgb(var(--tint)) 0 ${Math.round(fill * 100)}%, currentColor ${Math.round(fill * 100)}% 100%)`,
+                                backgroundImage: `linear-gradient(90deg, rgb(var(--tint)) 0 ${wipe.from}%, currentColor ${wipe.to}% 100%)`,
                                 WebkitBackgroundClip: "text",
                                 backgroundClip: "text",
                                 color: "transparent",

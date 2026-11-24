@@ -23,6 +23,7 @@ win.localStorage.clear();
 const titles = await import("../src/lib/trackTitles.ts");
 const sync = await import("../src/lib/lyricSync.ts");
 const formats = await import("../src/lib/downloadFormats.ts");
+const customCss = await import("../src/lib/meloCustomCss.ts");
 
 beforeAll(() => {
   win.localStorage.clear();
@@ -124,6 +125,61 @@ describe("lyric timing", () => {
     sync.useLyricSync.getState().resetLines("yt:abc");
     const cleared = JSON.parse(win.localStorage.getItem("synq.lyricLineOffsets"));
     expect(cleared["yt:abc"]).toBeUndefined();
+  });
+});
+
+describe("lyric tuning", () => {
+  test("speed maps to a real transition duration and clamps", () => {
+    expect(sync.lyricTransitionMs(15)).toBe(280);
+    expect(sync.lyricTransitionMs(5)).toBe(440);
+    expect(sync.lyricTransitionMs(25)).toBe(120);
+    expect(sync.lyricTransitionMs(999)).toBe(120);
+  });
+
+  test("tighter gradient means a narrower wipe band", () => {
+    // 24 is a hard edge, 14 leaves a 10% band, 2 is the widest smear.
+    expect(sync.gradientStops(0.5, 24)).toEqual({ from: 50, to: 50 });
+    expect(sync.gradientStops(0.5, 14)).toEqual({ from: 40, to: 60 });
+    expect(sync.gradientStops(0, 2)).toEqual({ from: 0, to: 22 });
+    expect(sync.gradientStops(1, 2)).toEqual({ from: 78, to: 100 });
+    expect(sync.gradientStops(-1, 24)).toEqual({ from: 0, to: 0 });
+  });
+
+  test("tuning is clamped and persisted", () => {
+    sync.useLyricSync.getState().setTuning({ speed: 99, tightness: 99 });
+    expect(sync.useLyricSync.getState().tuning).toEqual({
+      speed: 25,
+      tightness: 24,
+    });
+    const stored = JSON.parse(localStorage.getItem("synq.lyricTuning"));
+    expect(stored).toEqual({ speed: 25, tightness: 24 });
+  });
+});
+
+describe("custom css", () => {
+  test("a closing style tag cannot break out of the sheet", () => {
+    expect(customCss.normalizeCustomCss("a{}</style><script>")).toBe(
+      "a{}<\\/style><script>",
+    );
+  });
+
+  test("applies, updates and removes the stylesheet", () => {
+    customCss.applyCustomCss(".melo-panel{--x:1}");
+    const el = document.getElementById(customCss.customCssStyleId());
+    expect(el?.textContent).toBe(".melo-panel{--x:1}");
+    // Re-applying keeps ONE slot rather than stacking sheets.
+    customCss.applyCustomCss("body{--y:2}");
+    expect(document.querySelectorAll("#melo-custom-css")).toHaveLength(1);
+    expect(el?.textContent).toBe("body{--y:2}");
+    customCss.applyCustomCss("   ");
+    expect(document.getElementById(customCss.customCssStyleId())).toBeNull();
+  });
+
+  test("persists only non-empty css", () => {
+    customCss.writeCustomCss(".a{}");
+    expect(localStorage.getItem("melo.customCss")).toBe(".a{}");
+    customCss.writeCustomCss("");
+    expect(localStorage.getItem("melo.customCss")).toBeNull();
   });
 });
 

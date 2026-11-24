@@ -57,9 +57,16 @@ import { useTrackLyrics } from "@/components/player/useTrackLyrics";
 import { wordFill } from "@/lib/yrcParse";
 import {
   formatOffset,
+  gradientStops,
+  lyricTransitionMs,
   LYRIC_OFFSET_STEP_MS,
   useLyricSync,
 } from "@/lib/lyricSync";
+import {
+  applyCustomCss,
+  readCustomCss,
+  writeCustomCss,
+} from "@/lib/meloCustomCss";
 import { useTrackTitleMap, useTrackTitles } from "@/lib/trackTitles";
 import { useAudioSettingsStore } from "@/store/audioSettings";
 import {
@@ -925,6 +932,19 @@ export default function MeloPreview() {
     containerRef: lyricsContainerRef,
   } = useTrackLyrics(true, panelOpen || miniLyricsOn);
   const lyricOffsetMs = useLyricSync((s) => s.offsetMs);
+  const lyricTuning = useLyricSync((s) => s.tuning);
+  const lyricTightness = lyricTuning.tightness;
+  const [customCss, setCustomCss] = useState(readCustomCss);
+  const updateCustomCss = useCallback((next: string) => {
+    setCustomCss(next);
+    writeCustomCss(next);
+  }, []);
+
+  // One owner for the injected sheet: it is applied on mount (restoring the
+  // saved text) and on every edit, and removed when the text is emptied.
+  useEffect(() => {
+    applyCustomCss(customCss);
+  }, [customCss]);
   const nudgeLyricOffset = useLyricSync((s) => s.nudgeOffset);
   const resetLyricOffset = useLyricSync((s) => s.resetOffset);
   const nudgeLine = useLyricSync((s) => s.nudgeLine);
@@ -2673,6 +2693,11 @@ export default function MeloPreview() {
             className="melo-lyrics"
             id="lyrics-container"
             ref={lyricsContainerRef}
+            style={
+              {
+                "--m-lyric-dur": `${lyricTransitionMs(lyricTuning.speed)}ms`,
+              } as CSSProperties
+            }
           >
             {!currentTrack ? null : lyricsLoading ? (
               <p style={{ color: "var(--m-faint)", fontSize: 13 }}>
@@ -2698,6 +2723,7 @@ export default function MeloPreview() {
                     {line.words.map((word, w) => {
                       const fill = wordFill(word, lyricsTime);
                       const sung = fill >= 1;
+                      const wipe = gradientStops(fill, lyricTightness);
                       return (
                         <span
                           key={`${word.t0}-${w}`}
@@ -2706,11 +2732,7 @@ export default function MeloPreview() {
                               ? { color: "rgb(var(--m-accent))" }
                               : fill > 0
                                 ? {
-                                    backgroundImage: `linear-gradient(90deg, rgb(var(--m-accent)) 0 ${Math.round(
-                                      fill * 100,
-                                    )}%, currentColor ${Math.round(
-                                      fill * 100,
-                                    )}% 100%)`,
+                                    backgroundImage: `linear-gradient(90deg, rgb(var(--m-accent)) 0 ${wipe.from}%, currentColor ${wipe.to}% 100%)`,
                                     WebkitBackgroundClip: "text",
                                     backgroundClip: "text",
                                     color: "transparent",
@@ -3187,6 +3209,8 @@ export default function MeloPreview() {
           wallpaper={wallpaper}
           onChooseWallpaper={(file) => void chooseWallpaper(file)}
           onClearWallpaper={clearWallpaper}
+          customCss={customCss}
+          onCustomCss={updateCustomCss}
         />
       ) : null}
 

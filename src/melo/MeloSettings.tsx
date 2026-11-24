@@ -17,6 +17,15 @@ import type { LucideIcon } from "lucide-react";
 
 import { clearAllCachedLyrics } from "@/lib/lyricsCache";
 import { LYRICS_SOURCES, LYRICS_SOURCE_META } from "@/lib/lyricsSource";
+import {
+  lyricTransitionMs,
+  LYRIC_SPEED_MAX,
+  LYRIC_SPEED_MIN,
+  LYRIC_TIGHTNESS_MAX,
+  LYRIC_TIGHTNESS_MIN,
+  useLyricSync,
+} from "@/lib/lyricSync";
+import { MAX_CUSTOM_CSS } from "@/lib/meloCustomCss";
 import { useShellStore } from "@/lib/shell";
 import { usePlayerStore } from "@/store/player";
 import { MeloModal, type MeloTone } from "./MeloModal";
@@ -311,6 +320,8 @@ export function MeloSettingsSheet({
   wallpaper,
   onChooseWallpaper,
   onClearWallpaper,
+  customCss,
+  onCustomCss,
 }: {
   initialCategory: MeloSettingsCategory;
   onClose: () => void;
@@ -321,6 +332,9 @@ export function MeloSettingsSheet({
   wallpaper: string | null;
   onChooseWallpaper: (file: File) => void;
   onClearWallpaper: () => void;
+  /** The custom stylesheet text, and its one writer. */
+  customCss: string;
+  onCustomCss: (css: string) => void;
 }) {
   const [category, setCategory] = useState(initialCategory);
   const paneRef = useRef<HTMLDivElement>(null);
@@ -341,6 +355,8 @@ export function MeloSettingsSheet({
   const setCrossfade = usePlayerStore((s) => s.setCrossfade);
   const lyricsSource = usePlayerStore((s) => s.lyricsSource);
   const setLyricsSource = usePlayerStore((s) => s.setLyricsSource);
+  const lyricTuning = useLyricSync((s) => s.tuning);
+  const setLyricTuning = useLyricSync((s) => s.setTuning);
   const discordPresence = usePlayerStore((s) => s.discordPresence);
   const toggleDiscordPresence = usePlayerStore((s) => s.toggleDiscordPresence);
   const animationLevel = usePlayerStore((s) => s.animationLevel);
@@ -937,13 +953,15 @@ export function MeloSettingsSheet({
       </Row>
       <RangeRow
         label="Lyrics animation speed"
-        value={15}
-        min={5}
-        max={25}
+        hint={`Line transitions take ${lyricTransitionMs(lyricTuning.speed)} ms`}
+        value={lyricTuning.speed}
+        min={LYRIC_SPEED_MIN}
+        max={LYRIC_SPEED_MAX}
         step={1}
         format={(value) => `${value}`}
-        disabled
+        onChange={(value) => setLyricTuning({ speed: value })}
       />
+
       <Row
         label="Lyrics source"
         hint={LYRICS_SOURCE_META[lyricsSource].description}
@@ -976,12 +994,13 @@ export function MeloSettingsSheet({
       </Row>
       <RangeRow
         label="Gradient tightness"
-        value={8}
-        min={2}
-        max={24}
+        hint="Higher is a sharper word-fill edge. The lowest values smear."
+        value={lyricTuning.tightness}
+        min={LYRIC_TIGHTNESS_MIN}
+        max={LYRIC_TIGHTNESS_MAX}
         step={2}
         format={(value) => `${value}`}
-        disabled
+        onChange={(value) => setLyricTuning({ tightness: value })}
       />
     </Group>
   );
@@ -1277,22 +1296,41 @@ export function MeloSettingsSheet({
   const customThemesSection = (
     <>
       <div className="melo-set-intro">
-        <p>Add a .css file to restyle melo.</p>
+        <p>Restyle melo with your own CSS.</p>
         <p>
-          Tip: melo sets its color variables from JavaScript, so a theme must use
-          !important to override them (for example{" "}
-          <code>--md-sys-color-primary: #ff4081 !important</code>).
+          Melo loads .css files from a themes folder; a browser tab has no such
+          folder, so the sheet lives here instead. It is applied live and kept
+          on this device — nothing is evaluated.
         </p>
-        <p>Ctrl+Shift+R turns every custom theme and CSS off if something breaks.</p>
+        <p>
+          Melo sets its colour variables from JavaScript, so a theme must use
+          !important to override them (for example{" "}
+          <code>--m-accent: 255 64 129 !important</code>).
+        </p>
       </div>
+      <textarea
+        className="melo-css-editor"
+        aria-label="Custom CSS"
+        spellCheck={false}
+        value={customCss}
+        maxLength={MAX_CUSTOM_CSS}
+        onChange={(event) => onCustomCss(event.target.value)}
+        placeholder={".melo-panel {\n  --m-radius-xl: 24px;\n}"}
+      />
       <div className="melo-set-toolbar">
-        <button type="button" className="melo-pill primary" disabled>
-          Add
+        <span className="melo-set-note" aria-live="polite">
+          {customCss.trim()
+            ? `Applied · ${customCss.length} / ${MAX_CUSTOM_CSS} characters`
+            : "No custom CSS. Anything you type applies immediately."}
+        </span>
+        <button
+          type="button"
+          className="melo-pill"
+          disabled={customCss.length === 0}
+          onClick={() => onCustomCss("")}
+        >
+          Clear
         </button>
-        <span className="melo-set-note">{UNAVAILABLE}</span>
-      </div>
-      <div className="melo-set-empty">
-        No themes yet. Click Add and choose a .css file.
       </div>
     </>
   );

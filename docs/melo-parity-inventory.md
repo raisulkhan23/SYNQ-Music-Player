@@ -243,10 +243,14 @@ parity was not audited** — no device session was available.
    pipelines are internal, a translator is not.
 3. ~~**Lyric timing controls**~~ — DONE on `redesign/melo-reference`: a global
    ±5 s offset in 250 ms steps (applied to the lyric clock, so the highlight,
-   karaoke fill and auto-scroll all move) plus per-line nudges persisted per
-   track and mirrored into the lyric cache record. The speed/ease/gradient
-   tightness controls are still NOT implemented.
-4. **Custom CSS editor** — sandboxed into a `<style>` element, no eval.
+   karaoke fill and auto-scroll all move), per-line nudges persisted per track
+   and mirrored into the lyric cache record, plus Melo's lyrics-animation
+   speed (line-transition duration) and gradient tightness (karaoke wipe band)
+   in Tracks settings. "Ease" as a separate curve is not exposed.
+4. ~~**Custom CSS editor**~~ — DONE: Custom themes is a live textarea applied
+   through a single `<style id="melo-custom-css">` element, persisted in
+   `melo.customCss`, with a Clear action and `</style` neutralised. Melo's
+   file-based theme folder and Ctrl+Shift+R kill switch are not replicated.
 5. ~~**Download format selector**~~ — DONE as the honest half: the download
    dialog offers the original file (naming the real container when the
    provider serves exactly one) and lists every other container as

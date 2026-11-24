@@ -969,7 +969,8 @@
   font-weight: 600;
   line-height: 1.35;
   color: var(--m-faint);
-  transition: color 220ms var(--m-ease), transform 220ms var(--m-ease);
+  transition: color var(--m-lyric-dur, 220ms) var(--m-ease),
+    transform var(--m-lyric-dur, 220ms) var(--m-ease);
   transform-origin: left center;
 }
 
@@ -1742,6 +1743,32 @@
   background: #c8443f;
   border-color: transparent;
   color: #fff;
+}
+
+.melo-css-editor {
+  width: 100%;
+  min-height: 220px;
+  margin: 4px 0 12px;
+  padding: 12px 14px;
+  border-radius: var(--m-radius-sm);
+  border: 1px solid var(--m-line-soft);
+  background: rgba(0, 0, 0, 0.28);
+  color: var(--m-text);
+  font-family: var(--m-font-mono, ui-monospace, SFMono-Regular, Menlo, monospace);
+  font-size: 12.5px;
+  line-height: 1.6;
+  resize: vertical;
+  tab-size: 2;
+  transition: border-color 160ms var(--m-ease);
+}
+
+.melo-css-editor:focus {
+  outline: none;
+  border-color: rgb(var(--m-accent));
+}
+
+.melo-css-editor::placeholder {
+  color: var(--m-faint);
 }
 
 .melo-input {

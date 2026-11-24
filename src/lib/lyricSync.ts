@@ -20,9 +20,52 @@ import { cacheLyrics } from "@/lib/lyricsCache";
 
 const OFFSET_KEY = "synq.lyricOffsetMs";
 const LINE_KEY = "synq.lyricLineOffsets";
+const TUNING_KEY = "synq.lyricTuning";
 
 export const LYRIC_OFFSET_STEP_MS = 250;
 export const LYRIC_OFFSET_LIMIT_MS = 5000;
+
+/** Melo's lyrics-speed range, and the transition it maps to. */
+export const LYRIC_SPEED_MIN = 5;
+export const LYRIC_SPEED_MAX = 25;
+export const LYRIC_SPEED_DEFAULT = 15;
+/** Melo's gradient-tightness range: higher is a sharper karaoke edge. */
+export const LYRIC_TIGHTNESS_MIN = 2;
+export const LYRIC_TIGHTNESS_MAX = 24;
+export const LYRIC_TIGHTNESS_DEFAULT = 8;
+
+/**
+ * Higher speed = shorter line transition. 15 (Melo's default) lands on 280 ms,
+ * inside the 150-300 ms band a UI transition should live in.
+ */
+export function lyricTransitionMs(speed: number): number {
+  const value = Math.min(
+    LYRIC_SPEED_MAX,
+    Math.max(LYRIC_SPEED_MIN, Math.round(speed)),
+  );
+  return Math.round(520 - value * 16);
+}
+
+/**
+ * The two stops of the karaoke wipe for a word at `fill` (0..1).
+ * Tightness 24 is a hard edge; 2 is the widest, softest wipe.
+ */
+export function gradientStops(
+  fill: number,
+  tightness: number,
+): { from: number; to: number } {
+  const clamped = Math.max(0, Math.min(1, fill));
+  const value = Math.max(
+    LYRIC_TIGHTNESS_MIN,
+    Math.min(LYRIC_TIGHTNESS_MAX, tightness),
+  );
+  const spread = ((LYRIC_TIGHTNESS_MAX - value) / 100) * 100;
+  const percent = clamped * 100;
+  return {
+    from: Math.max(0, Math.round(percent - spread)),
+    to: Math.min(100, Math.round(percent + spread)),
+  };
+}
 
 export type LineOffsets = Record<number, number>;
 
@@ -66,8 +109,53 @@ export function applyLineOffsets<T extends { t: number }>(
   });
 }
 
+export interface LyricTuning {
+  /** Melo's lyrics-animation speed (5-25). */
+  speed: number;
+  /** Melo's gradient tightness (2-24); higher is a sharper wipe edge. */
+  tightness: number;
+}
+
+function readTuning(): LyricTuning {
+  try {
+    const raw = localStorage.getItem(TUNING_KEY);
+    if (raw) {
+      const parsed = JSON.parse(raw) as Partial<LyricTuning>;
+      const speed = Number(parsed.speed);
+      const tightness = Number(parsed.tightness);
+      return {
+        speed: Number.isFinite(speed)
+          ? Math.min(LYRIC_SPEED_MAX, Math.max(LYRIC_SPEED_MIN, Math.round(speed)))
+          : LYRIC_SPEED_DEFAULT,
+        tightness: Number.isFinite(tightness)
+          ? Math.min(
+              LYRIC_TIGHTNESS_MAX,
+              Math.max(LYRIC_TIGHTNESS_MIN, Math.round(tightness)),
+            )
+          : LYRIC_TIGHTNESS_DEFAULT,
+      };
+    }
+  } catch {
+    /* storage unavailable */
+  }
+  return {
+    speed: LYRIC_SPEED_DEFAULT,
+    tightness: LYRIC_TIGHTNESS_DEFAULT,
+  };
+}
+
+function writeTuning(tuning: LyricTuning): void {
+  try {
+    localStorage.setItem(TUNING_KEY, JSON.stringify(tuning));
+  } catch {
+    /* storage unavailable */
+  }
+}
+
 interface LyricSyncState {
   offsetMs: number;
+  tuning: LyricTuning;
+  setTuning: (patch: Partial<LyricTuning>) => void;
   /** trackId -> line index -> seconds. */
   lineOffsets: Record<string, LineOffsets>;
   setOffsetMs: (value: number) => void;
@@ -133,6 +221,25 @@ function writeLineOffsets(all: Record<string, LineOffsets>): void {
 
 export const useLyricSync = create<LyricSyncState>()((set, get) => ({
   offsetMs: readOffset(),
+  tuning: readTuning(),
+  setTuning: (patch) => {
+    const current = get().tuning;
+    const speed = Number.isFinite(patch.speed)
+      ? Math.min(
+          LYRIC_SPEED_MAX,
+          Math.max(LYRIC_SPEED_MIN, Math.round(patch.speed as number)),
+        )
+      : current.speed;
+    const tightness = Number.isFinite(patch.tightness)
+      ? Math.min(
+          LYRIC_TIGHTNESS_MAX,
+          Math.max(LYRIC_TIGHTNESS_MIN, Math.round(patch.tightness as number)),
+        )
+      : current.tightness;
+    const tuning = { speed, tightness };
+    set({ tuning });
+    writeTuning(tuning);
+  },
   lineOffsets: readLineOffsets(),
   setOffsetMs: (value) => {
     const offsetMs = clampOffsetMs(value);

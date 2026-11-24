@@ -69,16 +69,14 @@ import {
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useTrackTitleMap } from "@/lib/trackTitles";
+import { gradientStops, useLyricSync } from "@/lib/lyricSync";
 import { copyText } from "@/lib/clipboard";
 import { buildTrackShareUrl } from "@/lib/shareLink";
 import { formatRemaining, useSleepCountdown } from "@/lib/sleepTimer";
 import {
   IMAGE_WALLPAPER_MARKER,
   LIVE_WALLPAPER_MARKER,
-  listWallpaperFiles,
-  wallpaperMarker,
 } from "@/lib/wallpaperStorage";
-import { RAW_WALLPAPER_KEY } from "@/store/player";
 
 const SLEEP_OPTIONS: { label: string; value: number | "end" | "queue" }[] = [
   { label: "5 minutes", value: 5 },
@@ -210,6 +208,7 @@ function LyricsPanel({
       ? localCover.url
       : current?.coverUrl;
   const seek = usePlayerStore((s) => s.seek);
+  const tightness = useLyricSync((s) => s.tuning.tightness);
   // The karaoke fill follows the lyric clock (playhead + the user's offset),
   // so a correction shifts the fill together with the highlight.
 
@@ -379,6 +378,7 @@ function LyricsPanel({
                       {wordLines[i].words.map((word, w) => {
                         const fill = wordFill(word, time);
                         const sung = fill >= 1;
+                        const wipe = gradientStops(fill, tightness);
                         return (
                           <span
                             key={`${word.t0}-${w}`}
@@ -387,11 +387,7 @@ function LyricsPanel({
                                 ? undefined
                                 : fill > 0
                                   ? {
-                                      backgroundImage: `linear-gradient(90deg, rgb(var(--tint)) 0 ${Math.round(
-                                        fill * 100,
-                                      )}%, currentColor ${Math.round(
-                                        fill * 100,
-                                      )}% 100%)`,
+                                      backgroundImage: `linear-gradient(90deg, rgb(var(--tint)) 0 ${wipe.from}%, currentColor ${wipe.to}% 100%)`,
                                       WebkitBackgroundClip: "text",
                                       backgroundClip: "text",
                                       color: "transparent",
