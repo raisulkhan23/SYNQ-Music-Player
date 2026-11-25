@@ -21,6 +21,11 @@ const net = require("node:net");
 
 const OP_HANDSHAKE = 0;
 const OP_FRAME = 1;
+const OP_CLOSE = 2;
+const OP_PING = 3;
+const OP_PONG = 4;
+/** Discord's close code for a client id it does not recognise. */
+const CLOSE_INVALID_CLIENT_ID = 4000;
 
 /** Discord's limit for `details` / `state` strings. */
 const MAX_FIELD = 128;
@@ -143,8 +148,13 @@ function createPresence({
     }
   }
 
+  // Set when Discord rejects the handshake. Retrying an invalid client id can
+  // never succeed, so it silences the reconnect loop instead of hammering the
+  // pipe every few seconds.
+  let fatal = false;
+
   function scheduleRetry() {
-    if (destroyed || retries >= MAX_RETRIES) return;
+    if (destroyed || fatal || retries >= MAX_RETRIES) return;
     retries += 1;
     retryTimer = setTimeout(() => {
       retryTimer = null;
@@ -170,7 +180,7 @@ function createPresence({
   }
 
   function dial() {
-    if (destroyed || !enabled || connecting || socket) return;
+    if (destroyed || fatal || !enabled || connecting || socket) return;
     connecting = true;
     const paths = pipeCandidates(platform, env);
 
@@ -216,9 +226,61 @@ function createPresence({
         candidate.once("close", () => {
           if (socket !== candidate) return;
           socket = null;
-          if (destroyed || !pending) return;
+          if (destroyed || fatal || !pending) return;
           retries = 0;
           scheduleRetry();
+        });
+        // A connected socket that errors (Discord quitting mid-write) has no
+        // other error listener once `onError` is removed above, and an
+        // unhandled "error" event would crash the whole main process. The
+        // close handler above owns the reconnect, so this only drains it.
+        candidate.on("error", () => {
+          try {
+            candidate.destroy();
+          } catch {
+            /* already gone */
+          }
+        });
+        // Discord sends PING frames and closes a silent connection; it also
+        // reports a rejected handshake as a CLOSE frame (e.g. 4000 invalid
+        // client id). Parse frames so the first is answered and the second is
+        // reported instead of looking like a working-but-empty session.
+        let incoming = Buffer.alloc(0);
+        candidate.on("data", (chunk) => {
+          incoming = Buffer.concat([incoming, chunk]);
+          while (incoming.length >= 8) {
+            const op = incoming.readUInt32LE(0);
+            const length = incoming.readUInt32LE(4);
+            if (incoming.length < 8 + length) break;
+            const body = incoming.subarray(8, 8 + length).toString("utf8");
+            incoming = incoming.subarray(8 + length);
+            if (op === OP_PING) {
+              try {
+                candidate.write(encodeFrame(OP_PONG, {}));
+              } catch {
+                /* the socket died between the read and the pong */
+              }
+              continue;
+            }
+            if (op !== OP_CLOSE) continue;
+            let reason = null;
+            try {
+              reason = JSON.parse(body);
+            } catch {
+              /* a close frame without JSON still means closed */
+            }
+            const code = reason && typeof reason.code === "number" ? reason.code : 0;
+            if (code === CLOSE_INVALID_CLIENT_ID) fatal = true;
+            warnOnce(
+              `Discord Rich Presence closed${reason && reason.message ? `: ${reason.message}` : ""}`,
+            );
+            try {
+              candidate.destroy();
+            } catch {
+              /* already gone */
+            }
+            return;
+          }
         });
         if (pending) send(pending);
       }
@@ -233,7 +295,7 @@ function createPresence({
     isEnabled: () => enabled,
     /** Publish (or clear, with null) the current activity. */
     update(activity) {
-      if (!enabled || destroyed) return false;
+      if (!enabled || destroyed || fatal) return false;
       pending = activity ?? null;
       if (socket) send(pending);
       else dial();

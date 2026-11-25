@@ -172,6 +172,61 @@ describe("discord presence — renderer contract", () => {
   });
 });
 
+describe("discord presence — socket frames", () => {
+  const fakeSocket = () => {
+    const { EventEmitter } = require("node:events");
+    const socket = new EventEmitter();
+    socket.writes = [];
+    socket.write = (buffer) => {
+      socket.writes.push(buffer);
+      return true;
+    };
+    socket.destroy = () => {};
+    return socket;
+  };
+
+  const open = (socket) => {
+    const client = presence.createPresence({
+      clientId: "123456789012345678",
+      connect: () => socket,
+      logger: { warn() {} },
+    });
+    client.update({ details: "x" });
+    socket.emit("connect");
+    return client;
+  };
+
+  test("a ping is answered with a pong so Discord keeps the pipe open", () => {
+    const socket = fakeSocket();
+    const client = open(socket);
+    socket.writes = [];
+    socket.emit("data", presence.encodeFrame(3, {}));
+    const pong = socket.writes.find((frame) => frame.readUInt32LE(0) === 4);
+    expect(pong).toBeDefined();
+    client.destroy();
+  });
+
+  test("an invalid client id is reported and stops the reconnect loop", () => {
+    const socket = fakeSocket();
+    const warnings = [];
+    const client = presence.createPresence({
+      clientId: "000000000000000000",
+      connect: () => socket,
+      logger: { warn: (message) => warnings.push(message) },
+    });
+    client.update({ details: "x" });
+    socket.emit("connect");
+    socket.emit(
+      "data",
+      presence.encodeFrame(2, { code: 4000, message: "Invalid Client ID" }),
+    );
+    expect(warnings.join(" ")).toContain("Invalid Client ID");
+    // A bad id can never succeed, so update() must stop pretending otherwise.
+    expect(client.update({ details: "y" })).toBe(false);
+    client.destroy();
+  });
+});
+
 describe("discord presence — the socket is replaceable", () => {
   test("a closed pipe is dropped so presence can come back", () => {
     // Discord quitting closes the pipe. Keeping the dead socket meant every

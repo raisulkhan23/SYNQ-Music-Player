@@ -209,8 +209,12 @@ describe("browser-only features stay off inside the shell", () => {
   });
 
   test("the install prompt reports 'unavailable' rather than offering itself", () => {
-    expect(pwa).toMatch(/if \(input\.desktop\) return "unavailable";/);
+    // Desktop and the packaged Android/iOS shells both carry the app already.
+    expect(pwa).toMatch(
+      /if \(input\.desktop \|\| input\.native\) return "unavailable";/,
+    );
     expect(pwa).toMatch(/desktop: isDesktopShell\(\)/);
+    expect(pwa).toMatch(/native: isNativeShell\(\)/);
   });
 
   test("the bridge is typed for the renderer", () => {

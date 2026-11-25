@@ -3,6 +3,7 @@ import { useAction } from "convex/react";
 import { toast } from "sonner";
 import {
   AlertTriangle,
+  ArrowRight,
   Check,
   Download,
   HardDriveDownload,
@@ -36,6 +37,36 @@ import {
   usePlayerStore,
 } from "@/store/player";
 import { cn } from "@/lib/utils";
+import { publicAsset } from "@/lib/publicAsset";
+
+/** The stable asset name the release workflow publishes. */
+const WINDOWS_INSTALLER_URL =
+  "https://github.com/raisulkhan23/synqmusic/releases/latest/download/synq-windows-setup.exe";
+
+type AppOs = "windows" | "android" | "ios" | "mac" | "linux" | "other";
+
+/** The device the visitor is on, so the matching build can be called out. */
+function detectAppOs(): AppOs {
+  if (typeof navigator === "undefined") return "other";
+  const ua = navigator.userAgent || "";
+  const platform =
+    (
+      navigator as Navigator & { userAgentData?: { platform?: string } }
+    ).userAgentData?.platform ||
+    navigator.platform ||
+    "";
+  if (/Android/i.test(ua)) return "android";
+  if (
+    /iPhone|iPad|iPod/i.test(ua) ||
+    (/Mac/i.test(platform) && navigator.maxTouchPoints > 1)
+  ) {
+    return "ios";
+  }
+  if (/Win/i.test(platform) || /Windows/i.test(ua)) return "windows";
+  if (/Mac/i.test(platform) || /Macintosh/i.test(ua)) return "mac";
+  if (/Linux/i.test(platform) || /Linux/i.test(ua)) return "linux";
+  return "other";
+}
 
 const STATUS_LABEL: Record<NativeDownloadRecord["status"], string> = {
   queued: "Waiting",
@@ -154,6 +185,25 @@ export default function DownloadHub() {
   );
 
   if (!isNative) {
+    const appOs = detectAppOs();
+    const apps = [
+      {
+        id: "windows" as const,
+        title: "Windows",
+        detail: "NSIS installer, x64. ~110 MB.",
+        href: WINDOWS_INSTALLER_URL,
+        action: "Download .exe",
+        icon: Download,
+      },
+      {
+        id: "android" as const,
+        title: "Android",
+        detail: "APK, ~5.5 MB. Sideload it on your phone.",
+        href: publicAsset("installers/synq-android.apk"),
+        action: "Download .apk",
+        icon: Smartphone,
+      },
+    ];
     return (
       <div className="flex max-w-3xl flex-col gap-6">
         <header className="flex flex-col gap-2">
@@ -161,24 +211,60 @@ export default function DownloadHub() {
             Downloads
           </h1>
           <p className="text-sm text-muted-foreground">
-            Offline music is part of the installed SYNQ apps.
+            Offline music lives in the SYNQ apps. Get the one for this device.
           </p>
         </header>
-        <section className="rounded-2xl border border-white/[0.08] bg-white/[0.03] px-6 py-8">
-          <Smartphone className="size-8 text-[rgb(var(--tint))]" />
-          <h2 className="mt-4 font-display text-lg font-semibold">
-            Downloads live in the SYNQ apps
+        <section className="flex flex-col gap-3">
+          <h2 className="text-[11px] font-semibold tracking-widest text-muted-foreground uppercase">
+            Get the app
           </h2>
-          <p className="mt-2 max-w-prose text-sm leading-6 text-muted-foreground">
-            The website and browser installations stream only. To keep music on
-            the device, install the Android application or the Windows desktop
-            application. Downloads there are stored by the app and remain
-            playable without a connection.
-          </p>
-          <p className="mt-4 text-xs text-muted-foreground/70">
-            No download control is active in this browser session.
-          </p>
+          <div className="grid gap-3 sm:grid-cols-2">
+            {apps.map(({ id, title, detail, href, action, icon: Icon }) => {
+              const forThisDevice = appOs === id;
+              return (
+                <a
+                  key={id}
+                  href={href}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className={cn(
+                    "group flex flex-col gap-3 rounded-2xl border p-5 transition-ui hover:-translate-y-0.5",
+                    forThisDevice
+                      ? "border-[rgb(var(--tint)_/_0.45)] bg-[rgb(var(--tint)_/_0.06)]"
+                      : "border-white/[0.08] bg-white/[0.03] hover:border-white/[0.16]",
+                  )}
+                >
+                  <span className="flex items-center justify-between">
+                    <span className="flex size-10 items-center justify-center rounded-xl bg-white/[0.06] text-[rgb(var(--tint))]">
+                      <Icon className="size-5" />
+                    </span>
+                    {forThisDevice ? (
+                      <span className="rounded-full border border-[rgb(var(--tint)_/_0.35)] px-2 py-0.5 text-[10px] font-semibold tracking-wider text-[rgb(var(--tint))] uppercase">
+                        For this device
+                      </span>
+                    ) : null}
+                  </span>
+                  <span>
+                    <span className="font-display text-lg font-semibold">
+                      {title}
+                    </span>
+                    <span className="mt-1 block text-sm leading-6 text-muted-foreground">
+                      {detail}
+                    </span>
+                  </span>
+                  <span className="mt-auto flex items-center gap-1 text-sm font-semibold text-[rgb(var(--tint))]">
+                    {action}{" "}
+                    <ArrowRight className="size-4 transition-transform [@media(hover:hover)]:group-hover:translate-x-1" />
+                  </span>
+                </a>
+              );
+            })}
+          </div>
         </section>
+        <p className="text-xs leading-5 text-muted-foreground/70">
+          The website and browser installs stream only. Downloads in the native
+          apps are stored by the app and stay playable without a connection.
+        </p>
       </div>
     );
   }

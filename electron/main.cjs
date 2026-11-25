@@ -42,6 +42,16 @@ const {
   NativeDownloadStore,
   handleMediaRequest,
 } = require("./downloads.cjs");
+const env = require("./env.cjs");
+
+// Read SYNQ_* keys from .env.local / .env before anything asks for one. This
+// is how a developer supplies SYNQ_DISCORD_CLIENT_ID without setting a system
+// environment variable; a real environment value still wins.
+env.loadEnv([
+  path.join(__dirname, ".."),
+  process.resourcesPath,
+  process.cwd(),
+]);
 
 /** Where the Vite build lands. Packaged builds carry it inside app.asar. */
 const DIST = path.join(__dirname, "..", "dist");
