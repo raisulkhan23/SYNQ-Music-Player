@@ -2387,7 +2387,9 @@ export function soundIsOnAudioElement(): boolean {
   return audioElementIsSource(usePlayerStore.getState().current);
 }
 
-function audioElementIsSource(t: Playable | null | undefined): boolean {
+export function audioElementIsSource(
+  t: Playable | null | undefined,
+): boolean {
   if (!t) return false;
   return (
     t.audioUrl === "stream" ||

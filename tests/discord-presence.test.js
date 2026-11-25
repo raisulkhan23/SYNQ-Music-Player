@@ -64,6 +64,11 @@ describe("discord presence — activity payload", () => {
       large_text: TRACK.title,
     });
     expect(activity.instance).toBe(false);
+    // A track is listened to, not played, and the card carries the site CTA.
+    expect(activity.type).toBe(2);
+    expect(activity.buttons).toEqual([
+      { label: "Open SynqMusic", url: "https://synqmusic.pages.dev" },
+    ]);
   });
 
   test("a paused track carries no timestamps", () => {

@@ -27,6 +27,11 @@ const OP_PONG = 4;
 /** Discord's close code for a client id it does not recognise. */
 const CLOSE_INVALID_CLIENT_ID = 4000;
 
+/** Where the Rich Presence button sends listeners. */
+const PRESENCE_BUTTON_URL = "https://synqmusic.pages.dev";
+/** RPC activity types: 0 Playing, 2 Listening, 3 Watching, 5 Competing. */
+const ACTIVITY_LISTENING = 2;
+
 /** Discord's limit for `details` / `state` strings. */
 const MAX_FIELD = 128;
 /** How many pipe numbers to probe before giving up (Discord uses 0..9). */
@@ -96,7 +101,12 @@ function buildActivity(track, now = Date.now()) {
     ? Math.max(0, track.durationMs)
     : 0;
 
-  const activity = { details, instance: false };
+  const activity = {
+    type: ACTIVITY_LISTENING,
+    details,
+    buttons: [{ label: "Open SynqMusic", url: PRESENCE_BUTTON_URL }],
+    instance: false,
+  };
   if (state) activity.state = state;
 
   if (track.isPlaying && durationMs > 0) {

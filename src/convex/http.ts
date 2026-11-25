@@ -37,6 +37,7 @@ const STREAM_PROXY = httpAction(async (ctx, request) => {
     host === "odycdn.com" ||
     host.endsWith(".odycdn.com") ||
     host.startsWith("piped-proxy.") ||
+    host.startsWith("proxy.piped.") ||
     host === "sndcdn.com" ||
     host.endsWith(".sndcdn.com") ||
     host === "soundcloud.cloud" ||

@@ -21,7 +21,7 @@ import {
 } from "@/lib/mediaSession";
 import { formatRemaining, useSleepCountdown } from "@/lib/sleepTimer";
 import { formatSkipped } from "@/lib/introTrim";
-import { usePlayerStore } from "@/store/player";
+import { audioElementIsSource, usePlayerStore } from "@/store/player";
 import {
   Heart,
   House,
@@ -467,7 +467,12 @@ export function PlayerBar({ compact = false }: { compact?: boolean }) {
     // First failure for this track: try to rescue the SAME song through the
     // resolved direct stream (the proxy path) — this covers videos that are
     // embed-restricted or region-blocked in the iframe but still streamable.
-    if (!track.audioUrl) {
+    //
+    // Deck ownership, not the mere presence of `audioUrl`, decides this. Every
+    // normal YouTube track carries `https://youtu.be/<id>` in that field as a
+    // label, so the old `!track.audioUrl` check skipped the rescue for every
+    // real song and went straight to re-searching for another upload.
+    if (!audioElementIsSource(track)) {
       rescueExhausted.current = true;
       toast.loading(`Finding a way to play "${track.title}"…`, {
         id: "yt-fallback",
