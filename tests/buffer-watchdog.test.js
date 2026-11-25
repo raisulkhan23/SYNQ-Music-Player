@@ -58,7 +58,7 @@ describe("the buffering watchdog", () => {
     // The reload must be gated on the element having NOTHING — the only state
     // in which discarding progress can possibly help.
     expect(body).toMatch(
-      /audio\.readyState === HTMLMediaElement\.HAVE_NOTHING/,
+      /if \(audio\.readyState === HTMLMediaElement\.HAVE_NOTHING\) \{\s*audio\.load\(\)/,
     );
     // And `load()` must not be reachable from anywhere else in the watchdog.
     const loads = body.match(/audio\.load\(\)/g) ?? [];

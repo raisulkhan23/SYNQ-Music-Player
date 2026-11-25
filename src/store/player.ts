@@ -3398,10 +3398,7 @@ function armAudioBufferWatchdog(audio: HTMLAudioElement): void {
     // "buffering" indefinitely and never recovered. Reload ONLY when nothing
     // at all has arrived (HAVE_NOTHING); otherwise keep the partial buffer and
     // simply re-issue `play()`.
-    if (
-      audio.readyState === HTMLMediaElement.HAVE_NOTHING &&
-      !(videoId && ytEngine.getLoadedVideoId() !== videoId)
-    ) {
+    if (audio.readyState === HTMLMediaElement.HAVE_NOTHING) {
       audio.load();
       if (resumeAt > 0) {
         const restorePosition = () => {
@@ -3655,17 +3652,13 @@ function wireYoutubeEngine() {
             .catch(() => {
               /* the store's own error path will surface a failed reload */
             });
-          // Returned early, so the playing flag has to be set here too. Leaving
-          // it untouched made the miniplayer keep showing a paused transport
-          // for the whole reload.
-          usePlayerStore.setState({ isPlaying: true, isBuffering: false });
-          const t0 = usePlayerStore.getState().current;
-          if (t0) syncMediaSession(t0, true);
-          return;
         }
+        // Set the playing flag once, whether or not the engine had to be
+        // re-pointed above. Leaving it untouched made the miniplayer keep
+        // showing a paused transport for the whole reload.
         usePlayerStore.setState({ isPlaying: true, isBuffering: false });
-        const t1 = usePlayerStore.getState().current;
-        if (t1) syncMediaSession(t1, true);
+        const t = usePlayerStore.getState().current;
+        if (t) syncMediaSession(t, true);
       } else if (state === 2) {
         usePlayerStore.setState({ isPlaying: false, isBuffering: false });
         const t2 = usePlayerStore.getState().current;
@@ -4728,14 +4721,15 @@ export const usePlayerStore = create<PlayerStore>()((set, get) => {
         if (enginePlaying) {
           ytEngine.pause();
           syncMediaSession(s.current, false);
-        } else if (ytEngine.getLoadedVideoId() === s.current.youtubeId) {
-          // Already has this video — resume in place so the position survives.
-          ytEngine.resume();
-          syncMediaSession(s.current, true);
         } else {
-          void ytEngine
-            .play(s.current.youtubeId, { volume: s.volume, muted: s.muted })
-            .catch(() => undefined);
+          if (ytEngine.getLoadedVideoId() === s.current.youtubeId) {
+            // Already has this video — resume in place so the position survives.
+            ytEngine.resume();
+          } else {
+            void ytEngine
+              .play(s.current.youtubeId, { volume: s.volume, muted: s.muted })
+              .catch(() => undefined);
+          }
           syncMediaSession(s.current, true);
         }
         return;

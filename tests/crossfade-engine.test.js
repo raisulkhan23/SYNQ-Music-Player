@@ -133,7 +133,7 @@ describe("RC2 — the crossfade engine has to be reachable at all", () => {
   });
 
   test("the deck engine branch is the one that loads", () => {
-    expect(playerCode).toMatch(/if \(wantDeckEngine && .*track\.youtubeId\) \{/);
+    expect(playerCode).toMatch(/if \(wantDeckEngine && deckHasStream && track\.youtubeId\) \{/);
   });
 });
 

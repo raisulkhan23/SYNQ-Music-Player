@@ -889,12 +889,14 @@ describe("the What's New section tells the truth", () => {
     expect(landing).toMatch(/Lyrics that keep up/);
     expect(landing).toMatch(/Mixes that mix/);
     expect(landing).toMatch(/Roughly 10× faster lookups/);
+    expect(landing).toMatch(/Melo, rebuilt/);
+    expect(landing).toMatch(/Plays on when the screen goes dark/);
     expect(landing).toMatch(/Downloads that are actually downloadable/);
     const cards = landing.slice(
       landing.indexOf("const whatsNewCards = ["),
       landing.indexOf("const fadeUp = {"),
     );
-    expect(cards.match(/\n    icon: /g) ?? []).toHaveLength(5);
+    expect(cards.match(/\n    icon: /g) ?? []).toHaveLength(7);
   });
 
   test("it sells features, not bug fixes", () => {
