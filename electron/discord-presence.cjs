@@ -254,6 +254,12 @@ function createPresence({
             if (incoming.length < 8 + length) break;
             const body = incoming.subarray(8, 8 + length).toString("utf8");
             incoming = incoming.subarray(8 + length);
+            let parsed = null;
+            try {
+              parsed = JSON.parse(body);
+            } catch {
+              /* a close frame without JSON still means closed */
+            }
             if (op === OP_PING) {
               try {
                 candidate.write(encodeFrame(OP_PONG, {}));
@@ -262,17 +268,31 @@ function createPresence({
               }
               continue;
             }
-            if (op !== OP_CLOSE) continue;
-            let reason = null;
-            try {
-              reason = JSON.parse(body);
-            } catch {
-              /* a close frame without JSON still means closed */
+            if (op === OP_FRAME) {
+              if (parsed && parsed.evt === "READY") {
+                try {
+                  logger.log?.("[SYNQ] Discord Rich Presence connected");
+                } catch {
+                  /* logging must never break playback */
+                }
+              } else if (
+                parsed &&
+                parsed.cmd === "SET_ACTIVITY" &&
+                parsed.data &&
+                parsed.data.message
+              ) {
+                warnOnce(
+                  `Discord Rich Presence update rejected: ${parsed.data.message}`,
+                );
+              }
+              continue;
             }
-            const code = reason && typeof reason.code === "number" ? reason.code : 0;
+            if (op !== OP_CLOSE) continue;
+            const code =
+              parsed && typeof parsed.code === "number" ? parsed.code : 0;
             if (code === CLOSE_INVALID_CLIENT_ID) fatal = true;
             warnOnce(
-              `Discord Rich Presence closed${reason && reason.message ? `: ${reason.message}` : ""}`,
+              `Discord Rich Presence closed${parsed && parsed.message ? `: ${parsed.message}` : ""}`,
             );
             try {
               candidate.destroy();
