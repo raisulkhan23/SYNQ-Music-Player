@@ -46,8 +46,15 @@ describe("downloads are native-only", () => {
 
   test("the UI gates controls on the native bridge, not a viewport", () => {
     const menu = readFileSync("src/components/tracks/useTrackActions.tsx", "utf8");
+    // The gate moved into the module the menu and the playbar share, so the
+    // bar's Download button cannot be gated differently from the menu's.
+    const files = readFileSync(
+      "src/components/tracks/useTrackFileActions.ts",
+      "utf8",
+    );
     const hub = readFileSync("src/pages/DownloadHub.tsx", "utf8");
-    expect(menu).toContain("nativeDownloadsSupported()");
+    expect(files).toContain("nativeDownloadsSupported()");
+    expect(menu).toContain("useTrackFileActions(");
     expect(hub).toContain("platform !== \"web\"");
     expect(hub).not.toContain("createObjectURL");
     expect(hub).not.toContain("opfsSupported");

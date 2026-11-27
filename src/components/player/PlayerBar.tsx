@@ -5,6 +5,7 @@ import { api } from "@/convex/_generated/api";
 import "./meloPlayer.css";
 import { SeekBar } from "@/components/player/SeekBar";
 import { TransportControls } from "@/components/player/TransportControls";
+import { PlaybarActions } from "@/components/player/PlaybarActions";
 import { VolumeControl } from "@/components/player/VolumeControl";
 import { AudioSettingsPanel } from "@/components/player/AudioSettingsPanel";
 import { ShortcutsDialog } from "@/components/player/ShortcutsDialog";
@@ -23,7 +24,6 @@ import { formatRemaining, useSleepCountdown } from "@/lib/sleepTimer";
 import { formatSkipped } from "@/lib/introTrim";
 import { audioElementIsSource, usePlayerStore } from "@/store/player";
 import {
-  Heart,
   House,
   Keyboard,
   ListMusic,
@@ -319,7 +319,6 @@ export function PlayerBar({ compact = false }: { compact?: boolean }) {
   const isBuffering = usePlayerStore((s) => s.isBuffering);
   const currentTime = usePlayerStore((s) => s.currentTime);
   const duration = usePlayerStore((s) => s.duration);
-  const liked = usePlayerStore((s) => s.liked);
   // null ⇒ the track has no usable artist, so the name renders as plain text.
   const artistQuery = useMemo(
     () => artistSearchQuery(current?.artistName, current?.title),
@@ -328,11 +327,9 @@ export function PlayerBar({ compact = false }: { compact?: boolean }) {
   // Animated like heart — declared with the other hooks so the hook order
   // never changes (it used to live after an early return, which broke React's
   // rules of hooks and could crash the player bar).
-  const [likePulse, setLikePulse] = useState(false);
   // The Audio panel (melo's audio customization card) — open state lives
   // here because the trigger button sits in the bar's right cluster.
   const [audioPanelOpen, setAudioPanelOpen] = useState(false);
-  const toggleLike = usePlayerStore((s) => s.toggleLike);
   const queueOpen = usePlayerStore((s) => s.queueOpen);
   const setQueueOpen = usePlayerStore((s) => s.setQueueOpen);
   const setFullscreen = usePlayerStore((s) => s.setFullscreen);
@@ -698,7 +695,6 @@ export function PlayerBar({ compact = false }: { compact?: boolean }) {
 
   if (!current) return <ReadingSessionNav />;
 
-  const isLiked = liked[current.id] !== undefined;
   const rawDuration = duration || current.duration;
   const playbackDuration =
     Number.isFinite(rawDuration) && rawDuration > 0 ? rawDuration : 0;
@@ -829,28 +825,7 @@ export function PlayerBar({ compact = false }: { compact?: boolean }) {
                 )}
               </p>
             </div>
-            <button
-              type="button"
-              aria-label={
-                isLiked ? "Remove from liked songs" : "Add to liked songs"
-              }
-              title={isLiked ? "Remove from Liked songs" : "Add to Liked songs"}
-              data-on={isLiked ? "true" : undefined}
-              onClick={() => {
-                toggleLike(current.id);
-                setLikePulse(true);
-                setTimeout(() => setLikePulse(false), 400);
-              }}
-              className="melo-bar-heart"
-            >
-              <Heart
-                className={cn(
-                  "size-[18px] transition-transform duration-200",
-                  isLiked && "scale-110 fill-current",
-                  likePulse && "animate-ping-once",
-                )}
-              />
-            </button>
+            <PlaybarActions />
           </div>
 
           <div className="melo-bar-center">

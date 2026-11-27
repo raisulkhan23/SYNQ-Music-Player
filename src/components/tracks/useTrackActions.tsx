@@ -1,5 +1,4 @@
 import { useMemo, useState } from "react";
-import { useNavigate } from "react-router";
 import { toast } from "sonner";
 import { useMutation } from "convex/react";
 import { api } from "@/convex/_generated/api";
@@ -14,20 +13,11 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { buildTrackShareUrl } from "@/lib/shareLink";
-import { copyText } from "@/lib/clipboard";
 import { toPlayableYoutube } from "@/lib/playable";
-import { downloadAvailability, downloadTargetId } from "@/lib/downloadAuth";
-import {
-  requestAuthorizedDownload,
-  requestStreamDownload,
-} from "@/lib/authorizedDownload";
-import { youTubeVideoId } from "@/lib/localStream";
-import { nativeDownloadsSupported } from "@/lib/nativeDownloads";
-import { useAction } from "convex/react";
 import { cleanArtistName, cleanTrackTitle, type YtItem } from "@/lib/youtube";
 import { usePlayerStore } from "@/store/player";
 import { useTrackTitleMap } from "@/lib/trackTitles";
+import { useTrackFileActions } from "@/components/tracks/useTrackFileActions";
 import { RenameTrackDialog } from "@/components/tracks/RenameTrackDialog";
 import {
   Download,
@@ -257,63 +247,20 @@ export function TrackActionsMenu({
   contentClassName?: string;
 }) {
   const actions = useTrackActions(item, source);
-  const navigate = useNavigate();
-  const authorizeDownload = useAction(api.downloads.authorizeDownload);
   const { title } = actions;
-  /**
-   * Whether this track can be saved at all.
-   *
-   * A playable audioUrl is not permission to make a copy: almost everything
-   * SYNQ plays is a stream it may only PLAY. The Download action is therefore
-   * rendered only for tracks from an authorized source, and the server
-   * independently re-checks that flag on every request.
-   */
-  // The website/PWA never receives a Download affordance. The platform check
-  // is the runtime native bridge; it is not a viewport or user-agent guess.
-  const availability = nativeDownloadsSupported()
-    ? downloadAvailability(item.id, item.jamendoId)
-    : null;
-  // A plain YouTube track carries no distribution grant, so it is saved with
-  // the listener's own local yt-dlp rather than a provider download API. It is
-  // still a real Download action on the desktop app.
-  const streamable =
-    nativeDownloadsSupported() && youTubeVideoId(item.id) !== null;
-
-  /**
-   * One Download action, two ways to get the file.
-   *
-   * A track from a granting provider (Jamendo, SoundCloud) asks the server for
-   * the licensed file; a plain YouTube track is saved with the listener's own
-   * yt-dlp. Both produce the same native queue record, so the outcome, the
-   * toast and the trip to the download hub are written once.
-   */
-  const startDownload = async () => {
-    const result = availability?.allowed
-      ? await requestAuthorizedDownload(
-          authorizeDownload,
-          downloadTargetId(item.id, item.jamendoId) ?? item.id,
-          // The copy is stored under the PLAYABLE's id (the YouTube upload
-          // offline playback looks up), while authorization is granted for the
-          // licensed Jamendo release.
-          item.jamendoId ? { storageKey: item.id } : undefined,
-        )
-      : await requestStreamDownload({
-          trackId: item.id,
-          title,
-          artist: actions.artistName,
-          ...(item.thumbnail ? { artworkUrl: item.thumbnail } : {}),
-          ...(item.duration
-            ? { durationMs: Math.round(item.duration * 1000) }
-            : {}),
-        });
-    if (result.started) toast.success("Download started");
-    else if (result.refusal.retryable) {
-      toast.error(result.refusal.message, {
-        description: "Try again in a moment.",
-      });
-    } else toast.error(result.refusal.message);
-    navigate("/downloads");
-  };
+  // The save + share implementation lives with the playbar's buttons too, so
+  // the menu and the bar can never disagree about what is downloadable.
+  const { canDownload, startDownload, copyLink } = useTrackFileActions(
+    {
+      id: item.id,
+      title,
+      artist: actions.artistName,
+      thumbnail: item.thumbnail,
+      duration: item.duration,
+      jamendoId: item.jamendoId,
+    },
+    actions.track,
+  );
 
   return (
     <>
@@ -350,14 +297,7 @@ export function TrackActionsMenu({
           </DropdownMenuItem>
           <DropdownMenuItem
             className="gap-2"
-            onSelect={() => {
-              void copyText(
-                buildTrackShareUrl(window.location.origin, actions.track),
-              ).then((ok) => {
-                if (ok) toast.success("Song link copied");
-                else toast.error("Couldn't copy the link");
-              });
-            }}
+            onSelect={() => copyLink()}
           >
             <ListMusic className="size-4" />
             Copy song link
@@ -370,7 +310,7 @@ export function TrackActionsMenu({
             and the Android app get no affordance for a stream-only track, and a
             disabled placeholder would only be noise.
           */}
-          {availability?.allowed || streamable ? (
+          {canDownload ? (
             <DropdownMenuItem
               className="gap-2"
               onSelect={() => {

@@ -71,7 +71,9 @@
 .melo-bar-left {
   display: flex;
   align-items: center;
-  gap: 12px;
+  /* melo's .playbar-left gap, tightened by 4px because the action cluster has
+     to share this column with the title at typical window widths. */
+  gap: 10px;
   min-width: 0;
 }
 
@@ -116,6 +118,40 @@
   font-size: 12px;
   line-height: 1.3;
   color: var(--melo-muted);
+}
+
+@media (max-width: 1279px) {
+  /* Under 1280 the tools column carries five pills (the volume range only
+     arrives in the wider layout), so the now-playing column reclaims that
+     slack instead of leaving it unused beside a 36px title. */
+  .melo-bar {
+    grid-template-columns: minmax(0, 1.25fr) auto minmax(0, 1fr);
+  }
+}
+
+/* melo's action cluster: 36px pills, 10px apart, right after the title. The
+   reference hides edit — and then favourite and download — in its narrow
+   layout instead of squeezing the title to nothing, so the same tiers apply
+   here: four pills from 1180px, the three that matter most from 900px, none
+   below that (the phone row has its own cluster and the menu still has every
+   action). */
+.melo-bar-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex: none;
+}
+
+@media (max-width: 899px) {
+  .melo-bar-actions {
+    display: none;
+  }
+}
+
+@media (max-width: 1179px) {
+  .melo-bar-actions .mpb-edit {
+    display: none;
+  }
 }
 
 .melo-bar-heart {
