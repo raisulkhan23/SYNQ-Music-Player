@@ -1,0 +1,489 @@
+/* ==========================================================================
+   melo's player chrome.
+
+   Every number below is transcribed from the reference's own stylesheets
+   (D:\melo\src\renderer\styles.css): .playbar, .playbar-left, .playbar-center,
+   .playback-controls, .control-btn, .btn-play-pause, .scrubber-bar-wrapper,
+   .time-label, .btn-icon-pill, .volume-range, plus melo-theme.css for the
+   surface ladder. The accent stays SYNQ's --tint, which is the same lime melo
+   ships (#cbf48f here, #D0BCFF only in its untouched Material default).
+
+   The bar is one instrument across three surfaces: the desktop playbar (88px,
+   28px corners, 16px inset), the phone row (68px island) and the maximised
+   player, which reuses .mpb-btn / .mpb-play / .melo-seek / .mpb-range
+   so its transport is identical to the bar's rather than a second design.
+   ========================================================================== */
+
+:root {
+  --melo-fg: #fafafa;
+  --melo-muted: #a1a1aa;
+  --melo-faint: #71717a;
+  --melo-surface: #18181b;
+  --melo-surface-high: #27272a;
+  --melo-line: rgb(255 255 255 / 0.06);
+  --melo-primary: rgb(var(--tint));
+  --melo-ink: #0a0c05;
+}
+
+/* ---------- the bar ---------- */
+
+.melo-bar {
+  position: relative;
+  display: block;
+  margin: 0 14px 14px;
+  border-radius: 28px;
+  background: color-mix(in srgb, #101012 92%, transparent);
+  border: 1px solid var(--melo-line);
+  backdrop-filter: blur(30px) saturate(160%);
+  isolation: isolate;
+}
+
+/* melo's playbar is a three-column grid: now playing | transport | tools. */
+@media (min-width: 768px) {
+  .melo-bar {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+    align-items: center;
+    gap: 18px;
+    height: 88px;
+    padding: 0 18px;
+  }
+}
+
+/* Which row wins is decided here, not by Tailwind's `md:hidden`.
+
+   This stylesheet is emitted AFTER Tailwind's utilities, so a plain
+   `.melo-bar-mobile { display: flex }` outranks `.md:hidden { display: none }`
+   at every width. Tailwind's own helpers cannot switch the two rows safely
+   from a component stylesheet, so the breakpoint lives with the layout it
+   switches. */
+.melo-bar-wide {
+  display: none;
+}
+
+/* The compact bar is the same instrument with the breathing room removed. */
+.melo-bar[data-compact="true"] {
+  height: 72px;
+}
+
+/* ---------- now playing ---------- */
+
+.melo-bar-left {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+
+.melo-bar-art {
+  width: 56px;
+  height: 56px;
+  flex: none;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  border-radius: 14px;
+  background: var(--melo-surface);
+  color: var(--melo-faint);
+  transition: transform 140ms var(--ease-out, ease-out);
+}
+
+.melo-bar-art:active {
+  transform: scale(0.96);
+}
+
+.melo-bar-art img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.melo-bar-meta {
+  min-width: 0;
+  flex: 1;
+}
+
+.melo-bar-title {
+  font-size: 13.5px;
+  font-weight: 650;
+  line-height: 1.3;
+  color: var(--melo-fg);
+}
+
+.melo-bar-artist {
+  margin-top: 2px;
+  font-size: 12px;
+  line-height: 1.3;
+  color: var(--melo-muted);
+}
+
+.melo-bar-heart {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 999px;
+  color: var(--melo-muted);
+  transition:
+    color 180ms var(--ease-out, ease-out),
+    background-color 180ms var(--ease-out, ease-out),
+    transform 120ms var(--ease-out, ease-out);
+}
+
+.melo-bar-heart:hover {
+  color: var(--melo-fg);
+  background: var(--melo-surface);
+}
+
+.melo-bar-heart[data-on="true"] {
+  color: var(--melo-primary);
+}
+
+.melo-bar-heart:active {
+  transform: scale(0.9);
+}
+
+/* ---------- transport ---------- */
+
+.melo-bar-center {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  width: clamp(340px, 40vw, 580px);
+  margin: 0 auto;
+}
+
+.melo-controls {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.mpb-btn {
+  display: grid;
+  place-items: center;
+  width: 38px;
+  height: 38px;
+  flex: none;
+  border-radius: 999px;
+  color: var(--melo-muted);
+  transition:
+    color 180ms var(--ease-out, ease-out),
+    background-color 180ms var(--ease-out, ease-out),
+    transform 120ms var(--ease-out, ease-out);
+}
+
+.mpb-btn:hover {
+  color: var(--melo-fg);
+  background: var(--melo-surface);
+}
+
+.mpb-btn[data-on="true"] {
+  color: var(--melo-primary);
+}
+
+.mpb-btn:active {
+  transform: scale(0.92);
+}
+
+.mpb-btn:disabled {
+  opacity: 0.35;
+  pointer-events: none;
+}
+
+.mpb-play {
+  display: grid;
+  place-items: center;
+  width: 46px;
+  height: 46px;
+  flex: none;
+  border-radius: 999px;
+  background: var(--melo-primary);
+  color: var(--melo-ink);
+  transition:
+    transform 120ms var(--ease-out, ease-out),
+    filter 160ms var(--ease-out, ease-out);
+}
+
+.mpb-play:hover {
+  filter: brightness(1.07);
+}
+
+.mpb-play:active {
+  transform: scale(0.94);
+}
+
+.mpb-play:disabled {
+  opacity: 0.35;
+  pointer-events: none;
+}
+
+/* ---------- scrubber ---------- */
+
+.mpb-scrub {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+}
+
+.melo-time {
+  min-width: 34px;
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  color: var(--melo-faint);
+}
+
+.melo-time[data-side="right"] {
+  text-align: right;
+}
+
+.melo-seek-rail {
+  position: relative;
+  height: 4px;
+  border-radius: 999px;
+  background: rgb(255 255 255 / 0.14);
+  transition: height 160ms var(--ease-out, ease-out);
+}
+
+.melo-seek:hover .melo-seek-rail,
+.melo-seek[data-dragging="true"] .melo-seek-rail {
+  height: 6px;
+}
+
+.melo-seek-buffer,
+.melo-seek-played {
+  position: absolute;
+  inset-block: 0;
+  left: 0;
+  border-radius: 999px;
+}
+
+.melo-seek-buffer {
+  background: rgb(255 255 255 / 0.1);
+}
+
+.melo-seek-played {
+  background: var(--melo-primary);
+}
+
+.melo-seek-thumb {
+  position: absolute;
+  top: 50%;
+  width: 12px;
+  height: 12px;
+  translate: -50% -50%;
+  border-radius: 999px;
+  background: #fff;
+  box-shadow: 0 0 0 3px rgb(var(--tint) / 0.18);
+  pointer-events: none;
+  transition: scale 140ms var(--ease-out, ease-out);
+}
+
+.melo-seek:hover .melo-seek-thumb {
+  scale: 1.15;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .melo-seek-rail,
+  .melo-seek-thumb {
+    transition: none;
+  }
+}
+
+/* ---------- tools ---------- */
+
+.melo-bar-right {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  min-width: 0;
+}
+
+.mpb-pill {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  flex: none;
+  border-radius: 999px;
+  color: var(--melo-muted);
+  transition:
+    color 180ms var(--ease-out, ease-out),
+    background-color 180ms var(--ease-out, ease-out),
+    transform 120ms var(--ease-out, ease-out);
+}
+
+.mpb-pill:hover {
+  color: var(--melo-fg);
+  background: var(--melo-surface);
+}
+
+.mpb-pill[data-on="true"] {
+  color: var(--melo-primary);
+}
+
+.mpb-pill:active {
+  transform: scale(0.92);
+}
+
+.mpb-volume {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 132px;
+}
+
+/* The volume group is 132px and the tools column is a third of the bar. At
+   1024 that column is 256px, so five 36px pills and the slider do not coexist:
+   the group slid left over the scrubber instead of shrinking. Below 1280 the
+   slider is dropped (mute is still there, and the maximised player keeps the
+   slider), exactly like melo's own right-cluster rules. */
+.mpb-bar-volume {
+  display: none;
+}
+
+@media (min-width: 1280px) {
+  .mpb-bar-volume {
+    display: flex;
+  }
+}
+
+/* Same reason on the maximised player: its row is shared with the transport,
+   so the slider only appears where there is room for it. */
+.mpb-fs-volume {
+  display: none;
+}
+
+@media (min-width: 640px) {
+  .mpb-fs-volume {
+    display: flex;
+  }
+}
+
+.mpb-range {
+  -webkit-appearance: none;
+  appearance: none;
+  flex: 1;
+  min-width: 0;
+  height: 16px;
+  background: transparent;
+  outline: none;
+  cursor: pointer;
+}
+
+.mpb-range::-webkit-slider-runnable-track {
+  height: 4px;
+  border-radius: 999px;
+  background: linear-gradient(
+    to right,
+    var(--melo-primary) 0%,
+    var(--melo-primary) var(--melo-fill, 0%),
+    rgb(255 255 255 / 0.14) var(--melo-fill, 0%),
+    rgb(255 255 255 / 0.14) 100%
+  );
+}
+
+.mpb-range::-moz-range-track {
+  height: 4px;
+  border-radius: 999px;
+  background: rgb(255 255 255 / 0.14);
+}
+
+.mpb-range::-moz-range-progress {
+  height: 4px;
+  border-radius: 999px;
+  background: var(--melo-primary);
+}
+
+.mpb-range::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 12px;
+  height: 12px;
+  margin-top: -4px;
+  border: none;
+  border-radius: 999px;
+  background: var(--melo-primary);
+  box-shadow: 0 0 0 3px rgb(var(--tint) / 0.16);
+  transition: scale 150ms var(--ease-out, ease-out);
+}
+
+.mpb-range::-moz-range-thumb {
+  width: 12px;
+  height: 12px;
+  border: none;
+  border-radius: 999px;
+  background: var(--melo-primary);
+}
+
+.mpb-range:hover::-webkit-slider-thumb {
+  scale: 1.15;
+}
+
+/* ---------- phone row ---------- */
+
+.melo-bar-mobile {
+  position: relative;
+  display: flex;
+  /* Hidden from the 768px grid by the breakpoint block above. */
+  align-items: center;
+  gap: 10px;
+  height: 68px;
+  padding: 0 10px 0 8px;
+  overflow: hidden;
+}
+
+.melo-bar-mobile .melo-bar-art {
+  width: 44px;
+  height: 44px;
+  border-radius: 12px;
+}
+
+.melo-bar-mobile-progress {
+  position: absolute;
+  inset-inline: 12px;
+  bottom: 7px;
+  height: 2px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: rgb(255 255 255 / 0.1);
+}
+
+.melo-bar-mobile-progress > span {
+  display: block;
+  height: 100%;
+  transform-origin: left center;
+  border-radius: 999px;
+  background: var(--melo-primary);
+}
+
+/* The breakpoint sits AFTER both row rules, not beside the bar: the phone
+   row's own `display: flex` comes later in this file, and two rules of equal
+   specificity are decided by order. Above 768 the phone row is gone and the
+   wide wrapper dissolves so its three clusters become the bar's columns. */
+@media (min-width: 768px) {
+  .melo-bar-mobile {
+    display: none;
+  }
+  .melo-bar-wide {
+    display: contents;
+  }
+}
+
+/* ---------- fullscreen surface ---------- */
+
+/* melo's surfaces are near-black with a single container step; the maximised
+   player uses the same ladder so the two surfaces are one design. */
+.melo-fs {
+  background: #09090b;
+}
+
+.melo-fs-panel {
+  background: color-mix(in srgb, var(--melo-surface) 72%, transparent);
+  border: 1px solid var(--melo-line);
+  backdrop-filter: blur(24px) saturate(150%);
+}

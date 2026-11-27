@@ -22,40 +22,22 @@ const stripComments = (s) =>
   s.replace(/\/\*[\s\S]*?\*\//g, "").replace(/^[ \t]*\/\/.*$/gm, "");
 
 describe("the status chips cannot collide with the miniplayer", () => {
-  test("the sleep chip is hidden on the mobile bar", () => {
-    // The bar is a 68px island with `overflow-hidden`, and the chip is a wide
-    // text pill. With the trim chip also on, the pair pushed the transport out
-    // from under them.
-    const chip = playerBar.slice(
-      playerBar.indexOf("function SleepTimerChip()"),
-      playerBar.indexOf("function IntroTrimChip()"),
+  test("both chips live in the desktop row, never in the phone row", () => {
+    // The phone bar is the one row with no slack, and both chips are wide
+    // pills. Rather than hiding each state one by one, the chips are mounted
+    // only inside the desktop grid, so the phone row cannot contain them.
+    const phone = playerBar.slice(
+      playerBar.indexOf('className="melo-bar-mobile"'),
+      playerBar.indexOf('className="melo-bar-wide"'),
     );
-    expect(chip).toMatch(/hidden[^\n]*\bsm:flex/);
-  });
+    expect(phone).not.toContain("<SleepTimerChip");
+    expect(phone).not.toContain("<IntroTrimChip");
 
-  test("every trim state is hidden on the mobile bar", () => {
-    const chip = playerBar.slice(
-      playerBar.indexOf("function IntroTrimChip()"),
-      playerBar.indexOf("function ReadingSessionNav()"),
+    const desktop = playerBar.slice(
+      playerBar.indexOf('className="melo-bar-wide"'),
     );
-    const hidden = chip.match(/hidden[^\n]*\bsm:flex/g) ?? [];
-    // Four states now: trimmed + undo, trim off (icon turns it on), on but
-    // past the intro, and the live skip. The icon is always present so the
-    // control cannot appear to have been deleted, but every one of them still
-    // yields to the 68px mobile island, which has its own home for this in the
-    // fullscreen player.
-    expect(hidden.length).toBe(4);
-    // The point of the assertion: no state may be a bare always-visible pill.
-    const unconditional = chip.match(/className="flex shrink-0/g) ?? [];
-    expect(unconditional).toHaveLength(0);
-  });
-
-  test("neither chip may be a bare, always-visible pill", () => {
-    const chip = playerBar.slice(
-      playerBar.indexOf("function IntroTrimChip()"),
-      playerBar.indexOf("function ReadingSessionNav()"),
-    );
-    expect(chip).not.toMatch(/className="flex shrink-0/);
+    expect(desktop).toContain("<SleepTimerChip");
+    expect(desktop).toContain("<IntroTrimChip");
   });
 
   test("the trim chip is icon-only, never a text pill", () => {
@@ -203,22 +185,21 @@ describe("the admin panel cannot fall off a cliff", () => {
 
 describe("layout guards", () => {
   test("the player bar's right cluster is a distinct, non-shrinking block", () => {
-    // `overflow-hidden` on the footer means anything wider than the bar is
-    // simply cut off, which reads as a broken control rather than a layout
-    // problem.
-    const match =
-      /<div className="relative z-10 flex w-auto shrink-0 items-center justify-end[^"]*"/.exec(
-        playerBar,
-      );
-    expect(match).not.toBeNull();
-    expect(match[0]).toContain("shrink-0");
+    // A third of the bar, flush right and never squeezed by the centre column:
+    // the tools stayed 36px pills at every width, and the volume group is
+    // dropped below 1280 rather than sliding over the scrubber.
+    expect(playerBar).toContain('className="melo-bar-right"');
+    const css = readSource("src/components/player/meloPlayer.css");
+    expect(css).toMatch(
+      /\.melo-bar-right\s*\{[^}]*justify-content:\s*flex-end/,
+    );
+    expect(css).toMatch(/\.melo-bar-right\s*\{[^}]*min-width:\s*0/);
   });
 
   test("the mobile footer clips its overflow", () => {
-    // Documents why the chips have to be hidden rather than merely narrowed.
-    const footer = playerBar.slice(
-      playerBar.indexOf("mobile-player liquid-glass"),
-    );
-    expect(footer.slice(0, 2000)).toContain("overflow-hidden");
+    // Documents why the chips are desktop-only rather than merely narrowed.
+    expect(playerBar).toContain('className="melo-bar-mobile"');
+    const css = readSource("src/components/player/meloPlayer.css");
+    expect(css).toMatch(/\.melo-bar-mobile\s*\{[^}]*overflow:\s*hidden/);
   });
 });

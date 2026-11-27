@@ -36,24 +36,28 @@ function IconButton({
       aria-label={label}
       title={label}
       disabled={disabled}
+      data-on={active ? "true" : undefined}
       onClick={onClick}
-      className={cn(
-        "relative touch-manipulation flex size-9 items-center justify-center rounded-full text-foreground/70 transition-[color,background-color,transform,opacity] duration-200 hover:bg-white/[0.07] hover:text-foreground active:scale-90 disabled:pointer-events-none disabled:opacity-35",
-        active &&
-          "bg-[rgb(var(--tint)_/_0.1)] text-[rgb(var(--tint))] hover:bg-[rgb(var(--tint)_/_0.16)]",
-      )}
+      className="mpb-btn relative touch-manipulation"
     >
       {children}
     </button>
   );
 }
 
+/**
+ * melo's transport.
+ *
+ * Sizes come from the reference: 38px round icon buttons with a 10px gap and a
+ * 46px accent play button between them. The play glyph is melo's morphing
+ * triangle/pause pair, driven by `.play-pause-morph` in index.css.
+ */
 export function TransportControls({
   className,
   compact = false,
 }: {
   className?: string;
-  /** Mobile miniplayer mode: play/next only — prev, shuffle & repeat live in the fullscreen player. */ compact?: boolean;
+  /** Phone row: play/next only — prev, shuffle & repeat live in the player. */ compact?: boolean;
 }) {
   const current = usePlayerStore((s) => s.current);
   const isPlaying = usePlayerStore((s) => s.isPlaying);
@@ -73,14 +77,9 @@ export function TransportControls({
 
   return (
     <div
-      className={cn(
-        "grid items-center justify-items-center",
-        // compact: play + next. full: shuffle, prev, play, next, repeat.
-        compact
-          ? "grid-cols-[repeat(2,2.25rem)] gap-1"
-          : "grid-cols-[repeat(5,2.25rem)] gap-0.5",
-        className,
-      )}
+      className={cn("melo-controls", compact && "gap-3", className)}
+      role="group"
+      aria-label="Playback controls"
     >
       {!compact && (
         // Three states, one control, exactly like Spotify's shuffle button:
@@ -100,15 +99,13 @@ export function TransportControls({
               to tell the second state from the third. Without it both looked
               identical and there was no way to know which mode was running. */}
           {shuffleState === "smart" && (
-            <span className="absolute -top-0.5 -right-0.5 flex size-3 items-center justify-center rounded-full bg-[rgb(var(--tint))] text-black ring-2 ring-[rgb(var(--background))]">
+            <span className="absolute -top-0.5 -right-0.5 flex size-3 items-center justify-center rounded-full bg-[rgb(var(--tint))] text-black ring-2 ring-[#101012]">
               <Zap className="size-2 fill-current" strokeWidth={2.5} />
               <span className="sr-only">Smart shuffle on</span>
             </span>
           )}
         </IconButton>
       )}
-      {/* The miniplayer has no previous button: the compact row is play/next
-          only, and going back lives in the fullscreen player. */}
       {!compact && (
         <IconButton disabled={!current} onClick={prev} label="Previous">
           <SkipBack className="size-[19px] fill-current stroke-[1.6]" />
@@ -117,12 +114,10 @@ export function TransportControls({
       <button
         type="button"
         aria-label={isPlaying ? "Pause" : "Play"}
+        title={isPlaying ? "Pause" : "Play"}
         onClick={togglePlay}
         disabled={!current}
-        className={cn(
-          "touch-manipulation flex size-10 shrink-0 items-center justify-center self-center rounded-full bg-[rgb(var(--tint))] text-black shadow-[0_5px_18px_-6px_rgb(var(--tint)_/_0.45)] ring-1 ring-white/20 transition-ui hover:brightness-105 active:scale-90 disabled:pointer-events-none disabled:opacity-35",
-          !compact && "col-start-3",
-        )}
+        className="mpb-play touch-manipulation"
       >
         {isBuffering && current ? (
           <Loader2 className="size-[18px] animate-spin" />

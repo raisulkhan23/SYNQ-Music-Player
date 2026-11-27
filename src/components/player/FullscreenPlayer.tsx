@@ -72,6 +72,9 @@ import {
   X,
   Waves,
 } from "lucide-react";
+// melo's player chrome (the bar and this surface share one stylesheet, so the
+// transport, scrubber and pills are literally the same rules on both).
+import "./meloPlayer.css";
 import { cn } from "@/lib/utils";
 import { useTrackTitleMap } from "@/lib/trackTitles";
 import { gradientStops, useLyricSync } from "@/lib/lyricSync";
@@ -897,7 +900,7 @@ export function FullscreenPlayer() {
         animate={{ opacity: 1 }}
         exit={{ opacity: 0 }}
         transition={{ duration: 0.22 }}
-        className="fixed inset-0 z-[70] isolate overflow-hidden bg-[#090a0f]"
+        className="melo-fs fixed inset-0 z-[70] isolate overflow-hidden"
         onPointerMove={handlePointerMove}
         onPointerEnter={handlePointerEnter}
         onPointerLeave={handlePointerLeave}
@@ -939,7 +942,7 @@ export function FullscreenPlayer() {
                   className={`perf-wallpaper-blur size-full scale-110 object-cover ${wallpaperBlur ? "blur-3xl" : ""}`}
                 />
               )}
-              <div className="absolute inset-0 bg-[#090a0f]/45" />
+              <div className="absolute inset-0 bg-[#09090b]/45" />
               <div className="absolute inset-0 bg-gradient-to-b from-[#090a0f]/20 via-transparent to-[#090a0f]/70" />
             </div>
           )}
@@ -948,7 +951,7 @@ export function FullscreenPlayer() {
           aria-hidden="true"
         />
         <div
-          className="pointer-events-none absolute inset-0 z-[1] bg-[#090a0f]/20"
+          className="pointer-events-none absolute inset-0 z-[1] bg-[#09090b]/20"
           aria-hidden="true"
         />
         {pointerFx && (
@@ -1070,7 +1073,7 @@ export function FullscreenPlayer() {
                 onClick={() => {
                   setQueueOpen(true);
                 }}
-                className="rounded-full p-2 text-muted-foreground transition-colors hover:bg-white/[0.06] hover:text-foreground sm:p-2.5"
+                className="mpb-pill"
               >
                 <ListMusic className="size-5" />
               </button>
@@ -1104,7 +1107,7 @@ export function FullscreenPlayer() {
                     else toast.error("Couldn't copy the link");
                   });
                 }}
-                className="rounded-full p-2 text-muted-foreground transition-colors hover:bg-white/[0.06] hover:text-foreground sm:p-2.5"
+                className="mpb-pill"
               >
                 <Share2 className="size-5" />
               </button>
@@ -1183,7 +1186,7 @@ export function FullscreenPlayer() {
               <motion.img
                 src={currentCover}
                 alt={`${current.title} cover art`}
-                className="size-[min(32vh,280px)] rounded-2xl object-cover shadow-[0_30px_80px_rgba(0,0,0,0.6)] ring-1 ring-white/10"
+                className="size-[min(34vh,300px)] rounded-[18px] object-cover shadow-[0_30px_80px_rgba(0,0,0,0.6)] ring-1 ring-white/10"
                 animate={{ y: [0, 0, 0] }}
                 transition={{ duration: 7, repeat: Infinity, ease: "easeInOut" }}
               />
@@ -1359,7 +1362,7 @@ export function FullscreenPlayer() {
             <div className="flex flex-wrap items-center justify-center gap-1 sm:gap-2">
               <TransportControls />
               <div className="mx-1 hidden h-5 w-px bg-white/10 sm:mx-3 sm:block" />
-              <VolumeControl className="hidden sm:flex" />
+              <VolumeControl className="mpb-fs-volume" />
               <div className="mx-1 hidden h-5 w-px bg-white/10 sm:block" />
               {/* like + queue, right beside the transport controls */}
               <button
@@ -1652,7 +1655,7 @@ function DownloadCurrentButton() {
           await refresh();
         })();
       }}
-      className="relative rounded-full p-2 text-muted-foreground transition-colors hover:bg-white/[0.06] hover:text-foreground sm:p-2.5"
+      className="mpb-pill relative"
     >
       <Download className="size-5" />
       {downloading && (

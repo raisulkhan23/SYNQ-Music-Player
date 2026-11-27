@@ -2,9 +2,9 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate } from "react-router";
 import { useAction } from "convex/react";
 import { api } from "@/convex/_generated/api";
+import "./meloPlayer.css";
 import { SeekBar } from "@/components/player/SeekBar";
 import { TransportControls } from "@/components/player/TransportControls";
-import { VisualizerCanvas } from "@/components/player/VisualizerCanvas";
 import { VolumeControl } from "@/components/player/VolumeControl";
 import { AudioSettingsPanel } from "@/components/player/AudioSettingsPanel";
 import { ShortcutsDialog } from "@/components/player/ShortcutsDialog";
@@ -76,7 +76,7 @@ function SleepTimerChip() {
   if (sleepEndsAt === null && !sleepAtSongEnd && !sleepAtQueueEnd) return null;
 
   return (
-    <div className="hidden shrink-0 items-center gap-1 rounded-full bg-white/[0.07] py-1 pr-0.5 pl-2 text-[10px] font-semibold text-muted-foreground sm:flex">
+    <div className="flex shrink-0 items-center gap-1 rounded-full bg-[var(--melo-surface)] py-1 pr-0.5 pl-2 text-[10px] font-semibold text-[var(--melo-muted)]">
       <Moon className="size-3 text-[rgb(var(--tint))]" aria-hidden="true" />
       <span className="tabular-nums">
         {sleepEndsAt !== null
@@ -128,7 +128,7 @@ function IntroTrimChip() {
       // in the one row that has no slack, and "Trimmed 12s" was wide enough to
       // squeeze the transport controls. The figure is still reachable, on
       // hover and to a screen reader, via the label.
-      <div className="hidden shrink-0 items-center rounded-full bg-white/[0.07] p-1 sm:flex">
+      <div className="flex shrink-0 items-center rounded-full bg-[var(--melo-surface)] p-1">
         <span
           className="grid size-6 place-items-center text-[rgb(var(--tint))]"
           title={`Trimmed ${formatSkipped(skipped)}`}
@@ -176,9 +176,9 @@ function IntroTrimChip() {
             description: "SYNQ will skip a silent lead-in automatically.",
           });
         }}
-        className="hidden shrink-0 items-center rounded-full p-2 text-muted-foreground/70 transition-colors hover:bg-white/[0.06] hover:text-foreground sm:flex lg:p-1.5"
+        className="mpb-pill"
       >
-        <Scissors className="size-3.5" aria-hidden="true" />
+        <Scissors className="size-[18px]" aria-hidden="true" />
       </button>
     );
   }
@@ -196,9 +196,10 @@ function IntroTrimChip() {
           toggleIntroTrim();
           toast("Smart intro trim off");
         }}
-        className="hidden shrink-0 items-center rounded-full p-2 text-[rgb(var(--tint))]/60 transition-colors hover:bg-white/[0.06] sm:flex lg:p-1.5"
+        data-on="true"
+        className="mpb-pill"
       >
-        <Scissors className="size-3.5" aria-hidden="true" />
+        <Scissors className="size-[18px]" aria-hidden="true" />
       </button>
     );
   }
@@ -220,9 +221,9 @@ function IntroTrimChip() {
       // squeezed the transport and could visibly jam the layout. The label
       // moved to `aria-label`/`title` so nothing is lost, and the footprint
       // now matches the queue button beside it.
-      className="hidden shrink-0 items-center rounded-full bg-white/[0.07] p-2 text-muted-foreground transition-colors hover:bg-white/[0.12] hover:text-foreground sm:flex lg:p-1.5"
+      className="mpb-pill"
     >
-      <Scissors className="size-3.5" aria-hidden="true" />
+      <Scissors className="size-[18px]" aria-hidden="true" />
     </button>
   );
 }
@@ -712,85 +713,46 @@ export function PlayerBar({ compact = false }: { compact?: boolean }) {
   return (
     <>
       <ReadingSessionNav />
+      {/* melo's playbar: one 88px pill, inset 14px, three columns —
+          now playing | transport + scrubber | tools. The numbers (56px art,
+          46px play, 38px transport buttons, 11px timestamps) are the
+          reference's own; see meloPlayer.css. */}
       <footer
         data-playing={isPlaying}
-        className={cn(
-          /* `my-3` (not `sm:mb-0 sm:mt-3`) keeps the gap above the player equal to
-           the gap below it at every breakpoint. Asymmetric margins made the top
-           edge sit flush against the content above on tablets, and the 8px
-           mobile gap was swallowed by the player's outer glow. */
-          "mobile-player liquid-glass dynamic-island isolate z-40 mx-auto my-3 flex h-[68px] w-full min-w-0 max-w-[28rem] shrink-0 items-center gap-2 self-center overflow-hidden rounded-[1.6rem] border border-white/[0.1] px-2.5 transition-ui duration-200 sm:h-auto sm:w-auto sm:max-w-none sm:rounded-none sm:border-x-0 sm:border-b-0 sm:px-4 sm:gap-3 lg:w-[min(96vw,1280px)] lg:min-h-[80px] lg:rounded-[var(--radius-panel)] lg:border lg:border-white/[0.08] lg:px-5 lg:py-2.5 lg:shadow-[0_24px_80px_rgba(0,0,0,0.45)] [@media(hover:hover)]:lg:hover:scale-[1.005]",
-          compact
-            ? "sm:min-h-[60px] lg:min-h-[56px] lg:py-1.5"
-            : "sm:min-h-[76px] lg:min-h-[80px] lg:py-2.5",
-        )}
+        data-compact={compact ? "true" : undefined}
+        aria-label="Player"
+        className="melo-bar z-40 shrink-0"
       >
-        <div
-          className="mobile-island-aura pointer-events-none absolute inset-0"
-          aria-hidden="true"
-        />
-
-        {/* melo's playbar signature: a spectrum wash behind the whole bar.
-            The canvas honours the visualizer toggle and performance mode on
-            its own; here it is decoration, so it never catches pointers and
-            stays quiet enough to read under every control. */}
-        <VisualizerCanvas
-          aria-hidden="true"
-          className="pointer-events-none absolute inset-x-0 bottom-0 z-0 hidden h-12 opacity-[0.14] sm:block"
-        />
-
-        {/* now playing */}
-        <div className="relative z-10 flex min-w-0 flex-1 items-center gap-2 sm:max-w-[34%] sm:gap-3 lg:max-w-[230px] lg:flex-none lg:basis-[230px]">
-          {/* The artwork IS the expand target on a phone. Tapping the cover to
-              open the now-playing view is the gesture people already reach for,
-              and a 40px cover is a far larger hit area than the small maximize
-              button on the other side of the island. It is a real button, so it
-              is also reachable by keyboard and announced by a screen reader. */}
+        {/* Phone row. melo has no phone layout, so SYNQ keeps its 68px island
+            here: art, title, transport, expand and the progress hairline. */}
+        <div className="melo-bar-mobile">
           <button
             type="button"
             aria-label="Open full-screen player"
             onClick={() => setFullscreen(true)}
-            className="mobile-player-art touch-manipulation relative size-10 shrink-0 overflow-hidden rounded-[0.9rem] shadow-lg ring-1 ring-white/15 transition-transform active:scale-95 sm:size-11 lg:size-10 lg:rounded-md"
+            className="melo-bar-art relative touch-manipulation"
           >
-            <img
-              src={currentCover}
-              alt=""
-              className="size-full object-cover"
-            />
+            <img src={currentCover} alt="" />
             {isBuffering && (
-              <div className="absolute inset-0 flex items-center justify-center bg-black/40">
+              <span className="absolute inset-0 grid place-items-center bg-black/40">
                 <Loader2 className="size-4 animate-spin text-white" />
-              </div>
+              </span>
             )}
           </button>
-          <div className="min-w-0 flex-1 overflow-hidden">
-            <div className="flex min-w-0 items-center gap-1.5">
-              <MarqueeText
-                text={currentTitle || current.title}
-                className={cn(
-                  "min-w-0 flex-1 text-sm font-semibold",
-                  isPlaying && "text-[rgb(var(--tint))]",
-                )}
-              />
-              <span className="mobile-live-cue" aria-hidden="true">
-                <i />
-                <i />
-                <i />
-              </span>
-            </div>
-            <p className="block truncate text-xs text-muted-foreground">
+          <div className="melo-bar-meta">
+            <MarqueeText
+              text={currentTitle || current.title}
+              className="melo-bar-title"
+            />
+            <p className="melo-bar-artist truncate">
               {/* Tapping the artist is the fastest route to more of the same.
-                It was static text, so finding an artist's other songs meant
-                going back to search and typing the name by hand. Renders as
-                plain text when the track has no usable artist, rather than a
-                link that dead-ends into an empty result list. */}
+                  Plain text when the track has no usable artist, rather than a
+                  link that dead-ends into an empty result list. */}
               {artistQuery ? (
                 <button
                   type="button"
                   onClick={() =>
-                    void navigate(
-                      `/search?q=${encodeURIComponent(artistQuery)}`,
-                    )
+                    void navigate(`/search?q=${encodeURIComponent(artistQuery)}`)
                   }
                   className="block max-w-full truncate text-left transition-colors hover:text-foreground hover:underline"
                 >
@@ -803,128 +765,156 @@ export function PlayerBar({ compact = false }: { compact?: boolean }) {
               )}
             </p>
           </div>
-          {/* Like lives in the fullscreen player — the mobile bar only needs
-            play controls; keeping it here squeezed the title into the
-            transport buttons and they collided on small screens. */}
-          <button
-            type="button"
-            aria-label={
-              isLiked ? "Remove from liked songs" : "Add to liked songs"
-            }
-            onClick={() => {
-              toggleLike(current.id);
-              setLikePulse(true);
-              setTimeout(() => setLikePulse(false), 400);
-            }}
-            className={cn(
-              "hidden shrink-0 rounded-full p-1.5 transition-ui [@media(hover:hover)]:hover:scale-110 lg:block",
-              isLiked
-                ? "text-[rgb(var(--tint))]"
-                : "text-muted-foreground hover:text-foreground",
-            )}
-          >
-            <Heart
-              className={cn(
-                "size-4 transition-transform duration-200",
-                isLiked && "fill-current scale-110",
-                likePulse && "animate-ping-once",
-              )}
-            />
-          </button>
-        </div>
-
-        {/* transport + seek — timestamps are desktop-only; on mobile the
-            seekbar sits alone so prev/play/next never collide with them.
-            The seek row grows into the wider melo-style bar instead of
-            stopping at 576px (max-w-xl). */}
-        <div className="relative z-10 flex w-auto shrink-0 flex-col items-center gap-0.5 sm:min-w-0 sm:flex-1 sm:basis-0 lg:min-w-0">
-          <TransportControls className="sm:hidden" compact />
-          <TransportControls className="hidden sm:grid" />
-          <div className="hidden w-full max-w-2xl items-center gap-2 sm:flex">
-            <span className="w-11 shrink-0 text-right text-[10px] font-medium tabular-nums text-muted-foreground">
-              {formatTime(currentTime)}
-            </span>
-            <SeekBar className="min-w-0 flex-1" />
-            <span className="w-11 shrink-0 text-[10px] font-medium tabular-nums text-muted-foreground">
-              {formatTime(duration || current.duration)}
-            </span>
-          </div>
-        </div>
-
-        {/* right cluster — desktop keeps the status chips + queue + volume +
-            expand. The mobile bar is a 68px island holding art, title, the
-            transport and the expand chevron, and the footer clips overflow:
-            the sleep and intro-trim chips are wide text pills, so with both
-            armed they pushed the transport out from under them. They are
-            hidden below `sm` and both controls have a home in the fullscreen
-            player, which is one tap away on a phone. */}
-        <div className="relative z-10 flex w-auto shrink-0 items-center justify-end gap-0.5">
-          <SleepTimerChip />
-          <IntroTrimChip />
-          <button
-            type="button"
-            aria-label="Open audio settings"
-            aria-expanded={audioPanelOpen}
-            onClick={() => setAudioPanelOpen(!audioPanelOpen)}
-            className={cn(
-              "hidden rounded-full p-2 transition-colors hover:bg-white/[0.06] sm:block lg:p-1.5",
-              audioPanelOpen
-                ? "text-[rgb(var(--tint))]"
-                : "text-muted-foreground hover:text-foreground",
-            )}
-          >
-            <SlidersHorizontal className="size-4" />
-          </button>
-          <ShortcutsDialog
-            trigger={
-              <button
-                type="button"
-                aria-label="Keyboard shortcuts"
-                className="hidden rounded-full p-2 text-muted-foreground transition-colors hover:bg-white/[0.06] hover:text-foreground sm:block lg:p-1.5"
-              >
-                <Keyboard className="size-4" />
-              </button>
-            }
-          />
-          <button
-            type="button"
-            aria-label="Open queue"
-            onClick={() => setQueueOpen(!queueOpen)}
-            className={cn(
-              "hidden rounded-full p-2 transition-colors hover:bg-white/[0.06] sm:block lg:p-1.5",
-              queueOpen
-                ? "text-[rgb(var(--tint))]"
-                : "text-muted-foreground hover:text-foreground",
-            )}
-          >
-            <ListMusic className="size-4" />
-          </button>
-          <VolumeControl className="hidden md:flex lg:scale-90 lg:origin-right" />
+          <TransportControls compact />
           <button
             type="button"
             aria-label="Open full-screen player"
             onClick={() => setFullscreen(true)}
-            className="mobile-expand-button touch-manipulation rounded-full p-2 text-muted-foreground transition-colors hover:bg-white/[0.06] hover:text-foreground active:scale-90"
+            className="mpb-pill touch-manipulation"
           >
-            <Maximize2 className="size-4" />
+            <Maximize2 className="size-[18px]" />
           </button>
+          <div
+            className="melo-bar-mobile-progress"
+            role="progressbar"
+            aria-label="Playback progress"
+            aria-valuemin={0}
+            aria-valuemax={100}
+            aria-valuenow={Math.round(playbackProgress)}
+            aria-valuetext={`${formatTime(safeCurrentTime)} of ${formatTime(playbackDuration)}`}
+          >
+            <span style={{ transform: `scaleX(${playbackProgress / 100})` }} />
+          </div>
         </div>
 
-        <div
-          className="mobile-player-progress"
-          role="progressbar"
-          aria-label="Playback progress"
-          aria-valuemin={0}
-          aria-valuemax={100}
-          aria-valuenow={Math.round(playbackProgress)}
-          aria-valuetext={`${formatTime(safeCurrentTime)} of ${formatTime(playbackDuration)}`}
-        >
-          <span style={{ transform: `scaleX(${playbackProgress / 100})` }} />
+        {/* Desktop: `contents` so these three become the bar's grid columns
+            rather than a nested box. */}
+        <div className="melo-bar-wide">
+          <div className="melo-bar-left">
+            <button
+              type="button"
+              aria-label="Open full-screen player"
+              onClick={() => setFullscreen(true)}
+              className="melo-bar-art relative touch-manipulation"
+            >
+              <img src={currentCover} alt="" />
+              {isBuffering && (
+                <span className="absolute inset-0 grid place-items-center bg-black/40">
+                  <Loader2 className="size-4 animate-spin text-white" />
+                </span>
+              )}
+            </button>
+            <div className="melo-bar-meta">
+              <MarqueeText
+                text={currentTitle || current.title}
+                className="melo-bar-title"
+              />
+              <p className="melo-bar-artist truncate">
+                {artistQuery ? (
+                  <button
+                    type="button"
+                    onClick={() =>
+                      void navigate(
+                        `/search?q=${encodeURIComponent(artistQuery)}`,
+                      )
+                    }
+                    className="block max-w-full truncate text-left transition-colors hover:text-foreground hover:underline"
+                  >
+                    {current.artistName}
+                  </button>
+                ) : (
+                  <span className="block max-w-full truncate">
+                    {current.artistName}
+                  </span>
+                )}
+              </p>
+            </div>
+            <button
+              type="button"
+              aria-label={
+                isLiked ? "Remove from liked songs" : "Add to liked songs"
+              }
+              title={isLiked ? "Remove from Liked songs" : "Add to Liked songs"}
+              data-on={isLiked ? "true" : undefined}
+              onClick={() => {
+                toggleLike(current.id);
+                setLikePulse(true);
+                setTimeout(() => setLikePulse(false), 400);
+              }}
+              className="melo-bar-heart"
+            >
+              <Heart
+                className={cn(
+                  "size-[18px] transition-transform duration-200",
+                  isLiked && "scale-110 fill-current",
+                  likePulse && "animate-ping-once",
+                )}
+              />
+            </button>
+          </div>
+
+          <div className="melo-bar-center">
+            <TransportControls />
+            <div className="mpb-scrub">
+              <span className="melo-time">{formatTime(currentTime)}</span>
+              <SeekBar className="min-w-0 flex-1" />
+              <span className="melo-time" data-side="right">
+                {formatTime(duration || current.duration)}
+              </span>
+            </div>
+          </div>
+
+          <div className="melo-bar-right">
+            <SleepTimerChip />
+            <IntroTrimChip />
+            <button
+              type="button"
+              aria-label="Open audio settings"
+              aria-expanded={audioPanelOpen}
+              title="Audio settings"
+              data-on={audioPanelOpen ? "true" : undefined}
+              onClick={() => setAudioPanelOpen(!audioPanelOpen)}
+              className="mpb-pill"
+            >
+              <SlidersHorizontal className="size-[18px]" />
+            </button>
+            <ShortcutsDialog
+              trigger={
+                <button
+                  type="button"
+                  aria-label="Keyboard shortcuts"
+                  title="Keyboard shortcuts"
+                  className="mpb-pill"
+                >
+                  <Keyboard className="size-[18px]" />
+                </button>
+              }
+            />
+            <button
+              type="button"
+              aria-label="Open queue"
+              title="Queue"
+              data-on={queueOpen ? "true" : undefined}
+              onClick={() => setQueueOpen(!queueOpen)}
+              className="mpb-pill"
+            >
+              <ListMusic className="size-[18px]" />
+            </button>
+            <VolumeControl className="mpb-bar-volume" />
+            <button
+              type="button"
+              aria-label="Open full-screen player"
+              title="Full screen"
+              onClick={() => setFullscreen(true)}
+              className="mpb-pill"
+            >
+              <Maximize2 className="size-[18px]" />
+            </button>
+          </div>
         </div>
       </footer>
-      {/* The Audio panel floats above the bar (fixed, so the footer's
-          overflow-hidden clip never cuts it) and closes on outside click,
-          Escape, or the header button. */}
+      {/* The Audio panel floats above the bar (fixed, so the bar's own box
+          never clips it) and closes on outside click, Escape, or its header. */}
       <AudioSettingsPanel
         open={audioPanelOpen}
         onClose={() => setAudioPanelOpen(false)}

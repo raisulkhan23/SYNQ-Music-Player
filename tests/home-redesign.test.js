@@ -303,9 +303,11 @@ describe("mobile is designed, not shrunk", () => {
   });
 
   test("quick access reflows rather than scrolling sideways", () => {
-    expect(home).toMatch(
-      /grid grid-cols-2 gap-2\.5 sm:grid-cols-3 lg:grid-cols-6/,
-    );
+    // Two rows of three. Six columns inside the shell left each tile about
+    // 120px, and the icon plus padding ate most of it: every label rendered
+    // as "L...", "P...", "S..." at the app's own window width.
+    expect(home).toMatch(/grid grid-cols-2 gap-2\.5 sm:grid-cols-3"/);
+    expect(home).not.toMatch(/lg:grid-cols-6/);
   });
 
   test("long shelves never push the page itself sideways", () => {

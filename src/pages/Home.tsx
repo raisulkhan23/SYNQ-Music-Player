@@ -1211,7 +1211,11 @@ export default function Home() {
 
       {/* ── Quick access. One tap to start listening or to jump somewhere. */}
       <section aria-label="Quick access">
-        <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 lg:grid-cols-6">
+        {/* Two rows of three, never six across. Six columns inside the shell's
+            content width left each tile ~120px, and the icon plus padding took
+            most of it, so every label rendered as "L...", "P...", "S...".
+            Three columns give the text the ~40px it needed. */}
+        <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3">
           {quickLinks.map(({ to, label, icon: Icon }) => (
             <Link
               key={to}
