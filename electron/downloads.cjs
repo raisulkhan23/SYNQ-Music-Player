@@ -17,7 +17,12 @@ const { spawn } = require("node:child_process");
 const MAX_FILE_BYTES = 512 * 1024 * 1024;
 const MAX_ARTWORK_BYTES = 8 * 1024 * 1024;
 const MAX_ACTIVE = 2;
-const ALLOWED_PROVIDERS = new Set(["jamendo", "soundcloud", "stream"]);
+// Where a stored file may come from. `jamendo` and `soundcloud` are the two
+// sources whose rights holders GRANT downloads; `stream` is the local yt-dlp
+// path the desktop shell resolves on request (see lib/localStream.ts). The
+// grants registry in the renderer stays grant-only — this list is about which
+// wire values are acceptable, not about who granted what.
+const ALLOWED_SOURCES = new Set(["jamendo", "soundcloud", "stream"]);
 const ALLOWED_FORMATS = new Set(["mp3", "m4a", "aac", "flac", "wav", "ogg"]);
 
 const MIME_BY_FORMAT = {
@@ -124,13 +129,16 @@ function resolveWithYtdlp(watchUrl) {
       "--no-playlist",
       "--no-warnings",
       "--no-progress",
-      "--no-simulate",
       "-f",
       "bestaudio[ext=m4a]",
       "--print",
       "%(ext)s|%(url)s",
       watchUrl,
     ];
+    // NO `--no-simulate`. `--print` implies simulate, and that is exactly what
+    // we need: yt-dlp resolves the format and hands back the URL without
+    // writing a file. Asking it not to simulate made it save a second copy of
+    // the track into the app's working directory on every resolve.
     let child;
     try {
       child = spawn(binary, args, { windowsHide: true, stdio: ["ignore", "pipe", "pipe"] });
@@ -243,8 +251,8 @@ function validateDownloadRequest(input) {
   if (!isHttpsUrl(downloadUrl)) {
     throw new Error("Download URL must be HTTPS");
   }
-  if (!ALLOWED_PROVIDERS.has(provider)) {
-    throw new Error("Unsupported download provider");
+  if (!ALLOWED_SOURCES.has(provider)) {
+    throw new Error("Unsupported download source");
   }
   if (!isAllowedContentType(contentType)) {
     throw new Error("The provider did not grant an audio file");

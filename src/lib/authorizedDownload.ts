@@ -2,10 +2,13 @@ import {
   isAllowedAudioContentType,
   providerForTrackId,
   safeDownloadStem,
-  youTubeVideoId,
-  youTubeWatchUrl,
   type DownloadProviderId,
 } from "@/lib/downloadProviders";
+import {
+  LOCAL_STREAM_SOURCE,
+  youTubeVideoId,
+  youTubeWatchUrl,
+} from "@/lib/localStream";
 import {
   nativeDownloadsSupported,
   resolveNativeStreamUrl,
@@ -204,7 +207,7 @@ export async function requestStreamDownload(input: {
     downloadUrl: resolved.url,
     filename: safeDownloadStem("", input.artist, input.title, input.trackId),
     contentType: resolved.contentType,
-    provider: "stream",
+    provider: LOCAL_STREAM_SOURCE,
     title: input.title,
     artist: input.artist,
     ...(input.artworkUrl && /^https:\/\//i.test(input.artworkUrl)

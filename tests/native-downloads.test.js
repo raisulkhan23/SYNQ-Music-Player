@@ -4,9 +4,12 @@ import { readFileSync } from "node:fs";
 import {
   DOWNLOAD_PROVIDERS,
   formatFromContentType,
+  getDownloadProvider,
   isAllowedAudioContentType,
+  providerForTrackId,
   safeDownloadStem,
 } from "../src/lib/downloadProviders.ts";
+import { LOCAL_STREAM_SOURCE } from "../src/lib/localStream.ts";
 import {
   nativeDownloadsSupported,
   startNativeDownload,
@@ -71,20 +74,43 @@ describe("downloads are native-only", () => {
 });
 
 describe("provider grants", () => {
-  test("the two grant providers are registered beside the local stream path", () => {
+  test("only the two explicit-grant providers are registered", () => {
     expect(DOWNLOAD_PROVIDERS.map((provider) => provider.id)).toEqual([
       "jamendo",
       "soundcloud",
-      "stream",
     ]);
-    // Only Jamendo and SoundCloud grant downloads. `stream` is the user's own
-    // local yt-dlp saving a track SYNQ may only stream — it grants nothing, so
-    // it must never be treated as a rights grant.
+    // Every entry must be a real grant: a real grant field, a real track-id
+    // prefix, and at least one format the holder actually serves.
     expect(
-      DOWNLOAD_PROVIDERS.filter((provider) => provider.id !== "stream").every(
-        (provider) => provider.grantField.length > 0,
+      DOWNLOAD_PROVIDERS.every(
+        (provider) =>
+          provider.grantField.length > 0 &&
+          provider.trackIdPrefix.length > 0 &&
+          provider.formats.length > 0,
       ),
     ).toBe(true);
+  });
+
+  test("the local stream path is not a provider", () => {
+    // Saving a track SYNQ may only stream is the listener's own yt-dlp, not a
+    // rights grant: it has no place in the grants registry and no provider
+    // lookup may ever return it.
+    expect(LOCAL_STREAM_SOURCE).toBe("stream");
+    expect(getDownloadProvider(LOCAL_STREAM_SOURCE)).toBeNull();
+    expect(
+      DOWNLOAD_PROVIDERS.some(
+        (provider) => provider.id === LOCAL_STREAM_SOURCE,
+      ),
+    ).toBe(false);
+  });
+
+  test("providerForTrackId only answers for namespaced grant ids", () => {
+    expect(providerForTrackId("jamendo:123")?.id).toBe("jamendo");
+    expect(providerForTrackId("sc:1234567")?.id).toBe("soundcloud");
+    // A bare YouTube video id is played, not granted.
+    expect(providerForTrackId("4Q9WNQcKLYU")).toBeNull();
+    expect(providerForTrackId("stream:4Q9WNQcKLYU")).toBeNull();
+    expect(providerForTrackId("")).toBeNull();
   });
 
   test("content types are normalized only when unambiguous", () => {

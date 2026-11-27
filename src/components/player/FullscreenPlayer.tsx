@@ -51,7 +51,7 @@ import {
   requestAuthorizedDownload,
   requestStreamDownload,
 } from "@/lib/authorizedDownload";
-import { youTubeVideoId } from "@/lib/downloadProviders";
+import { youTubeVideoId } from "@/lib/localStream";
 import { useNativeDownloadRecord } from "@/hooks/useNativeDownloads";
 import { nativeDownloadsSupported } from "@/lib/nativeDownloads";
 import {

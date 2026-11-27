@@ -22,7 +22,7 @@ import {
   requestAuthorizedDownload,
   requestStreamDownload,
 } from "@/lib/authorizedDownload";
-import { youTubeVideoId } from "@/lib/downloadProviders";
+import { youTubeVideoId } from "@/lib/localStream";
 import { nativeDownloadsSupported } from "@/lib/nativeDownloads";
 import { useAction } from "convex/react";
 import { cleanArtistName, cleanTrackTitle, type YtItem } from "@/lib/youtube";

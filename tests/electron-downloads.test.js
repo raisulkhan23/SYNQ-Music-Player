@@ -217,7 +217,7 @@ describe("Electron native download store", () => {
     expect(files.filter((name) => name.endsWith(".mp3"))).toHaveLength(0);
   });
 
-  test("IPC validation rejects file paths, HTTP, bad providers and bad metadata", () => {
+  test("IPC validation rejects file paths, HTTP, bad sources and bad metadata", () => {
     expect(() =>
       validateDownloadRequest(request({ downloadUrl: "file:///etc/passwd" })),
     ).toThrow("HTTPS");
@@ -226,7 +226,7 @@ describe("Electron native download store", () => {
     ).toThrow("HTTPS");
     expect(() =>
       validateDownloadRequest(request({ provider: "youtube" })),
-    ).toThrow("provider");
+    ).toThrow("source");
     expect(() => validateDownloadRequest(request({ trackId: "../escape" }))).toThrow(
       "track id",
     );

@@ -1,5 +1,6 @@
 import { Capacitor, registerPlugin } from "@capacitor/core";
-import type { AudioFormat, DownloadProviderId } from "@/lib/downloadProviders";
+import type { AudioFormat } from "@/lib/downloadProviders";
+import type { DownloadSourceId } from "@/lib/localStream";
 
 /**
  * The ONLY frontend entry point to offline storage.
@@ -28,7 +29,8 @@ export interface NativeDownloadMetadata {
   durationMs?: number;
   licenseUrl: string;
   attribution: string;
-  provider: DownloadProviderId;
+  /** A granting provider, or the local resolver that produced the file. */
+  provider: DownloadSourceId;
 }
 
 export interface NativeDownloadRecord {

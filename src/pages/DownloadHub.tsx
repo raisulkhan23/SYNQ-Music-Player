@@ -24,7 +24,8 @@ import {
   requestStreamDownload,
 } from "@/lib/authorizedDownload";
 import { downloadAvailability, downloadTargetId } from "@/lib/downloadAuth";
-import { formatBytes, youTubeVideoId } from "@/lib/downloadProviders";
+import { formatBytes } from "@/lib/downloadProviders";
+import { youTubeVideoId } from "@/lib/localStream";
 import {
   cancelNativeDownload,
   localArtworkUrl,
