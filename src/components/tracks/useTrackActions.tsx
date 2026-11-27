@@ -279,6 +279,42 @@ export function TrackActionsMenu({
   const streamable =
     nativeDownloadsSupported() && youTubeVideoId(item.id) !== null;
 
+  /**
+   * One Download action, two ways to get the file.
+   *
+   * A track from a granting provider (Jamendo, SoundCloud) asks the server for
+   * the licensed file; a plain YouTube track is saved with the listener's own
+   * yt-dlp. Both produce the same native queue record, so the outcome, the
+   * toast and the trip to the download hub are written once.
+   */
+  const startDownload = async () => {
+    const result = availability?.allowed
+      ? await requestAuthorizedDownload(
+          authorizeDownload,
+          downloadTargetId(item.id, item.jamendoId) ?? item.id,
+          // The copy is stored under the PLAYABLE's id (the YouTube upload
+          // offline playback looks up), while authorization is granted for the
+          // licensed Jamendo release.
+          item.jamendoId ? { storageKey: item.id } : undefined,
+        )
+      : await requestStreamDownload({
+          trackId: item.id,
+          title,
+          artist: actions.artistName,
+          ...(item.thumbnail ? { artworkUrl: item.thumbnail } : {}),
+          ...(item.duration
+            ? { durationMs: Math.round(item.duration * 1000) }
+            : {}),
+        });
+    if (result.started) toast.success("Download started");
+    else if (result.refusal.retryable) {
+      toast.error(result.refusal.message, {
+        description: "Try again in a moment.",
+      });
+    } else toast.error(result.refusal.message);
+    navigate("/downloads");
+  };
+
   return (
     <>
       <DropdownMenu modal={false}>
@@ -329,81 +365,16 @@ export function TrackActionsMenu({
           {/*
             Download.
 
-            This is a real action, not a disabled placeholder. It asks the
-            download hub what it can do with THIS track and then does that:
-            if the source licenses download, the transfer starts and the hub
-            opens showing live progress; if it does not, the user is told the
-            actual reason and taken to the hub, which reports the same truth.
-
-            The alternative — omitting the item until a rights-granting source
-            exists — would leave every track menu looking identical to how it
-            did before downloads existed, with no way to discover the feature.
+            Rendered only when there is a real way to produce the file: a
+            granting provider, or the desktop app's local resolver. The website
+            and the Android app get no affordance for a stream-only track, and a
+            disabled placeholder would only be noise.
           */}
-          {/*
-            Download.
-
-            Rendered ONLY for tracks SYNQ is authorized to distribute as files.
-            The previous version sent the listener's own resolved stream URL to
-            the download engine for every track, which meant pressing Download
-            on an ordinary YouTube track tried to save a copy SYNQ had no right
-            to make. There is no disabled placeholder here on purpose: an action
-            that is always unavailable is noise, and its absence is the honest
-            answer.
-          */}
-          {availability?.allowed ? (
+          {availability?.allowed || streamable ? (
             <DropdownMenuItem
               className="gap-2"
               onSelect={() => {
-                void (async () => {
-                  const result = await requestAuthorizedDownload(
-                    authorizeDownload,
-                    downloadTargetId(item.id, item.jamendoId) ?? item.id,
-                    // The copy is stored under the PLAYABLE's id (the YouTube
-                    // upload offline playback looks up), while authorization
-                    // is granted for the licensed Jamendo release.
-                    item.jamendoId ? { storageKey: item.id } : undefined,
-                  );
-                  if (result.started) {
-                    toast.success("Download started");
-                  } else if (result.refusal.retryable) {
-                    toast.error(result.refusal.message, {
-                      description: "Try again in a moment.",
-                    });
-                  } else {
-                    toast.error(result.refusal.message);
-                  }
-                  navigate("/downloads");
-                })();
-              }}
-            >
-              <Download className="size-4" />
-              Download
-            </DropdownMenuItem>
-          ) : streamable ? (
-            <DropdownMenuItem
-              className="gap-2"
-              onSelect={() => {
-                void (async () => {
-                  const result = await requestStreamDownload({
-                    trackId: item.id,
-                    title,
-                    artist: actions.artistName,
-                    ...(item.thumbnail ? { artworkUrl: item.thumbnail } : {}),
-                    ...(item.duration
-                      ? { durationMs: Math.round(item.duration * 1000) }
-                      : {}),
-                  });
-                  if (result.started) {
-                    toast.success("Download started");
-                  } else if (result.refusal.retryable) {
-                    toast.error(result.refusal.message, {
-                      description: "Try again in a moment.",
-                    });
-                  } else {
-                    toast.error(result.refusal.message);
-                  }
-                  navigate("/downloads");
-                })();
+                void startDownload();
               }}
             >
               <Download className="size-4" />

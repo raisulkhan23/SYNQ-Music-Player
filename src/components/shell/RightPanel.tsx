@@ -14,7 +14,7 @@ import { usePlayerStore } from "@/store/player";
 import { useShellStore } from "@/lib/shell";
 import { useTrackLyrics } from "@/components/player/useTrackLyrics";
 import { wordFill } from "@/lib/yrcParse";
-import { scrollWithinContainer } from "@/lib/scrollWithin";
+import { centreActiveLine } from "@/lib/scrollWithin";
 import {
   formatOffset,
   gradientStops,
@@ -220,24 +220,11 @@ function RightPanelLyrics({
   const containerRef = useRef<HTMLDivElement>(null);
   const hasCentredRef = useRef(false);
 
-  // Follow the active line (instant first centre, smooth after), mirroring
-  // the fullscreen lyrics panel's behaviour.
-  //
-  // The scroll is applied to THIS box only. `scrollIntoView` scrolled every
-  // scrollable ancestor as well, and in the shell that dragged the whole
-  // document — player bar included — into the middle of the window.
+  // Follow the active line: instant on the first centre, smooth after.
   useEffect(() => {
-    const el = containerRef.current?.querySelector<HTMLElement>(
-      "[data-active='true']",
-    );
-    if (!el) return;
     const first = !hasCentredRef.current;
     hasCentredRef.current = true;
-    const smooth =
-      !first &&
-      (typeof window === "undefined" ||
-        !window.matchMedia("(prefers-reduced-motion: reduce)").matches);
-    scrollWithinContainer(containerRef.current, el, smooth);
+    centreActiveLine(containerRef.current, !first);
   }, [lyrics.activeIndex]);
 
   if (loading) {

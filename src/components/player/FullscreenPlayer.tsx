@@ -6,7 +6,7 @@ import { SeekBar } from "@/components/player/SeekBar";
 import { TransportControls } from "@/components/player/TransportControls";
 import { useTrackLyrics } from "@/components/player/useTrackLyrics";
 import { wordFill } from "@/lib/yrcParse";
-import { scrollWithinContainer } from "@/lib/scrollWithin";
+import { centreActiveLine } from "@/lib/scrollWithin";
 import { VisualizerCanvas } from "@/components/player/VisualizerCanvas";
 import { VolumeControl } from "@/components/player/VolumeControl";
 import {
@@ -225,16 +225,7 @@ function LyricsPanel({
   // active line automatically, but a listener who scrolls away to read ahead
   // had no way back except scrolling by hand. This is that way back.
   const jumpToCurrent = () => {
-    const el = containerRef.current?.querySelector<HTMLElement>(
-      "[data-active='true']",
-    );
-    if (!el) return;
-    const smooth =
-      typeof window === "undefined" ||
-      !window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    // Scoped to the lyrics box: scrolling ancestors here again would move the
-    // page behind the overlay.
-    scrollWithinContainer(containerRef.current, el, smooth);
+    centreActiveLine(containerRef.current, true);
   };
 
   // Fetching, the active-line calculation and the auto-scroll all moved into

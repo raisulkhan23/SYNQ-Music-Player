@@ -4,12 +4,9 @@ import {
   safeDownloadStem,
   type DownloadProviderId,
 } from "@/lib/downloadProviders";
+import { LOCAL_STREAM_SOURCE, youTubeVideoId } from "@/lib/localStream";
 import {
-  LOCAL_STREAM_SOURCE,
-  youTubeVideoId,
-  youTubeWatchUrl,
-} from "@/lib/localStream";
-import {
+  downloadsPlatform,
   nativeDownloadsSupported,
   resolveNativeStreamUrl,
   startNativeDownload,
@@ -47,6 +44,22 @@ export type AuthorizedDownloadResult =
   | { started: true }
   | { started: false; refusal: DownloadRefusal };
 
+/** Both paths queue a transfer the same way, so both report it the same way. */
+function outcomeOf(
+  result: Awaited<ReturnType<typeof startNativeDownload>>,
+): AuthorizedDownloadResult {
+  if (result.started) return { started: true };
+  return {
+    started: false,
+    refusal: refuse(
+      result.reason === "unsupported-platform"
+        ? "unsupported-platform"
+        : "invalid-request",
+      result.message || DOWNLOAD_MESSAGES["invalid-request"],
+    ),
+  };
+}
+
 export async function requestAuthorizedDownload(
   authorize: (args: { trackId: string }) => Promise<
     | ({ authorized: true } & AuthorizationResult)
@@ -54,7 +67,6 @@ export async function requestAuthorizedDownload(
   >,
   trackId: string,
   opts: {
-    force?: boolean;
     /**
      * The id the local copy is stored under when it differs from the licensed
      * release id. A Jamendo-discovered track plays through its YouTube upload
@@ -90,9 +102,10 @@ export async function requestAuthorizedDownload(
     return { started: false, refusal: refuse("not-found") };
   }
 
-  const provider =
-    decision.provider ?? providerForTrackId(trackId)?.id ?? "jamendo";
-  if (!providerForTrackId(trackId) && provider !== "jamendo") {
+  // The registry decides which prefix may be granted; an id with no registered
+  // prefix is only acceptable when the server named the provider it granted.
+  const provider = providerForTrackId(trackId)?.id ?? decision.provider;
+  if (!provider) {
     return { started: false, refusal: refuse("not-authorized") };
   }
 
@@ -107,59 +120,50 @@ export async function requestAuthorizedDownload(
   const licenseUrl = /^https:\/\//i.test(decision.licenseUrl ?? "")
     ? decision.licenseUrl
     : provider === "soundcloud"
-      ? `https://soundcloud.com/`
+      ? "https://soundcloud.com/"
       : `https://www.jamendo.com/track/${encodeURIComponent(
           trackId.replace(/^jamendo:/, ""),
         )}`;
 
-  const result = await startNativeDownload({
-    trackId: storageKey,
-    downloadUrl: decision.downloadUrl,
-    filename,
-    contentType: decision.contentType,
-    provider,
-    title,
-    artist,
-    ...(decision.artworkUrl ? { artworkUrl: decision.artworkUrl } : {}),
-    ...(Number.isFinite(decision.durationMs)
-      ? { durationMs: decision.durationMs }
-      : {}),
-    licenseUrl,
-    attribution: decision.attribution?.trim() ?? "",
-  });
-
-  if (!result.started) {
-    return {
-      started: false,
-      refusal: refuse(
-        result.reason === "unsupported-platform"
-          ? "unsupported-platform"
-          : "invalid-request",
-        result.message || DOWNLOAD_MESSAGES["invalid-request"],
-      ),
-    };
-  }
-  return { started: true };
+  return outcomeOf(
+    await startNativeDownload({
+      trackId: storageKey,
+      downloadUrl: decision.downloadUrl,
+      filename,
+      contentType: decision.contentType,
+      provider,
+      title,
+      artist,
+      ...(decision.artworkUrl ? { artworkUrl: decision.artworkUrl } : {}),
+      ...(Number.isFinite(decision.durationMs)
+        ? { durationMs: decision.durationMs }
+        : {}),
+      licenseUrl,
+      attribution: decision.attribution?.trim() ?? "",
+    }),
+  );
 }
 
 /** Strip Electron's IPC wrapper so the user reads the shell's own sentence. */
 function readableError(error: unknown): string {
   const raw = error instanceof Error ? error.message : "";
-  return raw.replace(/^Error invoking remote method '[^']*':\s*(Error:\s*)?/, "").trim();
+  return raw
+    .replace(/^Error invoking remote method '[^']*':\s*(Error:\s*)?/, "")
+    .trim();
 }
 
 /**
  * Save a track SYNQ may only stream, using the yt-dlp the listener already has
  * on their own computer.
  *
- * This is deliberately a separate path from `requestAuthorizedDownload`: no
- * provider granted these bytes, so there is no grants check to pass. What
- * happens instead is exactly what the listener would get by running yt-dlp
- * themselves — the desktop shell resolves one already-muxed audio file and the
- * same validated download manager writes it to app storage.
+ * Deliberately a separate path from `requestAuthorizedDownload`: no provider
+ * granted these bytes, so there is no grants check to pass. What happens
+ * instead is exactly what the listener would get by running yt-dlp themselves —
+ * the desktop shell resolves one already-muxed audio file and the same
+ * validated download manager writes it to app storage.
  *
- * Every failure is reported verbatim (no yt-dlp installed, bot check, no audio
- * stream) rather than collapsed into "not offered for download".
+ * Every failure is reported verbatim (bot check, no audio stream, host not
+ * allowed) rather than collapsed into "not offered for download".
  */
 export async function requestStreamDownload(input: {
   trackId: string;
@@ -167,28 +171,28 @@ export async function requestStreamDownload(input: {
   artist: string;
   artworkUrl?: string;
   durationMs?: number;
-  /** Defaults to the YouTube watch page for the track id. */
-  watchUrl?: string;
 }): Promise<AuthorizedDownloadResult> {
-  if (!nativeDownloadsSupported()) {
+  // yt-dlp runs on the listener's desktop. Android has no local resolver, and a
+  // browser has no shell at all, so neither is offered this path.
+  if (downloadsPlatform() !== "electron") {
     return { started: false, refusal: refuse("unsupported-platform") };
   }
   const videoId = youTubeVideoId(input.trackId);
-  const watchUrl = input.watchUrl ?? (videoId ? youTubeWatchUrl(videoId) : null);
-  if (!watchUrl) {
+  if (!videoId) {
     return { started: false, refusal: refuse("invalid-request") };
   }
 
   let resolved;
   try {
-    resolved = await resolveNativeStreamUrl(watchUrl);
+    resolved = await resolveNativeStreamUrl(
+      `https://www.youtube.com/watch?v=${encodeURIComponent(videoId)}`,
+    );
   } catch (error) {
     return {
       started: false,
       refusal: refuse(
         "network",
-        readableError(error) ||
-          "The local downloader could not reach this track.",
+        readableError(error) || "The local downloader could not reach this track.",
       ),
     };
   }
@@ -197,39 +201,28 @@ export async function requestStreamDownload(input: {
       started: false,
       refusal: refuse(
         "not-configured",
-        "Saving this song uses yt-dlp on your computer, and it was not available.",
+        "This version of the desktop app has no local resolver. Update SYNQ to save this song.",
       ),
     };
   }
 
-  const result = await startNativeDownload({
-    trackId: input.trackId,
-    downloadUrl: resolved.url,
-    filename: safeDownloadStem("", input.artist, input.title, input.trackId),
-    contentType: resolved.contentType,
-    provider: LOCAL_STREAM_SOURCE,
-    title: input.title,
-    artist: input.artist,
-    ...(input.artworkUrl && /^https:\/\//i.test(input.artworkUrl)
-      ? { artworkUrl: input.artworkUrl }
-      : {}),
-    ...(Number.isFinite(input.durationMs)
-      ? { durationMs: input.durationMs }
-      : {}),
-    licenseUrl: "https://www.youtube.com/",
-    attribution: "Resolved locally with yt-dlp at your request.",
-  });
-
-  if (!result.started) {
-    return {
-      started: false,
-      refusal: refuse(
-        result.reason === "unsupported-platform"
-          ? "unsupported-platform"
-          : "invalid-request",
-        result.message || DOWNLOAD_MESSAGES["invalid-request"],
-      ),
-    };
-  }
-  return { started: true };
+  return outcomeOf(
+    await startNativeDownload({
+      trackId: input.trackId,
+      downloadUrl: resolved.url,
+      filename: safeDownloadStem("", input.artist, input.title, input.trackId),
+      contentType: resolved.contentType,
+      provider: LOCAL_STREAM_SOURCE,
+      title: input.title,
+      artist: input.artist,
+      ...(input.artworkUrl && /^https:\/\//i.test(input.artworkUrl)
+        ? { artworkUrl: input.artworkUrl }
+        : {}),
+      ...(Number.isFinite(input.durationMs)
+        ? { durationMs: input.durationMs }
+        : {}),
+      licenseUrl: "https://www.youtube.com/",
+      attribution: "Resolved locally with yt-dlp at your request.",
+    }),
+  );
 }

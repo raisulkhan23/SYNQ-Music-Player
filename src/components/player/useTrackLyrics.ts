@@ -9,7 +9,7 @@ import {
 import { api } from "@/convex/_generated/api";
 import type { WordLyricLine } from "@/lib/yrcParse";
 import { applyLineOffsets, lyricClock, useLyricSync } from "@/lib/lyricSync";
-import { scrollWithinContainer } from "@/lib/scrollWithin";
+import { centreActiveLine } from "@/lib/scrollWithin";
 import { useLyricOverrides } from "@/lib/meloLyricsOverride";
 
 /** One line of lyrics. `blank` marks a section break, not a word. */
@@ -362,20 +362,12 @@ export function useTrackLyrics(
       return;
     }
     if (!enabled || !synced) return;
-    const el = containerRef.current?.querySelector<HTMLElement>(
-      "[data-active='true']",
-    );
-    if (!el) return;
     const first = !hasCentredRef.current;
     hasCentredRef.current = true;
     // Only the lyrics box scrolls: `scrollIntoView` also moved every scrollable
     // ancestor, which is what shifted the whole app (player bar included) when
     // a new line became active.
-    const smooth =
-      !first &&
-      (typeof window === "undefined" ||
-        !window.matchMedia("(prefers-reduced-motion: reduce)").matches);
-    scrollWithinContainer(containerRef.current, el, smooth);
+    centreActiveLine(containerRef.current, !first);
   }, [enabled, panelOpen, activeIndex, synced]);
 
   return {

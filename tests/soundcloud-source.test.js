@@ -7,7 +7,6 @@ import {
 } from "../src/lib/playable.ts";
 import {
   soundcloudProviderId,
-  isTrackDownloadable,
   downloadTargetId,
   downloadAvailability,
   authorizedProviderId,
@@ -69,9 +68,10 @@ describe("soundcloud download eligibility", () => {
   });
 
   test("a bare numeric soundcloudId (provenance) is eligible", () => {
-    expect(isTrackDownloadable(undefined, null, "1245132")).toBe(true);
-    expect(isTrackDownloadable("sc:1245132", null)).toBe(true);
-    expect(isTrackDownloadable("dQw4w9WgXcQ", null)).toBe(false);
+    // Asked through `downloadAvailability` — the one predicate the UI reads.
+    expect(downloadAvailability(undefined, null, "1245132").allowed).toBe(true);
+    expect(downloadAvailability("sc:1245132", null).allowed).toBe(true);
+    expect(downloadAvailability("dQw4w9WgXcQ", null).allowed).toBe(false);
   });
 
   test("jamendo provenance wins over soundcloud provenance", () => {

@@ -1,3 +1,11 @@
+/** True when the listener asked the OS for less motion. */
+function prefersReducedMotion(): boolean {
+  return (
+    typeof window !== "undefined" &&
+    window.matchMedia("(prefers-reduced-motion: reduce)").matches
+  );
+}
+
 /**
  * Centre `el` inside `container` — and ONLY inside it.
  *
@@ -7,23 +15,37 @@
  * the player bar was dragged into the middle of the screen, which reads as the
  * app "randomly full-screening" itself. The lyrics box is the only thing that
  * should ever move, so it is scrolled by hand here.
- *
- * Returns true when the container actually moved, so callers can keep their
- * one-shot "centre it once, animate after that" logic honest.
  */
 export function scrollWithinContainer(
   container: HTMLElement | null | undefined,
   el: HTMLElement | null | undefined,
   smooth = false,
-): boolean {
-  if (!container || !el) return false;
+): void {
+  if (!container || !el) return;
   const box = container.getBoundingClientRect();
   const target = el.getBoundingClientRect();
   const delta = target.top - box.top - (box.height - target.height) / 2;
-  if (!Number.isFinite(delta) || Math.abs(delta) < 1) return false;
+  // Sub-pixel deltas are already centred; scrolling for them would only
+  // restart a smooth animation every time the line re-rendered.
+  if (!Number.isFinite(delta) || Math.abs(delta) < 1) return;
   container.scrollTo({
     top: container.scrollTop + delta,
     behavior: smooth ? "smooth" : "auto",
   });
-  return true;
+}
+
+/**
+ * Bring the container's active lyric line to its centre.
+ *
+ * Every lyric surface (right panel, fullscreen, mini player) marks the current
+ * line with `data-active`, so they all find it the same way and all obey the
+ * same reduced-motion rule. `smooth` is the caller's intent; motion preference
+ * is applied here so no surface can forget it.
+ */
+export function centreActiveLine(
+  container: HTMLElement | null | undefined,
+  smooth: boolean,
+): void {
+  const el = container?.querySelector<HTMLElement>("[data-active='true']");
+  scrollWithinContainer(container, el, smooth && !prefersReducedMotion());
 }

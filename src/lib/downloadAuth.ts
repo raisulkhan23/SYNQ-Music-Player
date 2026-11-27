@@ -122,9 +122,10 @@ export function authorizedTrackId(providerId: string | number): string {
  *
  * This is a UX filter, NOT a security control. The server independently
  * re-verifies every grant; a client that forges its way past this function
- * still gets a refusal.
+ * still gets a refusal. Callers ask `downloadAvailability`, which wraps it —
+ * there is no second predicate to keep in step.
  */
-export function isTrackDownloadable(
+function isTrackDownloadable(
   trackId: string | null | undefined,
   jamendoId?: string | null,
   soundcloudId?: string | null,

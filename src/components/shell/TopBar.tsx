@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useLocation, useNavigate } from "react-router";
 import {
   PanelRight,
@@ -119,18 +119,15 @@ export function TopBar() {
     };
   }, [query, onSearchRoute, searchYt]);
 
-  // History is refreshed whenever the field is focused: a search made on the
-  // page a moment ago should be offered here next time.
-  const refreshHistory = useCallback(() => setHistory(readHistory()), []);
-
   const suggestions = useMemo(() => {
     const term = query.trim();
     if (term.length < 2) return [] as string[];
-    const candidates = [
-      ...(onSearchRoute ? pageSuggestions : remote),
-      ...history,
-    ];
-    return buildSuggestions(term, candidates, 6);
+    // On the search route the page already built this list from its own
+    // results AND its history, so it is used as-is; rebuilding it here would
+    // only rank the same candidates twice. Off the route there are no results
+    // in memory, which is what the local request above is for.
+    if (onSearchRoute) return pageSuggestions;
+    return buildSuggestions(term, [...remote, ...history], 6);
   }, [query, onSearchRoute, pageSuggestions, remote, history]);
 
   // Click-outside closes the dropdown. Pointer events on the list itself are
@@ -172,20 +169,22 @@ export function TopBar() {
     return () => window.removeEventListener("keydown", onKey);
   }, []);
 
+  /** The URL is the record of a committed search, and the only thing Back reads. */
+  const goToSearch = (term: string) => {
+    const next = term.trim();
+    const current = new URLSearchParams(location.search).get("q") ?? "";
+    // Re-navigating to the query already in the URL would push a SECOND history
+    // entry for one search, so Back would then appear to do nothing.
+    if (onSearchRoute && current === next) return;
+    navigate(next ? `/search?q=${encodeURIComponent(next)}` : "/search");
+  };
+
   const submit = (term?: string) => {
     const next = (term ?? query).trim();
     if (term !== undefined) setQuery(next);
     setOpen(false);
     setActive(-1);
-    // On the search page the URL already mirrors what is being typed (with
-    // `replace`), so navigating to the same query again would push a SECOND
-    // history entry for one search — and Back would then appear to do nothing.
-    // Only a genuinely different query becomes a new entry.
-    const current = new URLSearchParams(location.search).get("q") ?? "";
-    const sameQuery = onSearchRoute && current === next;
-    if (!sameQuery) {
-      navigate(next ? `/search?q=${encodeURIComponent(next)}` : "/search");
-    }
+    goToSearch(next);
     // Keep the caret in the one search field: after submitting, the user is
     // still "in search" and typing should refine the same query.
     inputRef.current?.focus();
@@ -289,7 +288,9 @@ export function TopBar() {
             setOpen(true);
           }}
           onFocus={() => {
-            refreshHistory();
+            // A search made on the page a moment ago should be offered here
+            // next time, so history is re-read whenever the field is focused.
+            setHistory(readHistory());
             setOpen(true);
           }}
           onKeyDown={onKeyDown}
@@ -388,8 +389,7 @@ export function TopBar() {
                   // Switching sources keeps the current query so the change is
                   // never silent: the same search re-runs against the other
                   // index instead of dumping the user on an empty page.
-                  const q = query.trim();
-                  navigate(q ? `/search?q=${encodeURIComponent(q)}` : "/search");
+                  goToSearch(query);
                 }}
                 className={cn(
                   "rounded-full px-2.5 py-1 text-[11px] font-semibold whitespace-nowrap transition-colors",

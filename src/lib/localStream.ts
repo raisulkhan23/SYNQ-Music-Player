@@ -31,8 +31,3 @@ export function youTubeVideoId(trackId: string | null | undefined): string | nul
   const id = trackId.trim();
   return /^[A-Za-z0-9_-]{11}$/.test(id) ? id : null;
 }
-
-/** Watch page for a YouTube video id. */
-export function youTubeWatchUrl(videoId: string): string {
-  return `https://www.youtube.com/watch?v=${encodeURIComponent(videoId)}`;
-}

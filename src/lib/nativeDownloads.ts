@@ -320,12 +320,3 @@ export function subscribeNativeDownloads(listener: () => void): () => void {
   }
   return () => undefined;
 }
-
-/** Never allow a download action on a browser/PWA installation. */
-export function assertNativeDownloadPlatform(): void {
-  if (!nativeDownloadsSupported()) {
-    throw new Error(
-      "Downloads are available only in the SYNQ Android and desktop apps.",
-    );
-  }
-}
