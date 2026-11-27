@@ -374,7 +374,8 @@ function LyricsPanel({
                         : "h-0 opacity-0",
                     )}
                   />
-                  {wordLines && i < wordLines.length ? (
+                  {wordLines && i < wordLines.length &&
+                  wordLines[i].words.length > 0 ? (
                     /* Real per-word timings: karaoke fill. Only REAL timings
                        reach here — the parser never invents word stamps, so a
                        wrong highlight cannot be manufactured by a guess. */
@@ -391,7 +392,11 @@ function LyricsPanel({
                                 ? undefined
                                 : fill > 0
                                   ? {
-                                      backgroundImage: `linear-gradient(90deg, rgb(var(--tint)) 0 ${wipe.from}%, currentColor ${wipe.to}% 100%)`,
+                                      // A real colour, not `currentColor`: the
+                                      // element's own colour is `transparent`
+                                      // here, so currentColor made the unsung
+                                      // half of the word vanish mid-fill.
+                                      backgroundImage: `linear-gradient(90deg, rgb(var(--tint)) 0 ${wipe.from}%, color-mix(in oklab, var(--foreground) 45%, transparent) ${wipe.to}% 100%)`,
                                       WebkitBackgroundClip: "text",
                                       backgroundClip: "text",
                                       color: "transparent",

@@ -263,10 +263,30 @@ function RightPanelLyrics({
       className="min-h-0 flex-1 overflow-y-auto pr-1 [scrollbar-width:thin]"
     >
       <div className="flex flex-col gap-1 py-4">
-        {lyrics.lines.map((line, i) =>
-          line.blank ? (
-            <div key={`gap-${line.t}-${i}`} aria-hidden="true" className="h-4" />
-          ) : (
+        {lyrics.lines.map((line, i) => {
+          // An empty row is a SECTION BREAK, not a lyric. Providers emit blank
+          // rows, and sometimes two or three in a row between a verse and its
+          // chorus; drawing a spacer for each turned that into a hole in the
+          // middle of the song. Collapse a run to one gap.
+          const empty = line.blank || line.text.trim() === "";
+          if (empty) {
+            const previous = lyrics.lines?.[i - 1];
+            const previousEmpty =
+              !!previous && (previous.blank || previous.text.trim() === "");
+            if (previousEmpty) return null;
+            return (
+              <div
+                key={`gap-${line.t}-${i}`}
+                aria-hidden="true"
+                className="h-4"
+              />
+            );
+          }
+          // Word timings are indexed the same way as the lines they replace,
+          // but a line can still carry no words (an instrumental marker). Fall
+          // back to its text rather than rendering an invisible row.
+          const words = wordMode ? lyrics.wordLines?.[i]?.words : undefined;
+          return (
             <button
               key={`${line.t}-${i}`}
               type="button"
@@ -279,9 +299,9 @@ function RightPanelLyrics({
                   : "text-[13px] font-medium text-foreground/40 hover:text-foreground/70",
               )}
             >
-              {wordMode && lyrics.wordLines && i < lyrics.wordLines.length ? (
+              {words && words.length > 0 ? (
                 <span className="whitespace-pre-wrap">
-                  {lyrics.wordLines[i].words.map((word, w) => {
+                  {words.map((word, w) => {
                     const fill = wordFill(word, lyrics.time);
                     const wipe = gradientStops(fill, tightness);
                     return (
@@ -290,7 +310,12 @@ function RightPanelLyrics({
                         style={
                           fill > 0 && fill < 1
                             ? {
-                                backgroundImage: `linear-gradient(90deg, rgb(var(--tint)) 0 ${wipe.from}%, currentColor ${wipe.to}% 100%)`,
+                                // The unsung half must name a REAL colour.
+                                // `currentColor` here resolved to the element's
+                                // own `transparent`, so a line being sung
+                                // showed only the letters already passed —
+                                // which read as a blank gap in the panel.
+                                backgroundImage: `linear-gradient(90deg, rgb(var(--tint)) 0 ${wipe.from}%, color-mix(in oklab, var(--foreground) 40%, transparent) ${wipe.to}% 100%)`,
                                 WebkitBackgroundClip: "text",
                                 backgroundClip: "text",
                                 color: "transparent",
@@ -308,8 +333,8 @@ function RightPanelLyrics({
                 line.text
               )}
             </button>
-          ),
-        )}
+          );
+        })}
       </div>
     </div>
   );
