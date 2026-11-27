@@ -281,20 +281,13 @@ export function downloadAvailability(
   jamendoId?: string | null,
   soundcloudId?: string | null,
 ): DownloadAvailability {
-  if (isTrackDownloadable(trackId, jamendoId, soundcloudId)) {
-    const target = downloadTargetId(trackId, jamendoId, soundcloudId);
-    return {
-      allowed: true,
-      decision: {
-        ok: true,
-        providerId:
-          target ??
-          jamendoId ??
-          authorizedProviderId(trackId) ??
-          soundcloudProviderId(soundcloudId ?? trackId) ??
-          "",
-      },
-    };
-  }
-  return { allowed: false, decision: refuse("not-authorized") };
+  // The target is the provider id the download API is asked about, so it is
+  // also the only provider the decision may name. "Eligible but with nothing
+  // to ask about" is a contradiction, and an empty provider id would reach the
+  // native queue as a request it can never satisfy.
+  const target = isTrackDownloadable(trackId, jamendoId, soundcloudId)
+    ? downloadTargetId(trackId, jamendoId, soundcloudId)
+    : null;
+  if (!target) return { allowed: false, decision: refuse("not-authorized") };
+  return { allowed: true, decision: { ok: true, providerId: target } };
 }

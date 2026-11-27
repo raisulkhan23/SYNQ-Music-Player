@@ -49,7 +49,8 @@ function IconButton({
  * melo's transport.
  *
  * Sizes come from the reference: 38px round icon buttons with a 10px gap and a
- * 46px accent play button between them. The play glyph is melo's morphing
+ * 48px accent play button between them that widens into a 70px pill while the
+ * song plays (`.mpb-play[data-playing]`). The play glyph is melo's morphing
  * triangle/pause pair, driven by `.play-pause-morph` in index.css.
  */
 export function TransportControls({
@@ -117,6 +118,7 @@ export function TransportControls({
         title={isPlaying ? "Pause" : "Play"}
         onClick={togglePlay}
         disabled={!current}
+        data-playing={isPlaying ? "true" : undefined}
         className="mpb-play touch-manipulation"
       >
         {isBuffering && current ? (

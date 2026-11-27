@@ -582,7 +582,13 @@ export default function DownloadHub() {
                       </div>
                       <div>
                         <dt className="text-muted-foreground/60">Source</dt>
-                        <dd className="capitalize">{record.metadata.provider}</dd>
+                        <dd className="capitalize">
+                          {/* "stream" is a source id, not a name: a file saved
+                              here came from this computer's own resolver. */}
+                          {record.metadata.provider === "stream"
+                            ? "This computer (yt-dlp)"
+                            : record.metadata.provider}
+                        </dd>
                       </div>
                       {record.metadata.album ? (
                         <div>
