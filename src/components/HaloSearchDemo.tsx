@@ -15,8 +15,8 @@ import { HaloSearchInput } from "./HaloSearch"
 const MOCK_LOADING_MS = 4800
 
 /** Optional: tune loading line motion from the parent (defaults are already slower than placeholder). */
-const LOADING_STAGGER_SEC = 0.044
-const LOADING_CHAR_DURATION_SEC = 0.42
+const _LOADING_STAGGER_SEC = 0.044
+const _LOADING_CHAR_DURATION_SEC = 0.42
 
 export default function HaloSearchDemo() {
   const [searchValue, setSearchValue] = useState("")

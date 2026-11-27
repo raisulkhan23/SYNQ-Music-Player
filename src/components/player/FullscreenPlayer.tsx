@@ -6,6 +6,7 @@ import { SeekBar } from "@/components/player/SeekBar";
 import { TransportControls } from "@/components/player/TransportControls";
 import { useTrackLyrics } from "@/components/player/useTrackLyrics";
 import { wordFill } from "@/lib/yrcParse";
+import { scrollWithinContainer } from "@/lib/scrollWithin";
 import { VisualizerCanvas } from "@/components/player/VisualizerCanvas";
 import { VolumeControl } from "@/components/player/VolumeControl";
 import {
@@ -46,7 +47,11 @@ import {
   downloadTargetId,
   DOWNLOAD_MESSAGES,
 } from "@/lib/downloadAuth";
-import { requestAuthorizedDownload } from "@/lib/authorizedDownload";
+import {
+  requestAuthorizedDownload,
+  requestStreamDownload,
+} from "@/lib/authorizedDownload";
+import { youTubeVideoId } from "@/lib/downloadProviders";
 import { useNativeDownloadRecord } from "@/hooks/useNativeDownloads";
 import { nativeDownloadsSupported } from "@/lib/nativeDownloads";
 import {
@@ -224,10 +229,9 @@ function LyricsPanel({
     const smooth =
       typeof window === "undefined" ||
       !window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    el.scrollIntoView({
-      block: "center",
-      behavior: smooth ? "smooth" : "auto",
-    });
+    // Scoped to the lyrics box: scrolling ancestors here again would move the
+    // page behind the overlay.
+    scrollWithinContainer(containerRef.current, el, smooth);
   };
 
   // Fetching, the active-line calculation and the auto-scroll all moved into
@@ -1581,7 +1585,10 @@ function DownloadCurrentButton() {
     current.jamendoId,
     current.soundcloudId ?? current.id,
   );
-  if (!availability.allowed) return null;
+  // No provider grant? The desktop app still saves it with the listener's own
+  // local yt-dlp, so the button stays offered instead of vanishing.
+  const streamable = youTubeVideoId(current.id) !== null;
+  if (!availability.allowed && !streamable) return null;
 
   const downloading =
     record?.status === "queued" ||
@@ -1614,15 +1621,22 @@ function DownloadCurrentButton() {
           current.jamendoId,
           current.soundcloudId ?? current.id,
         );
-        if (!target) return;
+        if (!target && !streamable) return;
         void (async () => {
-          const result = await requestAuthorizedDownload(
-            authorizeDownload,
-            target,
-            // Authorized against the licensed release, stored under the
-            // playable's id so offline playback finds it.
-            current.jamendoId ? { storageKey: current.id } : undefined,
-          );
+          const result = target
+            ? await requestAuthorizedDownload(
+                authorizeDownload,
+                target,
+                // Authorized against the licensed release, stored under the
+                // playable's id so offline playback finds it.
+                current.jamendoId ? { storageKey: current.id } : undefined,
+              )
+            : await requestStreamDownload({
+                trackId: current.id,
+                title: current.title,
+                artist: current.artistName,
+                ...(current.coverUrl ? { artworkUrl: current.coverUrl } : {}),
+              });
           if (result.started) {
             toast.success("Download started");
           } else {

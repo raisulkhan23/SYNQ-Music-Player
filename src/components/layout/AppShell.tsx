@@ -879,9 +879,13 @@ export function AppShell() {
           </div>
         )}
       {/* The reference's global search row spans the full width above the
-          three-column workspace (sidebar · content · lyrics panel). Mobile
-          hides it: the phone has its own top bar and search page. */}
-      <div className="hidden shrink-0 lg:block">
+          three-column workspace (sidebar · content · lyrics panel).
+
+          It is shown at EVERY width now. It holds the only search field in
+          the app — the search page no longer renders its own — so hiding it on
+          the phone layout would leave nothing to type in. Below `lg` it stacks
+          into two rows (field, then source pills) instead of three columns. */}
+      <div className="shrink-0">
         <TopBar />
       </div>
 

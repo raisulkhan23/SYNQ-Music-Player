@@ -8,7 +8,7 @@
  * registry is a client-side capability description, not the authority.
  */
 
-export type DownloadProviderId = "jamendo" | "soundcloud";
+export type DownloadProviderId = "jamendo" | "soundcloud" | "stream";
 
 export interface DownloadProvider {
   id: DownloadProviderId;
@@ -34,6 +34,24 @@ export const AUDIO_FORMATS: readonly AudioFormat[] = [
   "ogg",
 ];
 
+/**
+ * A bare YouTube video id.
+ *
+ * This is the one id shape SYNQ plays without a distribution grant, so it is
+ * saved through the user's own local yt-dlp (`stream`) rather than through a
+ * provider download API.
+ */
+export function youTubeVideoId(trackId: string | null | undefined): string | null {
+  if (!trackId) return null;
+  const id = trackId.trim();
+  return /^[A-Za-z0-9_-]{11}$/.test(id) ? id : null;
+}
+
+/** Watch page for a YouTube video id. */
+export function youTubeWatchUrl(videoId: string): string {
+  return `https://www.youtube.com/watch?v=${encodeURIComponent(videoId)}`;
+}
+
 export const DOWNLOAD_PROVIDERS: readonly DownloadProvider[] = [
   {
     id: "jamendo",
@@ -52,6 +70,18 @@ export const DOWNLOAD_PROVIDERS: readonly DownloadProvider[] = [
     authorization:
       "The artist explicitly enabled downloads and the official SoundCloud API returned a download resource for this track.",
     formats: ["mp3", "m4a", "aac", "flac", "wav", "ogg"],
+  },
+  {
+    id: "stream",
+    label: "This computer",
+    // Never produced by a track id: the stream path is chosen explicitly.
+    trackIdPrefix: "stream:",
+    // Nothing on the source side grants this: the grant is the user's own
+    // yt-dlp, run locally, on their own internet connection.
+    grantField: "local yt-dlp",
+    authorization:
+      "Resolved and saved locally by the yt-dlp installed on this computer.",
+    formats: ["m4a"],
   },
 ];
 

@@ -55,11 +55,38 @@ describe("artistSearchQuery", () => {
 });
 
 describe("search page query handling", () => {
-  test("the query is derived from the URL on every render, not seeded once", () => {
-    // A useState initialiser runs on mount only. That is the whole bug: a
-    // ?q= arriving while the page was already open was thrown away.
+  test("the query comes from the one canonical shell store", () => {
+    // One value, owned by the shell store and read by the global top-bar field
+    // as well, so the page and the bar can never disagree about the query.
+    expect(tight(search)).toContain(
+      "constquery=useShellStore((s)=>s.searchQuery);",
+    );
+    expect(tight(search)).toContain(
+      "constsetSearchQuery=useShellStore((s)=>s.setSearchQuery);",
+    );
     expect(search).not.toContain('useState(() => sharedQuery ?? "")');
-    expect(flat(search)).toContain("const query = sharedQuery ?? typedQuery;");
+  });
+
+  test("the page renders no search input of its own", () => {
+    // A second field is the duplicate this redesign removed: typing in it
+    // produced a second request and a second copy of the text.
+    expect(search).not.toContain("role=\"combobox\"");
+    expect(search).not.toContain("<form");
+  });
+
+  test("the URL is mirrored into the store and back out", () => {
+    // URL -> store: a deep link, a reload and Back/forward all restore it.
+    expect(tight(search)).toContain("if(sharedQuery!==null)setSearchQuery(sharedQuery);");
+    // store -> URL happens on COMMIT only (Enter, a chip, a recent search).
+    // Mirroring every keystroke with `replace` rewrote the previous search's
+    // history entry, so Back skipped over it.
+    expect(tight(search)).toContain(
+      "setSearchParams(trimmed?{q:trimmed}:{});",
+    );
+    // No effect mirrors the store into the URL.
+    expect(search).not.toContain("previousQueryRef");
+    // The guard that stops a plain /search visit from wiping typed text.
+    expect(search).toContain("lastParamRef");
   });
 
   test("the ?q= is not wiped before it has been read", () => {
@@ -71,19 +98,8 @@ describe("search page query handling", () => {
 
   test("every way of changing the query goes through the one helper", () => {
     expect(search).toContain("const applyQuery = useCallback(");
-    expect(search).toContain("applyQuery(e.target.value)");
-    expect(search).toContain('applyQuery("")');
-    expect(search).toContain("applyQuery(surpriseQuery)");
-    expect(search).toContain("applyQuery(h)");
     expect(search).toContain("<BrowseView onPick={applyQuery} />");
     expect(search).not.toContain("setQuery(");
-  });
-
-  test("the helper clears the param so typing is not shadowed by a stale link", () => {
-    const fn = search.slice(search.indexOf("const applyQuery = useCallback("));
-    expect(tight(fn)).toContain(
-      'if(searchParams.has("q"))setSearchParams({},{replace:true});',
-    );
   });
 });
 

@@ -37,8 +37,8 @@ contextBridge.exposeInMainWorld(
   Object.freeze({
     isDesktop: true,
     platform: process.platform,
-    // The shell serves `app://synq`; the renderer uses it to build share links
-    // that are meaningful outside the app.
+    // The shell serves the app over loopback HTTP; the renderer uses this flag
+    // (not the origin) to decide that share links must be web URLs.
     shell: "electron",
 
     // --- Native offline downloads -----------------------------------------
@@ -57,6 +57,9 @@ contextBridge.exposeInMainWorld(
       getArtworkUrl: (trackId) =>
         ipcRenderer.invoke("desktop:downloads:artwork", trackId),
       getStorage: () => ipcRenderer.invoke("desktop:downloads:storage"),
+      // Resolve a watch page (allowlisted in main) to a direct audio file.
+      resolveStream: (watchUrl) =>
+        ipcRenderer.invoke("desktop:downloads:resolve", watchUrl),
       onChanged: (listener) => {
         if (typeof listener !== "function") return () => {};
         downloadListeners.add(listener);

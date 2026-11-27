@@ -14,7 +14,7 @@
  *   bun scripts/audit.playback.live.ts [deploymentUrl] [videoId ...]
  */
 
-const BASE = (process.argv[2] ?? "https://graceful-jaguar-949.convex.cloud").replace,
+const BASE = (process.argv[2] ?? "https://graceful-jaguar-949.convex.cloud").replace(
   /\/$/,
   "",
 );

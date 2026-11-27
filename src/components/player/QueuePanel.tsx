@@ -31,7 +31,8 @@ import {
   Save,
   Shuffle,
   Dices,
-  Infinity,
+  // Aliased: the icon's bare name shadows the global `Infinity`.
+  Infinity as InfinityIcon,
   Trash2,
   X,
 } from "lucide-react";
@@ -438,7 +439,7 @@ export function QueuePanel() {
                   : "text-muted-foreground hover:bg-white/5 hover:text-foreground",
               )}
             >
-              <Infinity className="size-3.5" />
+              <InfinityIcon className="size-3.5" />
               Auto
             </button>
             {/* save queue as playlist */}

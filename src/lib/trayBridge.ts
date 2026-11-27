@@ -31,7 +31,6 @@ export function useTrayBridge(): void {
       handler(usePlayerStore.getState());
     });
     // The bridge object is frozen and per-window; the listener lives as long
-    // as the app's root effect does.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // as the app's root effect does, so subscribing once is the whole point.
   }, []);
 }

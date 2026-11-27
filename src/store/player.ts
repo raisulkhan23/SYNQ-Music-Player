@@ -92,7 +92,6 @@ import {
   type Playable,
 } from "@/lib/playable";
 import { localArtworkUrl, localAudioUrl } from "@/lib/nativeDownloads";
-import { isDesktopShell } from "@/lib/pwa";
 import {
   AudioSourceError,
   detachHls,
@@ -3703,15 +3702,9 @@ function wireYoutubeEngine() {
           // of a blocker. Owner-disabled embedding (101/150) and removed or
           // invalid videos (2/5/100) are NOT, and must never produce the
           // "your blocker is blocking YouTube" message.
-          //
-          // Nor is 153 evidence of one in the desktop shell: YouTube refuses
-          // the shell's `app://` origin outright, so every embed answers 153
-          // with no blocker installed at all. Naming one there accused the
-          // listener of running something that was not running.
-          blockedProvider:
-            ytEngine.isEmbedBlocked(code) && !isDesktopShell()
-              ? "YouTube"
-              : s.blockedProvider,
+          blockedProvider: ytEngine.isEmbedBlocked(code)
+            ? "YouTube"
+            : s.blockedProvider,
           errorNonce: s.errorNonce + 1,
         }));
       }
@@ -3721,12 +3714,7 @@ function wireYoutubeEngine() {
   // Initialize the hidden YouTube player before the first click. This removes
   // the API/iframe startup delay while keeping playback lazy for the track
   // itself.
-  //
-  // Skipped in the desktop shell, where the embed can never load (YouTube
-  // rejects the `app://` origin with Error 153). Warming it there only builds
-  // a player that reports a fatal error at startup and leaves `blockedProvider`
-  // set for whatever is played afterwards.
-  if (!isDesktopShell()) ytEngine.warmup();
+  ytEngine.warmup();
 }
 
 // --- media session (lock screen / hardware keys) ------------------------------
@@ -4185,17 +4173,7 @@ export const usePlayerStore = create<PlayerStore>()((set, get) => {
       // the IFrame, `crossfadePossible()` returned false, and every plan
       // silently degraded to a cut. Asking for a crossfade now routes playback
       // the same way an effect preset already did.
-      // The desktop shell serves the renderer from `app://`, and YouTube will
-      // not configure a player for an origin that is not http(s): the embed
-      // answers Error 153 ("Video player configuration error") before it loads
-      // a video, for every track, and never reaches its onError callback — so
-      // the rescue chain never fired either. Measured live in the packaged app:
-      // both decks with no `src`, the IFrame showing Error 153, clock at 0:00.
-      // There is no embed engine in that shell; the resolved stream is the only
-      // thing that can produce sound.
-      const embedUnusable = isDesktopShell();
-      const wantDeckEngine =
-        embedUnusable || wantFilter || get().crossfade > 0 || get().gapless;
+      const wantDeckEngine = wantFilter || get().crossfade > 0 || get().gapless;
       // Gapless and crossfade are about the hand-off to the NEXT track, so they
       // must not spend the first play's silence on a stream lookup. Measured
       // here: 8.7s of buffering with no sound, and the URL that finally
@@ -4205,9 +4183,7 @@ export const usePlayerStore = create<PlayerStore>()((set, get) => {
       // EQ is different: Web Audio cannot tap the cross-origin IFrame, so an
       // active effect still requires the deck up front.
       const deckHasStream =
-        embedUnusable ||
-        wantFilter ||
-        (!!track.youtubeId && !!getCachedStream(track.youtubeId));
+        wantFilter || (!!track.youtubeId && !!getCachedStream(track.youtubeId));
       if (!deckHasStream && track.youtubeId) {
         void ytResolve(track.youtubeId).catch(() => undefined);
       }
@@ -5187,7 +5163,25 @@ export const usePlayerStore = create<PlayerStore>()((set, get) => {
     if (effectRetryTimer) clearTimeout(effectRetryTimer);
     let attempts = 0;
     const retryLater = () => {
-      if (attempts < 8) effectRetryTimer = setTimeout(tryResolve, 15_000);
+      if (attempts < 8) {
+        effectRetryTimer = setTimeout(tryResolve, 15_000);
+        return;
+      }
+      // Eight failures across two minutes is not a blip. YouTube's "confirm
+      // you're not a bot" gate refuses the resolver outright for many uploads,
+      // and an effect can only process a stream the deck owns — the IFrame
+      // mixes its audio inside a cross-origin frame that Web Audio cannot tap.
+      // The chain used to end silently here, leaving the effect looking applied
+      // while the video player was what the listener actually heard, which is
+      // exactly the "I hear no difference" report. Say it once, plainly.
+      const s = usePlayerStore.getState();
+      if (s.current?.youtubeId === videoId && s.audioFilter !== "off") {
+        toast.error("Effects can't be applied to this track", {
+          id: "fx-retry",
+          description:
+            "YouTube refused to serve this upload's audio stream. Effects need one; other tracks may still work.",
+        });
+      }
     };
     const tryResolve = () => {
       attempts += 1;

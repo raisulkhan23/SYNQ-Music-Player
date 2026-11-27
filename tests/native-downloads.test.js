@@ -71,13 +71,19 @@ describe("downloads are native-only", () => {
 });
 
 describe("provider grants", () => {
-  test("only the two explicit-grant providers are registered", () => {
+  test("the two grant providers are registered beside the local stream path", () => {
     expect(DOWNLOAD_PROVIDERS.map((provider) => provider.id)).toEqual([
       "jamendo",
       "soundcloud",
+      "stream",
     ]);
+    // Only Jamendo and SoundCloud grant downloads. `stream` is the user's own
+    // local yt-dlp saving a track SYNQ may only stream — it grants nothing, so
+    // it must never be treated as a rights grant.
     expect(
-      DOWNLOAD_PROVIDERS.every((provider) => provider.grantField.length > 0),
+      DOWNLOAD_PROVIDERS.filter((provider) => provider.id !== "stream").every(
+        (provider) => provider.grantField.length > 0,
+      ),
     ).toBe(true);
   });
 

@@ -1,19 +1,29 @@
-import { useEffect, useRef, useState } from "react";
-import { useNavigate } from "react-router";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useLocation, useNavigate } from "react-router";
 import {
   PanelRight,
   Search,
   X,
   ChevronLeft,
   ChevronRight,
-  Repeat,
+  Loader2,
 } from "lucide-react";
+import { useAction } from "convex/react";
+import { api } from "@/convex/_generated/api";
 import { cn } from "@/lib/utils";
 import { useShellStore, type SearchSource } from "@/lib/shell";
+import { buildSuggestions } from "@/lib/searchRelevance";
 
 /**
  * The reference layout's global search row: one search input plus the
  * music-source selector, spanning the top of the three-column workspace.
+ *
+ * ── One search, one query ─────────────────────────────────────────────────
+ *
+ * This input IS the search. The Search page no longer renders a second one:
+ * both read `searchQuery` from the shell store, so typing here updates the
+ * page live, submitting navigates to the results, and there is never a second
+ * empty box competing with this one.
  *
  * The sources are REAL, not decorative: "YouTube Music" navigates to SYNQ's
  * music-only search (the InnerTube-backed pipeline the app has always used),
@@ -24,56 +34,216 @@ import { useShellStore, type SearchSource } from "@/lib/shell";
  * There is deliberately no third "YouTube" pill: SYNQ's search is music-only
  * by design (video and creator results never enter discovery), so a second
  * button returning identical results would be decoration pretending to be a
- * feature. The desktop window keeps its NATIVE title bar — the Electron main
- * process documents that choice ("the window keeps the native frame and
- * system controls … instead of being re-implemented badly") — so this row is
- * the in-app equivalent of the reference's compact top area: search + source,
- * nothing else.
+ * feature. The desktop window keeps its NATIVE title bar, so this row is the
+ * in-app equivalent of the reference's compact top area: search + source.
  */
 const SOURCES: Array<{ id: SearchSource; label: string }> = [
-  { id: "youtube", label: "YouTube Music" },
+  { id: "youtube", label: "YouTube" },
   { id: "soundcloud", label: "SoundCloud" },
 ];
 
+const HISTORY_KEY = "ss.searchHistory";
+
+function readHistory(): string[] {
+  try {
+    const raw = localStorage.getItem(HISTORY_KEY);
+    const parsed = raw ? (JSON.parse(raw) as unknown) : [];
+    return Array.isArray(parsed)
+      ? parsed.filter((v): v is string => typeof v === "string")
+      : [];
+  } catch {
+    return [];
+  }
+}
+
 export function TopBar() {
   const navigate = useNavigate();
+  const location = useLocation();
   const searchSource = useShellStore((s) => s.searchSource);
   const setSearchSource = useShellStore((s) => s.setSearchSource);
+  const query = useShellStore((s) => s.searchQuery);
+  const setQuery = useShellStore((s) => s.setSearchQuery);
+  const pageSuggestions = useShellStore((s) => s.searchSuggestions);
   const rightPanelOpen = useShellStore((s) => s.rightPanelOpen);
   const setRightPanelOpen = useShellStore((s) => s.setRightPanelOpen);
   const sidebarCollapsed = useShellStore((s) => s.sidebarCollapsed);
   const setSidebarCollapsed = useShellStore((s) => s.setSidebarCollapsed);
-  const [query, setQuery] = useState("");
-  const inputRef = useRef<HTMLInputElement>(null);
 
-  // Keep the input in sync when the Search page pushes ?q= deep links.
+  const inputRef = useRef<HTMLInputElement>(null);
+  const formRef = useRef<HTMLFormElement>(null);
+  const [open, setOpen] = useState(false);
+  const [active, setActive] = useState(-1);
+  const [history, setHistory] = useState<string[]>(readHistory);
+  const [remote, setRemote] = useState<string[]>([]);
+  const [pending, setPending] = useState(false);
+  const searchYt = useAction(api.youtube.searchYoutube);
+
+  // The Search page is mounted while this route is active: it publishes the
+  // suggestions it already computed from its own results, so the bar never
+  // fires a second search for the same query.
+  const onSearchRoute = location.pathname.startsWith("/search");
+
+  // Off the search route there are no in-memory results to draw from, so the
+  // bar asks for a short list itself — debounced, one request per pause in
+  // typing, and every in-flight answer is discarded if the query moved on.
   useEffect(() => {
-    const sync = () => {
-      const q = new URLSearchParams(window.location.search).get("q");
-      if (q !== null) setQuery(q);
+    if (onSearchRoute) return;
+    const term = query.trim();
+    // Nothing worth asking for. Stale rows are dropped at render instead of
+    // being cleared here, so this effect never writes state synchronously.
+    if (term.length < 2) return;
+    let cancelled = false;
+    const timer = window.setTimeout(() => {
+      if (cancelled) return;
+      setPending(true);
+      searchYt({ query: term })
+        .then((result) => {
+          if (cancelled) return;
+          const candidates: string[] = [];
+          for (const item of result.items ?? []) {
+            candidates.push(item.title);
+            if (item.artist) candidates.push(item.artist);
+          }
+          setRemote(buildSuggestions(term, candidates, 6));
+        })
+        .catch(() => {
+          if (!cancelled) setRemote([]);
+        })
+        .finally(() => {
+          if (!cancelled) setPending(false);
+        });
+    }, 320);
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timer);
     };
-    sync();
-    window.addEventListener("popstate", sync);
-    return () => window.removeEventListener("popstate", sync);
+  }, [query, onSearchRoute, searchYt]);
+
+  // History is refreshed whenever the field is focused: a search made on the
+  // page a moment ago should be offered here next time.
+  const refreshHistory = useCallback(() => setHistory(readHistory()), []);
+
+  const suggestions = useMemo(() => {
+    const term = query.trim();
+    if (term.length < 2) return [] as string[];
+    const candidates = [
+      ...(onSearchRoute ? pageSuggestions : remote),
+      ...history,
+    ];
+    return buildSuggestions(term, candidates, 6);
+  }, [query, onSearchRoute, pageSuggestions, remote, history]);
+
+  // Click-outside closes the dropdown. Pointer events on the list itself are
+  // inside the form, so this only fires for genuinely unrelated clicks.
+  useEffect(() => {
+    if (!open) return;
+    const onPointerDown = (event: PointerEvent) => {
+      if (formRef.current?.contains(event.target as Node)) return;
+      setOpen(false);
+      setActive(-1);
+    };
+    document.addEventListener("pointerdown", onPointerDown);
+    return () => document.removeEventListener("pointerdown", onPointerDown);
+  }, [open]);
+
+  // Ctrl/⌘+K focuses search — the shortcut Spotify and the reference app use.
+  // It is ignored while the user is typing in some other field, so it can never
+  // steal a keystroke from a rename box or the lyrics editor.
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key?.toLowerCase() !== "k") return;
+      if (!event.metaKey && !event.ctrlKey) return;
+      if (event.shiftKey || event.altKey) return;
+      const target = event.target as HTMLElement | null;
+      if (
+        target &&
+        target !== inputRef.current &&
+        (target.isContentEditable ||
+          ["INPUT", "TEXTAREA", "SELECT"].includes(target.tagName))
+      ) {
+        return;
+      }
+      event.preventDefault();
+      inputRef.current?.focus();
+      inputRef.current?.select();
+      setOpen(true);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
   }, []);
 
-  const submit = () => {
-    const q = query.trim();
-    navigate(q ? `/search?q=${encodeURIComponent(q)}` : "/search");
+  const submit = (term?: string) => {
+    const next = (term ?? query).trim();
+    if (term !== undefined) setQuery(next);
+    setOpen(false);
+    setActive(-1);
+    // On the search page the URL already mirrors what is being typed (with
+    // `replace`), so navigating to the same query again would push a SECOND
+    // history entry for one search — and Back would then appear to do nothing.
+    // Only a genuinely different query becomes a new entry.
+    const current = new URLSearchParams(location.search).get("q") ?? "";
+    const sameQuery = onSearchRoute && current === next;
+    if (!sameQuery) {
+      navigate(next ? `/search?q=${encodeURIComponent(next)}` : "/search");
+    }
+    // Keep the caret in the one search field: after submitting, the user is
+    // still "in search" and typing should refine the same query.
+    inputRef.current?.focus();
   };
+
+  const pickSuggestion = (term: string) => submit(term);
+
+  const clear = () => {
+    setQuery("");
+    setRemote([]);
+    setPending(false);
+    setActive(-1);
+    setOpen(false);
+    if (onSearchRoute) navigate("/search", { replace: true });
+    inputRef.current?.focus();
+  };
+
+  const onKeyDown = (event: React.KeyboardEvent<HTMLInputElement>) => {
+    if (event.key === "Escape") {
+      if (open) {
+        event.preventDefault();
+        setOpen(false);
+        setActive(-1);
+      }
+      return;
+    }
+    if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+      if (!suggestions.length) return;
+      event.preventDefault();
+      setOpen(true);
+      setActive((current) => {
+        const size = suggestions.length;
+        if (event.key === "ArrowDown") return (current + 1) % size;
+        return current <= 0 ? size - 1 : current - 1;
+      });
+      return;
+    }
+    if (event.key === "Enter") {
+      event.preventDefault();
+      if (open && active >= 0 && suggestions[active]) {
+        pickSuggestion(suggestions[active]);
+        return;
+      }
+      submit();
+    }
+  };
+
+  const showList = open && suggestions.length > 0;
 
   return (
     /*
-      A THREE-COLUMN GRID, not `justify-between`.
-
-      With a flex row the search only LOOKED centred when the two side groups
-      happened to be the same width — they are not: the left group is one 32px
-      button and the right holds that plus two source pills. So the input sat
-      left of centre and drifted further as the source labels grew. Equal
-      `1fr` outer columns pin the middle column at the row's true centre no
-      matter what either side contains.
+      A THREE-COLUMN GRID, not `justify-between`: equal `1fr` outer columns pin
+      the middle column at the row's true centre no matter what either side
+      contains. The centre is deliberately narrow (26rem) — a search field that
+      spans half the window is the thing that squeezed the source pills into a
+      single cycling button. Both pills now always fit, side by side.
     */
-    <div className="grid shrink-0 grid-cols-[minmax(0,1fr)_minmax(0,36rem)_minmax(0,1fr)] items-center gap-3 px-4 py-2.5 sm:px-6">
+    <div className="grid shrink-0 grid-cols-1 items-center gap-2 px-3 py-2 lg:grid-cols-[minmax(0,1fr)_minmax(0,26rem)_minmax(0,1fr)] lg:gap-3 lg:px-6">
       {/* Sidebar collapse/expand toggle — only on desktop where sidebar exists */}
       <button
         type="button"
@@ -89,8 +259,10 @@ export function TopBar() {
         )}
       </button>
 
-      {/* Centered search form — takes available space between sidebar toggle and right controls */}
+      {/* The one search field in the app. */}
       <form
+        ref={formRef}
+        role="search"
         className="relative w-full"
         onSubmit={(event) => {
           event.preventDefault();
@@ -98,30 +270,84 @@ export function TopBar() {
         }}
       >
         <Search
-          className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground"
+          className="pointer-events-none absolute top-1/2 left-3 size-3.5 -translate-y-1/2 text-muted-foreground"
           aria-hidden="true"
         />
         <input
           ref={inputRef}
           type="search"
           value={query}
-          onChange={(event) => setQuery(event.target.value)}
-          placeholder="Search tracks, artists, or albums"
-          aria-label="Search tracks, artists, or albums"
-          className="h-9 w-full rounded-full border border-white/[0.08] bg-[var(--surface-container)] pr-9 pl-9 text-sm text-foreground outline-none transition-colors placeholder:text-muted-foreground focus:border-[rgb(var(--tint)_/_0.5)]"
+          role="combobox"
+          aria-expanded={showList}
+          aria-controls="synq-global-search-suggestions"
+          aria-autocomplete="list"
+          aria-label="Search songs, artists, or albums"
+          placeholder="What do you want to play?"
+          onChange={(event) => {
+            setQuery(event.target.value);
+            setActive(-1);
+            setOpen(true);
+          }}
+          onFocus={() => {
+            refreshHistory();
+            setOpen(true);
+          }}
+          onKeyDown={onKeyDown}
+          className="h-8 w-full rounded-full border border-white/[0.08] bg-[var(--surface-container)] pr-16 pl-8 text-[13px] text-foreground outline-none transition-colors placeholder:text-muted-foreground focus:border-[rgb(var(--tint)_/_0.5)] [&::-webkit-search-cancel-button]:hidden"
         />
-        {query ? (
-          <button
-            type="button"
-            aria-label="Clear search"
-            className="absolute top-1/2 right-3 -translate-y-1/2 text-muted-foreground transition-colors hover:text-foreground"
-            onClick={() => {
-              setQuery("");
-              inputRef.current?.focus();
-            }}
+        <div className="absolute top-1/2 right-2.5 flex -translate-y-1/2 items-center gap-1">
+          {pending && query.trim().length >= 2 ? (
+            <Loader2
+              className="size-3.5 animate-spin text-muted-foreground"
+              aria-label="Looking for suggestions"
+            />
+          ) : null}
+          {query ? (
+            <button
+              type="button"
+              aria-label="Clear search"
+              title="Clear search"
+              className="text-muted-foreground transition-colors hover:text-foreground"
+              onClick={clear}
+            >
+              <X className="size-3.5" />
+            </button>
+          ) : null}
+        </div>
+
+        {showList ? (
+          <ul
+            id="synq-global-search-suggestions"
+            role="listbox"
+            aria-label="Search suggestions"
+            className="absolute top-full right-0 left-0 z-50 mt-1.5 isolate max-h-[min(60vh,22rem)] overflow-y-auto rounded-xl border border-white/10 bg-popover py-1 shadow-2xl shadow-black/50 ring-1 ring-black/20"
           >
-            <X className="size-4" />
-          </button>
+            {suggestions.map((suggestion, index) => (
+              <li
+                key={suggestion}
+                role="option"
+                aria-selected={index === active}
+              >
+                <button
+                  type="button"
+                  // `onMouseDown` is prevented so the input does not blur and
+                  // close the list before the click lands.
+                  onMouseDown={(event) => event.preventDefault()}
+                  onClick={() => pickSuggestion(suggestion)}
+                  onMouseEnter={() => setActive(index)}
+                  className={cn(
+                    "flex w-full items-center gap-2 px-3 py-1.5 text-left text-[13px] transition-colors",
+                    index === active
+                      ? "bg-white/[0.09] text-foreground"
+                      : "text-muted-foreground hover:bg-white/[0.05]",
+                  )}
+                >
+                  <Search className="size-3 shrink-0 opacity-60" />
+                  <span className="truncate">{suggestion}</span>
+                </button>
+              </li>
+            ))}
+          </ul>
         ) : null}
       </form>
 
@@ -142,51 +368,32 @@ export function TopBar() {
           )}
         </button>
 
-        {/* Source selector — the active pill writes the shell store; the search
-            page reads the same value, so this is the one source of truth.
-
-            Two labelled pills only where there is room for them. At `lg` the
-            right grid column is ~200px (half of what the 36rem search leaves),
-            while the pills plus the panel toggle need ~240px, so "SoundCloud"
-            was clipped by the window edge. Below `xl` the same choice is a
-            single cycling button instead of a truncated one. */}
-        <button
-          type="button"
-          onClick={() => {
-            const next = searchSource === "youtube" ? "soundcloud" : "youtube";
-            setSearchSource(next);
-            const q = query.trim();
-            navigate(q ? `/search?q=${encodeURIComponent(q)}` : "/search");
-          }}
-          aria-label={`Music source: ${searchSource === "youtube" ? "YouTube Music" : "SoundCloud"}. Switch source`}
-          title={`Music source: ${searchSource === "youtube" ? "YouTube Music" : "SoundCloud"}`}
-          className="flex shrink-0 items-center gap-1.5 rounded-full border border-white/[0.08] px-2.5 py-1.5 text-xs font-semibold text-muted-foreground transition-colors hover:border-white/25 hover:text-foreground xl:hidden"
-        >
-          <Repeat className="size-3.5" aria-hidden="true" />
-          {searchSource === "youtube" ? "YouTube" : "SoundCloud"}
-        </button>
+        {/* Source selector — two pills, always side by side. The active one
+            writes the shell store; the search page reads the same value. */}
         <div
-          className="hidden shrink-0 items-center gap-1 xl:flex"
+          className="flex shrink-0 items-center gap-1 rounded-full border border-white/[0.08] p-0.5"
           role="group"
           aria-label="Music source"
         >
           {SOURCES.map((source) => {
-            const active = searchSource === source.id;
+            const isActive = searchSource === source.id;
             return (
               <button
                 key={source.id}
                 type="button"
-                aria-pressed={active}
+                aria-pressed={isActive}
+                title={`Search ${source.label}`}
                 onClick={() => {
                   setSearchSource(source.id);
-                  // Switching sources jumps to the results for the current
-                  // query (or the search page) so the change is never silent.
+                  // Switching sources keeps the current query so the change is
+                  // never silent: the same search re-runs against the other
+                  // index instead of dumping the user on an empty page.
                   const q = query.trim();
                   navigate(q ? `/search?q=${encodeURIComponent(q)}` : "/search");
                 }}
                 className={cn(
-                  "rounded-full px-3 py-1.5 text-xs font-semibold transition-colors",
-                  active
+                  "rounded-full px-2.5 py-1 text-[11px] font-semibold whitespace-nowrap transition-colors",
+                  isActive
                     ? "bg-white text-black"
                     : "text-muted-foreground hover:text-foreground",
                 )}
@@ -200,4 +407,3 @@ export function TopBar() {
     </div>
   );
 }
-

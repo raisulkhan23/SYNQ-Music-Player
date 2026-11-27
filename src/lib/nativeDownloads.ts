@@ -97,7 +97,18 @@ interface ElectronDownloadsBridge {
   getPlaybackUrl: (trackId: string) => Promise<{ url: string | null }>;
   getArtworkUrl: (trackId: string) => Promise<{ url: string | null }>;
   getStorage: () => Promise<NativeStorageInfo>;
+  /** Optional: older shells have no local resolver. */
+  resolveStream?: (
+    watchUrl: string,
+  ) => Promise<ResolvedStream | null>;
   onChanged: (listener: () => void) => () => void;
+}
+
+/** A direct audio file resolved from a watch page by the local yt-dlp. */
+export interface ResolvedStream {
+  url: string;
+  contentType: string;
+  format: string;
 }
 
 function electronBridge(): ElectronDownloadsBridge | null {
@@ -224,6 +235,24 @@ export async function nativeStorageInfo(): Promise<NativeStorageInfo | null> {
   } catch {
     return null;
   }
+}
+
+/**
+ * Ask the desktop shell to resolve a watch page to a direct audio file with
+ * the yt-dlp installed on this computer.
+ *
+ * Throws with the shell's own reason (missing binary, no audio stream, host
+ * not allowed) so the caller can show the real cause. Returns null only when
+ * the current platform has no local resolver at all.
+ */
+export async function resolveNativeStreamUrl(
+  watchUrl: string,
+): Promise<ResolvedStream | null> {
+  if (downloadsPlatform() !== "electron") return null;
+  const bridge = electronBridge();
+  if (!bridge?.resolveStream) return null;
+  const resolved = await bridge.resolveStream(watchUrl);
+  return resolved && typeof resolved.url === "string" ? resolved : null;
 }
 
 /**

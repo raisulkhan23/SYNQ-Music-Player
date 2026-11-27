@@ -57,7 +57,8 @@ describe("CommandPaletteHint is width-aware", () => {
     // unaffected. The span carries a layout class, so match the element, not
     // the text.
     expect(palette).toMatch(/<span[^>]*>Search<\/span>/);
-    expect(palette).toMatch(/<kbd[^>]*>\s*⌘K\s*<\/kbd>/);
+    // ⌘/Ctrl+K now focuses the global search; the palette moved to ⇧K.
+    expect(palette).toMatch(/<kbd[^>]*>\s*⌘⇧K\s*<\/kbd>/);
   });
 
   test("the compact form stays a fixed square, for any future narrow mount", () => {
@@ -77,7 +78,7 @@ describe("CommandPaletteHint is width-aware", () => {
       palette.indexOf("if (compact) {") + 900,
     );
     expect(compactBranch).toMatch(/aria-label="Open command palette"/);
-    expect(compactBranch).toMatch(/title="Search \(⌘K\)"/);
+    expect(compactBranch).toMatch(/title="Search \(⌘⇧K\)"/);
   });
 
   test("the mount drives the same store as the ⌘K hotkey", () => {

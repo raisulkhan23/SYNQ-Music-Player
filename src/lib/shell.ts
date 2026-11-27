@@ -56,6 +56,28 @@ function readSidebarCollapsed(): boolean {
 interface ShellState {
   searchSource: SearchSource;
   setSearchSource: (source: SearchSource) => void;
+  /**
+   * THE canonical search query.
+   *
+   * Both the global search bar and the Search page read this one value, so
+   * there is no second copy to drift out of sync and no chance of two visible
+   * inputs holding different text. It is deliberately NOT persisted: a reload
+   * of `/search?q=…` restores the query from the URL (the single durable
+   * representation of a submitted search), while a reload of any other page
+   * starts empty — which is what a fresh launch should do.
+   */
+  searchQuery: string;
+  setSearchQuery: (query: string) => void;
+  /**
+   * Suggestions published by the Search page while it is mounted.
+   *
+   * The page already has the metadata the suggestions are built from (its own
+   * results), so the top bar reuses that instead of firing a second search for
+   * the same query. Off the search route the page is unmounted and the bar
+   * falls back to its own debounced lookup.
+   */
+  searchSuggestions: string[];
+  setSearchSuggestions: (suggestions: string[]) => void;
   rightPanelOpen: boolean;
   setRightPanelOpen: (open: boolean) => void;
   sidebarCollapsed: boolean;
@@ -72,6 +94,11 @@ export const useShellStore = create<ShellState>()((set) => ({
       /* storage unavailable */
     }
   },
+  searchQuery: "",
+  setSearchQuery: (query) => set({ searchQuery: query }),
+  searchSuggestions: [],
+  setSearchSuggestions: (suggestions) =>
+    set({ searchSuggestions: suggestions }),
   rightPanelOpen: readRightPanel(),
   setRightPanelOpen: (open) => {
     set({ rightPanelOpen: open });

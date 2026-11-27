@@ -140,7 +140,7 @@ Interface screenshots are captured from the running app at each release; none ar
    npm run desktop:installer   # NSIS installer in desktop-dist/
    ```
 2. Run `desktop-dist/SYNQ-Setup-1.0.1.exe`. Windows SmartScreen will warn about an unsigned build — **More info → Run anyway** is expected for a self-signed installer.
-3. The desktop shell serves `dist/` from `app://synq/`, so router paths and deep links keep working. It needs `dist/` to exist: run `npm run build` first.
+3. The desktop shell serves `dist/` over loopback HTTP (`http://localhost:51789/`), so router paths and deep links keep working. It needs `dist/` to exist: run `npm run build` first.
 
 ### Android
 

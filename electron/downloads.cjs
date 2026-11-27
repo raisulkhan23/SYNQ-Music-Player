@@ -12,11 +12,12 @@ const crypto = require("node:crypto");
 const fs = require("node:fs/promises");
 const path = require("node:path");
 const { Readable } = require("node:stream");
+const { spawn } = require("node:child_process");
 
 const MAX_FILE_BYTES = 512 * 1024 * 1024;
 const MAX_ARTWORK_BYTES = 8 * 1024 * 1024;
 const MAX_ACTIVE = 2;
-const ALLOWED_PROVIDERS = new Set(["jamendo", "soundcloud"]);
+const ALLOWED_PROVIDERS = new Set(["jamendo", "soundcloud", "stream"]);
 const ALLOWED_FORMATS = new Set(["mp3", "m4a", "aac", "flac", "wav", "ogg"]);
 
 const MIME_BY_FORMAT = {
@@ -66,6 +67,152 @@ function isAllowedContentType(value) {
     type === "application/ogg" ||
     type === "application/octet-stream"
   );
+}
+
+/**
+ * Hosts whose pages the local `yt-dlp` binary may be pointed at.
+ *
+ * Only ever an explicit allowlist: the renderer names a watch page, never a
+ * URL yt-dlp would fetch directly, and never a file:// or a local path.
+ */
+const RESOLVABLE_HOSTS = new Set([
+  "youtube.com",
+  "www.youtube.com",
+  "m.youtube.com",
+  "music.youtube.com",
+  "youtu.be",
+  "www.youtu.be",
+]);
+
+const YTDLP_TIMEOUT_MS = 45_000;
+
+function isResolvablePage(value) {
+  if (!isHttpsUrl(value, 2048)) return false;
+  try {
+    return RESOLVABLE_HOSTS.has(new URL(value).hostname.toLowerCase());
+  } catch {
+    return false;
+  }
+}
+
+/** Keep the last non-empty stderr line; that is the sentence worth showing. */
+function lastErrorLine(text) {
+  const lines = String(text ?? "")
+    .split(/\r?\n/)
+    .map((line) => line.trim())
+    .filter(Boolean);
+  return lines.length > 0 ? lines[lines.length - 1].slice(0, 300) : "";
+}
+
+/**
+ * Resolve a watch page to a direct, finished audio file with the user's own
+ * local yt-dlp.
+ *
+ * The renderer never runs a binary or supplies flags: it names a page, this
+ * module builds the argument list, and only a single already-muxed `m4a`
+ * stream is asked for — no ffmpeg, and the downloader's magic-byte validation
+ * still decides what the file really is.
+ */
+function resolveWithYtdlp(watchUrl) {
+  return new Promise((resolve, reject) => {
+    if (!isResolvablePage(watchUrl)) {
+      reject(new Error("That page cannot be resolved by SYNQ."));
+      return;
+    }
+    const binary = process.env.SYNQ_YTDLP || "yt-dlp";
+    const args = [
+      "--no-playlist",
+      "--no-warnings",
+      "--no-progress",
+      "--no-simulate",
+      "-f",
+      "bestaudio[ext=m4a]",
+      "--print",
+      "%(ext)s|%(url)s",
+      watchUrl,
+    ];
+    let child;
+    try {
+      child = spawn(binary, args, { windowsHide: true, stdio: ["ignore", "pipe", "pipe"] });
+    } catch {
+      reject(new Error("yt-dlp is not available on this computer."));
+      return;
+    }
+    let stdout = "";
+    let stderr = "";
+    let settled = false;
+    const finish = (error, value) => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      if (error) reject(error);
+      else resolve(value);
+    };
+    const timer = setTimeout(() => {
+      try {
+        child.kill();
+      } catch {
+        // The child may have already exited.
+      }
+      finish(new Error("yt-dlp took too long to resolve this track."));
+    }, YTDLP_TIMEOUT_MS);
+
+    child.stdout.setEncoding("utf8");
+    child.stderr.setEncoding("utf8");
+    child.stdout.on("data", (chunk) => {
+      stdout += chunk;
+      if (stdout.length > 262_144) {
+        try {
+          child.kill();
+        } catch {
+          // Ignore: the timeout covers this case too.
+        }
+      }
+    });
+    child.stderr.on("data", (chunk) => {
+      stderr = (stderr + chunk).slice(-8192);
+    });
+    child.on("error", () => {
+      finish(
+        new Error(
+          "yt-dlp is not installed or could not be started on this computer.",
+        ),
+      );
+    });
+    child.on("close", (code) => {
+      if (code !== 0) {
+        finish(
+          new Error(
+            lastErrorLine(stderr) ||
+              "yt-dlp could not resolve an audio stream for this track.",
+          ),
+        );
+        return;
+      }
+      const line = stdout.trim().split(/\r?\n/).filter(Boolean).pop() ?? "";
+      const separator = line.indexOf("|");
+      if (separator <= 0) {
+        finish(new Error("yt-dlp returned no audio stream for this track."));
+        return;
+      }
+      const format = line.slice(0, separator).trim().toLowerCase();
+      const url = line.slice(separator + 1).trim();
+      const mime = MIME_BY_FORMAT[format];
+      if (!mime) {
+        finish(
+          new Error(
+            `yt-dlp returned an unsupported audio format (${format || "unknown"}).`,
+          ),
+        );
+        return;
+      }
+      if (!/^https:\/\//i.test(url)) {
+        finish(new Error("yt-dlp returned an insecure stream URL."));
+        return;
+      }
+      finish(null, { url, contentType: mime, format });
+    });
+  });
 }
 
 /** Validate everything crossing the renderer -> main boundary. */
@@ -875,6 +1022,7 @@ async function handleMediaRequest(store, request) {
 
 module.exports = {
   NativeDownloadStore,
+  resolveWithYtdlp,
   validateDownloadRequest,
   detectAudioFormat,
   detectImageExtension,

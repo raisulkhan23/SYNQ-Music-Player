@@ -165,7 +165,10 @@ describe("the server-side honesty rules (source contract)", () => {
   test("a SoundCloud error never falls into the YouTube substitution path", () => {
     const bar = readSource("src/components/player/PlayerBar.tsx");
     const guard = bar.indexOf('track.source === "soundcloud"');
-    const youtubeRescue = bar.indexOf("if (!track.audioUrl) {");
+    // Deck ownership, not the `audioUrl` label, decides the YouTube rescue:
+    // a normal YouTube track carries `https://youtu.be/<id>` in that field, so
+    // anchoring on `!track.audioUrl` would match nothing.
+    const youtubeRescue = bar.indexOf("if (!audioElementIsSource(track)) {");
     expect(guard).toBeGreaterThan(-1);
     expect(youtubeRescue).toBeGreaterThan(guard);
     const block = bar.slice(guard, youtubeRescue);

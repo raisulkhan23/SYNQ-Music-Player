@@ -2,10 +2,13 @@ import {
   isAllowedAudioContentType,
   providerForTrackId,
   safeDownloadStem,
+  youTubeVideoId,
+  youTubeWatchUrl,
   type DownloadProviderId,
 } from "@/lib/downloadProviders";
 import {
   nativeDownloadsSupported,
+  resolveNativeStreamUrl,
   startNativeDownload,
 } from "@/lib/nativeDownloads";
 import {
@@ -120,6 +123,98 @@ export async function requestAuthorizedDownload(
       : {}),
     licenseUrl,
     attribution: decision.attribution?.trim() ?? "",
+  });
+
+  if (!result.started) {
+    return {
+      started: false,
+      refusal: refuse(
+        result.reason === "unsupported-platform"
+          ? "unsupported-platform"
+          : "invalid-request",
+        result.message || DOWNLOAD_MESSAGES["invalid-request"],
+      ),
+    };
+  }
+  return { started: true };
+}
+
+/** Strip Electron's IPC wrapper so the user reads the shell's own sentence. */
+function readableError(error: unknown): string {
+  const raw = error instanceof Error ? error.message : "";
+  return raw.replace(/^Error invoking remote method '[^']*':\s*(Error:\s*)?/, "").trim();
+}
+
+/**
+ * Save a track SYNQ may only stream, using the yt-dlp the listener already has
+ * on their own computer.
+ *
+ * This is deliberately a separate path from `requestAuthorizedDownload`: no
+ * provider granted these bytes, so there is no grants check to pass. What
+ * happens instead is exactly what the listener would get by running yt-dlp
+ * themselves — the desktop shell resolves one already-muxed audio file and the
+ * same validated download manager writes it to app storage.
+ *
+ * Every failure is reported verbatim (no yt-dlp installed, bot check, no audio
+ * stream) rather than collapsed into "not offered for download".
+ */
+export async function requestStreamDownload(input: {
+  trackId: string;
+  title: string;
+  artist: string;
+  artworkUrl?: string;
+  durationMs?: number;
+  /** Defaults to the YouTube watch page for the track id. */
+  watchUrl?: string;
+}): Promise<AuthorizedDownloadResult> {
+  if (!nativeDownloadsSupported()) {
+    return { started: false, refusal: refuse("unsupported-platform") };
+  }
+  const videoId = youTubeVideoId(input.trackId);
+  const watchUrl = input.watchUrl ?? (videoId ? youTubeWatchUrl(videoId) : null);
+  if (!watchUrl) {
+    return { started: false, refusal: refuse("invalid-request") };
+  }
+
+  let resolved;
+  try {
+    resolved = await resolveNativeStreamUrl(watchUrl);
+  } catch (error) {
+    return {
+      started: false,
+      refusal: refuse(
+        "network",
+        readableError(error) ||
+          "The local downloader could not reach this track.",
+      ),
+    };
+  }
+  if (!resolved) {
+    return {
+      started: false,
+      refusal: refuse(
+        "not-configured",
+        "Saving this song uses yt-dlp on your computer, and it was not available.",
+      ),
+    };
+  }
+
+  const result = await startNativeDownload({
+    trackId: input.trackId,
+    downloadUrl: resolved.url,
+    filename: safeDownloadStem("", input.artist, input.title, input.trackId),
+    contentType: resolved.contentType,
+    provider: "stream",
+    title: input.title,
+    artist: input.artist,
+    ...(input.artworkUrl && /^https:\/\//i.test(input.artworkUrl)
+      ? { artworkUrl: input.artworkUrl }
+      : {}),
+    ...(Number.isFinite(input.durationMs)
+      ? { durationMs: input.durationMs }
+      : {}),
+    licenseUrl: "https://www.youtube.com/",
+    attribution: "Resolved locally with yt-dlp at your request.",
   });
 
   if (!result.started) {

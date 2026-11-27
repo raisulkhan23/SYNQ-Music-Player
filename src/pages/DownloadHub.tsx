@@ -19,9 +19,12 @@ import {
 
 import { api } from "@/convex/_generated/api";
 import { useNativeDownloads } from "@/hooks/useNativeDownloads";
-import { requestAuthorizedDownload } from "@/lib/authorizedDownload";
+import {
+  requestAuthorizedDownload,
+  requestStreamDownload,
+} from "@/lib/authorizedDownload";
 import { downloadAvailability, downloadTargetId } from "@/lib/downloadAuth";
-import { formatBytes } from "@/lib/downloadProviders";
+import { formatBytes, youTubeVideoId } from "@/lib/downloadProviders";
 import {
   cancelNativeDownload,
   localArtworkUrl,
@@ -116,6 +119,11 @@ export default function DownloadHub() {
   const authorizeDownload = useAction(api.downloads.authorizeDownload);
 
   const isNative = platform !== "web";
+  // A plain YouTube track has no provider grant; the desktop app saves it with
+  // the local yt-dlp instead, so it is still downloadable here.
+  const currentStreamable = Boolean(
+    isNative && current && youTubeVideoId(current.id) !== null,
+  );
   const currentTarget =
     current &&
     downloadAvailability(
@@ -145,14 +153,21 @@ export default function DownloadHub() {
   }, [records]);
 
   const downloadCurrent = async () => {
-    if (!current || !currentTarget || starting) return;
+    if (!current || (!currentTarget && !currentStreamable) || starting) return;
     setStarting(true);
     try {
-      const result = await requestAuthorizedDownload(
-        authorizeDownload,
-        currentTarget,
-        current.jamendoId ? { storageKey: current.id } : undefined,
-      );
+      const result = currentTarget
+        ? await requestAuthorizedDownload(
+            authorizeDownload,
+            currentTarget,
+            current.jamendoId ? { storageKey: current.id } : undefined,
+          )
+        : await requestStreamDownload({
+            trackId: current.id,
+            title: current.title,
+            artist: current.artistName,
+            ...(current.coverUrl ? { artworkUrl: current.coverUrl } : {}),
+          });
       if (result.started) {
         toast.success("Download started", {
           description: "It is saved by the app, not by the browser.",
@@ -345,7 +360,7 @@ export default function DownloadHub() {
               <span className="flex shrink-0 items-center gap-1.5 rounded-full border border-emerald-400/20 bg-emerald-400/[0.08] px-3 py-1.5 text-xs font-semibold text-emerald-200">
                 <Check className="size-3.5" /> Downloaded
               </span>
-            ) : currentTarget ? (
+            ) : currentTarget || currentStreamable ? (
               <button
                 type="button"
                 onClick={() => void downloadCurrent()}
@@ -372,7 +387,7 @@ export default function DownloadHub() {
             Nothing playing right now.
           </p>
         )}
-        {current && !currentTarget && !currentRecord ? (
+        {current && !currentTarget && !currentStreamable && !currentRecord ? (
           <p className="mt-2 text-xs leading-5 text-muted-foreground/70">
             This source grants streaming only. SYNQ does not convert a stream
             into a download.

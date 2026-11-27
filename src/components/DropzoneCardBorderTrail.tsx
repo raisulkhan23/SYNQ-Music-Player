@@ -1,3 +1,7 @@
-export function DropzoneCardBorderTrail({ active }: { active: boolean }) {
+export function DropzoneCardBorderTrail({
+  active: _active,
+}: {
+  active: boolean
+}) {
   return null
 }

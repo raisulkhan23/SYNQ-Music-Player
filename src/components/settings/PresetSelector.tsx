@@ -1,11 +1,10 @@
-import { useMemo, useState, useEffect } from "react";
+import { useMemo, useState } from "react";
 import { Disc3, Palette, Check, Moon, Cloud, Sun, Monitor, Zap } from "lucide-react";
 import { cn } from "@/lib/utils";
 import {
   type PresetId,
   type PresetMeta,
   PRESET_BY_ID,
-  PRESETS,
   presetsByCategory,
   type PresetCategory,
   type PresetTokens,
@@ -35,15 +34,10 @@ export function PresetSelector() {
     }
   }, []);
 
-  // When a preset is already stored, keep the picker in sync after the first
-  // render without re-choosing on every key press.
+  // `storedId` is read once, in this same first render, so seeding the state
+  // from it IS the sync. An effect that assigned it again afterwards ran a
+  // second render to produce the value the first one already had.
   const [activeId, setActiveId] = useState<PresetId | null>(storedId);
-
-  useEffect(() => {
-    if (storedId && activeId !== storedId) {
-      setActiveId(storedId);
-    }
-  }, [storedId]);
 
   const selectedMeta = activeId ? PRESET_BY_ID[activeId] : null;
 

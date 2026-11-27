@@ -1,4 +1,3 @@
-/* eslint-disable */
 /**
  * SYNQ service worker.
  *

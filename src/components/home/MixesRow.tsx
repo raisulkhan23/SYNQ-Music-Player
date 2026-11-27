@@ -1,7 +1,7 @@
 import { Play } from "lucide-react";
 import { Shelf } from "@/components/core/shelf";
 import { Disc3 } from "lucide-react";
-import { mixCover, type Mix } from "@/lib/mixes";
+import { type Mix } from "@/lib/mixes";
 import { cn } from "@/lib/utils";
 
 /**

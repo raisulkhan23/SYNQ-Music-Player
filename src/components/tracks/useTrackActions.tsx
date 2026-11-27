@@ -18,7 +18,11 @@ import { buildTrackShareUrl } from "@/lib/shareLink";
 import { copyText } from "@/lib/clipboard";
 import { toPlayableYoutube } from "@/lib/playable";
 import { downloadAvailability, downloadTargetId } from "@/lib/downloadAuth";
-import { requestAuthorizedDownload } from "@/lib/authorizedDownload";
+import {
+  requestAuthorizedDownload,
+  requestStreamDownload,
+} from "@/lib/authorizedDownload";
+import { youTubeVideoId } from "@/lib/downloadProviders";
 import { nativeDownloadsSupported } from "@/lib/nativeDownloads";
 import { useAction } from "convex/react";
 import { cleanArtistName, cleanTrackTitle, type YtItem } from "@/lib/youtube";
@@ -269,6 +273,11 @@ export function TrackActionsMenu({
   const availability = nativeDownloadsSupported()
     ? downloadAvailability(item.id, item.jamendoId)
     : null;
+  // A plain YouTube track carries no distribution grant, so it is saved with
+  // the listener's own local yt-dlp rather than a provider download API. It is
+  // still a real Download action on the desktop app.
+  const streamable =
+    nativeDownloadsSupported() && youTubeVideoId(item.id) !== null;
 
   return (
     <>
@@ -354,6 +363,36 @@ export function TrackActionsMenu({
                     // is granted for the licensed Jamendo release.
                     item.jamendoId ? { storageKey: item.id } : undefined,
                   );
+                  if (result.started) {
+                    toast.success("Download started");
+                  } else if (result.refusal.retryable) {
+                    toast.error(result.refusal.message, {
+                      description: "Try again in a moment.",
+                    });
+                  } else {
+                    toast.error(result.refusal.message);
+                  }
+                  navigate("/downloads");
+                })();
+              }}
+            >
+              <Download className="size-4" />
+              Download
+            </DropdownMenuItem>
+          ) : streamable ? (
+            <DropdownMenuItem
+              className="gap-2"
+              onSelect={() => {
+                void (async () => {
+                  const result = await requestStreamDownload({
+                    trackId: item.id,
+                    title,
+                    artist: actions.artistName,
+                    ...(item.thumbnail ? { artworkUrl: item.thumbnail } : {}),
+                    ...(item.duration
+                      ? { durationMs: Math.round(item.duration * 1000) }
+                      : {}),
+                  });
                   if (result.started) {
                     toast.success("Download started");
                   } else if (result.refusal.retryable) {

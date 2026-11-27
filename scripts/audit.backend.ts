@@ -23,7 +23,7 @@
  *   bun scripts/audit.backend.ts [deploymentUrl]
  */
 
-const BASE = (process.argv[2] ?? "https://graceful-jaguar-949.convex.cloud").replace,
+const BASE = (process.argv[2] ?? "https://graceful-jaguar-949.convex.cloud").replace(
   /\/$/,
   "",
 );
