@@ -828,11 +828,12 @@ export default function Landing() {
             New in this build.
           </h2>
           <p className="mt-4 text-base leading-7 text-muted-foreground">
-            Search that finds the song you actually meant, lyrics that keep up
-            with it, mixes that mix, and lookups that come back fast.
+            A playbar that holds its shape, one audio editor for every sound
+            control, search that finds the song you actually meant, and lookups
+            that come back fast.
           </p>
           <p className="mt-2 text-sm leading-6 text-muted-foreground/80">
-            Five things that changed how SYNQ feels day to day.
+            Nine things that changed how SYNQ feels day to day.
           </p>
         </motion.div>
         <div className="mt-12 flex flex-col gap-2.5">

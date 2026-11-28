@@ -109,7 +109,7 @@ Interface screenshots are captured from the running app at each release; none ar
 | --- | --- | --- |
 | **Web / PWA** | **Available now** | [synqmusic.freebuff.app](https://synqmusic.freebuff.app) — installable from the browser |
 | **Windows 10 / 11** | **Available** | [synq-windows-setup.exe](https://github.com/raisulkhan23/synqmusic/releases/latest/download/synq-windows-setup.exe) — NSIS, x64 |
-| **Android 8.0+** | **Available** | [synq-android.apk](https://github.com/raisulkhan23/synqmusic/releases/latest/download/synq-android.apk) — ~5.5 MB |
+| **Android 8.0+** | **Available** (packaged APK, not yet in Releases) | [synq-android.apk](public/installers/synq-android.apk) — ~5.5 MB, also built with `npm run android:apk` |
 | **iOS** | Not built | — |
 | **Linux / macOS** | Not built | The Electron shell targets Windows only |
 
