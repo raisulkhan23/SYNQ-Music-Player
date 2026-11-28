@@ -173,15 +173,15 @@ export function snapshotAudioSettings(
     echo: audio.echo,
     eq: {
       low: audio.eqBass,
-      mid: audio.eqBands[EQ_BAND_INDEX_MID] ?? 0,
+      mid: audio.eqBands[PRESET_MID_BAND_INDEX] ?? 0,
       high: audio.eqTreble,
     },
     eqBands: [...audio.eqBands],
   };
 }
 
-/** 500 Hz — the band melo's 3-band "mid" lands on. */
-const EQ_BAND_INDEX_MID = 4;
+/** 500 Hz — where a melo preset's 3-band "mid" is written in the 10 bands. */
+const PRESET_MID_BAND_INDEX = 4;
 
 /**
  * The ten band targets a preset asks for. SYNQ has one mid band where melo's
@@ -190,7 +190,7 @@ const EQ_BAND_INDEX_MID = 4;
  */
 export function presetEqBands(settings: MeloPresetSettings): number[] {
   return settings.eqBands.map((value, index) =>
-    index === EQ_BAND_INDEX_MID && settings.eq.mid !== 0
+    index === PRESET_MID_BAND_INDEX && settings.eq.mid !== 0
       ? settings.eq.mid
       : value,
   );

@@ -885,6 +885,8 @@ describe("the What's New section tells the truth", () => {
     // with each cycle; what must NOT change is the guarantee this test
     // provides — every shipped card is named here, and the count is exact, so
     // a card cannot be quietly dropped while the others keep the test green.
+    expect(landing).toMatch(/A playbar that holds still/);
+    expect(landing).toMatch(/One audio editor, not two/);
     expect(landing).toMatch(/Search that actually finds the song/);
     expect(landing).toMatch(/Lyrics that keep up/);
     expect(landing).toMatch(/Mixes that mix/);
@@ -896,7 +898,7 @@ describe("the What's New section tells the truth", () => {
       landing.indexOf("const whatsNewCards = ["),
       landing.indexOf("const fadeUp = {"),
     );
-    expect(cards.match(/\n    icon: /g) ?? []).toHaveLength(7);
+    expect(cards.match(/\n    icon: /g) ?? []).toHaveLength(9);
   });
 
   test("it sells features, not bug fixes", () => {

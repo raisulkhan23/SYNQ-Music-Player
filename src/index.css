@@ -2137,7 +2137,11 @@ html.reduce-motion *::after {
   }
 }
 
-.title-marquee-outer {
+/* The fade belongs to a title that is actually travelling. Applied to every
+   title it dimmed the last glyph of one that fits — a name ending in ")"
+   had its bracket half-erased. MarqueeText adds the class only when the text
+   overflows its box. */
+.title-marquee-outer.title-marquee-scrolling {
   -webkit-mask-image: linear-gradient(
     to right,
     #000 0%,

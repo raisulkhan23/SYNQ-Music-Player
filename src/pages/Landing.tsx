@@ -37,6 +37,28 @@ import {
  */
 const whatsNewCards = [
   {
+    icon: Music2,
+    title: "A playbar that holds still",
+    body: "Same four actions, same width, play button dead centre.",
+    points: [
+      "Favourite, edit, download and share stay on the bar at every desktop width",
+      "The transport sits in the exact middle of the bar, not 60px to the right of it",
+      "The song name reads in full at 1008 to 1440 wide windows",
+      "The pill row moved under the title so it never steals the name's space",
+    ],
+  },
+  {
+    icon: Waves,
+    title: "One audio editor, not two",
+    body: "Every sound control lives in one panel, including inside full-screen.",
+    points: [
+      "EQ presets, bass, treble, pitch, reverb, distortion and the 10 bands left Settings for the audio panel",
+      "The panel opens from the full-screen player too, through the new AUDIO pill",
+      "Five vibe presets sit above the bands, ready to audition",
+      "Reverb now works on tracks played from a local file, not just YouTube",
+    ],
+  },
+  {
     icon: Zap,
     title: "Search that actually finds the song",
     body: "Type what you mean — the right track comes back first.",

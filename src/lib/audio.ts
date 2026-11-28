@@ -555,6 +555,12 @@ let balanceNode: PannerLike | null = null;
 export const EQ_BAND_FREQUENCIES = [
   32, 64, 125, 250, 500, 1000, 2000, 4000, 8000, 16000,
 ] as const;
+/**
+ * The band melo's three-row Low/Mid/High control calls "Mid": 1 kHz.
+ * Derived from the curve rather than written as a literal, so every surface
+ * showing a Mid row reads the same fader the 10-band view shows.
+ */
+export const EQ_BAND_INDEX_MID = EQ_BAND_FREQUENCIES.indexOf(1000);
 export const EQ_BAND_MIN_DB = -12;
 export const EQ_BAND_MAX_DB = 12;
 const EQ_BAND_Q = 1.1;

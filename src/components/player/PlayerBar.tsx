@@ -800,6 +800,7 @@ export function PlayerBar({ compact = false }: { compact?: boolean }) {
                 </span>
               )}
             </button>
+            <div className="melo-bar-info">
             <div className="melo-bar-meta">
               <MarqueeText
                 text={currentTitle || current.title}
@@ -826,6 +827,7 @@ export function PlayerBar({ compact = false }: { compact?: boolean }) {
               </p>
             </div>
             <PlaybarActions />
+            </div>
           </div>
 
           <div className="melo-bar-center">
@@ -950,7 +952,10 @@ function MarqueeText({
   return (
     <div
       ref={outerRef}
-      className="title-marquee-outer min-w-0 flex-1 overflow-hidden"
+      className={cn(
+        "title-marquee-outer min-w-0 flex-1 overflow-hidden",
+        shift > 0 && "title-marquee-scrolling",
+      )}
       aria-hidden={false}
     >
       <p

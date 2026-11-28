@@ -4,6 +4,8 @@ import { readSource } from "./helpers/tailwind-css.js";
 const panel = readSource("src/components/player/AudioSettingsPanel.tsx");
 const bar = readSource("src/components/player/PlayerBar.tsx");
 const settings = readSource("src/components/settings/SettingsDialog.tsx");
+const meloAudio = readSource("src/melo/MeloAudio.tsx");
+const audioLib = readSource("src/lib/audio.ts");
 const store = readSource("src/store/audioSettings.ts");
 const playerStore = readSource("src/store/player.ts");
 const lib = readSource("src/lib/audioSettings.ts");
@@ -51,7 +53,24 @@ describe("the panel recreates melo's audio card", () => {
     expect(panel).toContain("10-band equalizer");
     // Mid is the 1 kHz band of the SAME curve the faders show — never a
     // second, divergent value.
-    expect(panel).toMatch(/setEqBand\(5, /);
+    expect(panel).toMatch(/setEqBand\(EQ_BAND_INDEX_MID, /);
+  });
+
+  test("the Mid row reads the 1 kHz band wherever it appears", () => {
+    // The bug this pins: MeloAudio's Mid slider read eqBands[4] (500 Hz) while
+    // the Audio panel read eqBands[5] (1 kHz), so the same control showed two
+    // different gains depending on the surface. Both now take the index from
+    // the frequency curve, so neither can count bands on its own.
+    expect(audioLib).toMatch(
+      /export const EQ_BAND_INDEX_MID = EQ_BAND_FREQUENCIES\.indexOf\(1000\)/,
+    );
+    for (const source of [panel, meloAudio]) {
+      expect(source).toMatch(/EQ_BAND_INDEX_MID[\s\S]{0,120}from "@\/lib\/audio"/);
+      expect(source).toMatch(/eqBands\[EQ_BAND_INDEX_MID\]/);
+      expect(source).toMatch(/setEqBand\(EQ_BAND_INDEX_MID, /);
+      expect(source).not.toMatch(/eqBands\[\d\]/);
+      expect(source).not.toMatch(/setEqBand\(\d, /);
+    }
   });
 
   test("the header carries the modified dot and a close button", () => {
@@ -63,6 +82,18 @@ describe("the panel recreates melo's audio card", () => {
     expect(panel).toContain("Reset audio settings");
     expect(panel).toMatch(/resetAll\(\)/);
     expect(panel).toMatch(/setRate\(1\)/);
+  });
+
+  test("one vibe preset list feeds both surfaces", () => {
+    const presets = readSource("src/lib/vibePresets.ts");
+    expect(presets).toMatch(/label: "Slowed \+ Reverb"/);
+    expect(presets).toMatch(/export function applyVibePreset/);
+    // Both surfaces read the shared list, and neither keeps its own copy —
+    // the drift this test exists to prevent.
+    expect(panel).toMatch(/from "@\/lib\/vibePresets"/);
+    expect(settings).toMatch(/from "@\/lib\/vibePresets"/);
+    expect(panel).not.toMatch(/const VIBE_PRESETS = \[/);
+    expect(settings).not.toMatch(/label: "Nightcore"/);
   });
 });
 
@@ -137,6 +168,21 @@ describe("provider honesty", () => {
   test("a rate change made outside the panel mirrors into the model", () => {
     expect(playerStore).toMatch(/noteExternalSpeed\(r\)/);
     expect(store).toMatch(/export function noteExternalSpeed/);
+  });
+
+  test("an effect changed mid-song builds the graph for deck-owned tracks", () => {
+    // Reverb, the EQ and pitch only exist on the Web Audio graph. A local,
+    // downloaded or SoundCloud track is already playing through its own
+    // element, so nothing needs re-routing — but if the graph was never built
+    // the effect stayed inaudible until the next song. The handler now builds
+    // it for every element-owned track, not just YouTube ones.
+    const handler = playerStore.slice(
+      playerStore.indexOf("onEqChange(() =>"),
+      playerStore.indexOf("return {\n    queue: []"),
+    );
+    expect(handler).toMatch(
+      /if \(audioElementIsSource\(t\)\) \{\s*ensureGraph\(\);\s*return;/,
+    );
   });
 });
 

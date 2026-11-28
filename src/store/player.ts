@@ -5677,7 +5677,19 @@ export const usePlayerStore = create<PlayerStore>()((set, get) => {
     const s = get();
     if (!hasAudioProcessing()) return;
     const t = s.current;
-    if (!t?.youtubeId) return;
+    if (!t) return;
+
+    // Element-owned playback (local files, downloaded copies, SoundCloud) is
+    // ALREADY on the deck, so there is nothing to re-route — but there is also
+    // no graph until something builds one. Without this branch, turning on
+    // reverb or an EQ band mid-song left the track playing straight through
+    // its element, so the effect was inaudible until the next song loaded.
+    if (audioElementIsSource(t)) {
+      ensureGraph();
+      return;
+    }
+
+    if (!t.youtubeId) return;
     const onStream =
       t.audioUrl.includes("audio-proxy") ||
       t.audioUrl.includes("googlevideo") ||

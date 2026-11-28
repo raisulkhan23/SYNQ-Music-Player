@@ -68,6 +68,7 @@ import {
   Moon,
   Repeat,
   Scissors,
+  SlidersHorizontal,
   Undo2,
   X,
   Waves,
@@ -75,6 +76,7 @@ import {
 // melo's player chrome (the bar and this surface share one stylesheet, so the
 // transport, scrubber and pills are literally the same rules on both).
 import "./meloPlayer.css";
+import { AudioSettingsPanel } from "@/components/player/AudioSettingsPanel";
 import { cn } from "@/lib/utils";
 import { useTrackTitleMap } from "@/lib/trackTitles";
 import { gradientStops, useLyricSync } from "@/lib/lyricSync";
@@ -605,6 +607,9 @@ export function FullscreenPlayer() {
   const a = accent ?? { r: 196, g: 246, b: 152 };
 
   const [lyricsOpen, setLyricsOpen] = useState(false);
+  // The same audio sheet the player bar opens, so the maximized player does not
+  // send you back to the miniplayer to change speed, EQ or effects.
+  const [audioSettingsOpen, setAudioSettingsOpen] = useState(false);
   // One lyrics fetch shared by the now-lyric line and the panel. Gated on
   // `fullscreen` because this component stays mounted at the shell level and
   // merely renders nothing when closed — ungated, every track change would
@@ -1488,6 +1493,25 @@ export function FullscreenPlayer() {
                 </DropdownMenuContent>
               </DropdownMenu>
 
+              {/* Audio settings: speed, pitch, effects, EQ and sleep, in the
+                  same panel the bar's sliders button opens. */}
+              <button
+                type="button"
+                title="Audio settings"
+                aria-label="Open audio settings"
+                aria-expanded={audioSettingsOpen}
+                onClick={() => setAudioSettingsOpen((v) => !v)}
+                className={cn(
+                  "flex items-center gap-1.5 rounded-full border border-white/10 bg-white/[0.04] px-2.5 py-1.5 text-[11px] font-semibold transition-colors hover:bg-white/[0.08] sm:px-3 sm:py-1 sm:tracking-wide sm:uppercase",
+                  audioSettingsOpen
+                    ? "border-[rgb(var(--tint)_/_0.5)] text-[rgb(var(--tint))]"
+                    : "text-muted-foreground",
+                )}
+              >
+                <SlidersHorizontal className="size-3.5" />
+                Audio
+              </button>
+
               {/* Video presentation is temporarily disabled; cover art is used instead. */}
               <button
                 type="button"
@@ -1546,6 +1570,11 @@ export function FullscreenPlayer() {
             />
           )}
         </AnimatePresence>
+
+        <AudioSettingsPanel
+          open={audioSettingsOpen}
+          onClose={() => setAudioSettingsOpen(false)}
+        />
       </motion.div>
     </AnimatePresence>
   );

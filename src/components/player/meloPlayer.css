@@ -42,11 +42,18 @@
 @media (min-width: 768px) {
   .melo-bar {
     display: grid;
+    /* Equal side columns are what put the transport in the middle of the bar.
+       With a wider left column the play button sat ~60px right of centre; the
+       title now gets its width from the left column not sharing a row with the
+       action pills (see .melo-bar-info), so the columns can stay symmetric. */
     grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
     align-items: center;
-    gap: 18px;
+    /* 12px instead of 18px on both axes: that 12px back is what lets a full
+       "Ishq (Female Version)" title render instead of marquee-clipping to
+       "…(Female Version)" at the common 1008–1280 window widths. */
+    gap: 12px;
     height: 88px;
-    padding: 0 18px;
+    padding: 0 12px;
   }
 }
 
@@ -101,9 +108,20 @@
   object-fit: cover;
 }
 
-.melo-bar-meta {
+/* Title over artist over actions, all inside the now-playing column: keeping
+   the four action pills out of the title's row is what lets the title render
+   in full while the transport stays centred. */
+.melo-bar-info {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 3px;
   min-width: 0;
   flex: 1;
+}
+
+.melo-bar-meta {
+  min-width: 0;
 }
 
 .melo-bar-title {
@@ -120,14 +138,6 @@
   color: var(--melo-muted);
 }
 
-@media (max-width: 1279px) {
-  /* Under 1280 the tools column carries five pills (the volume range only
-     arrives in the wider layout), so the now-playing column reclaims that
-     slack instead of leaving it unused beside a 36px title. */
-  .melo-bar {
-    grid-template-columns: minmax(0, 1.25fr) auto minmax(0, 1fr);
-  }
-}
 
 /* melo's action cluster: 36px pills, 10px apart, right after the title. The
    reference hides edit — and then favourite and download — in its narrow
@@ -138,7 +148,8 @@
 .melo-bar-actions {
   display: flex;
   align-items: center;
-  gap: 10px;
+  /* Matches the tools column so both clusters read as one weight. */
+  gap: 8px;
   flex: none;
 }
 
@@ -148,9 +159,13 @@
   }
 }
 
-@media (max-width: 1179px) {
-  .melo-bar-actions .mpb-edit {
-    display: none;
+/* Below 1280 the bar keeps all four actions, so the name gets its room back
+   from the transport instead: the scrubber narrows with the window and never
+   drops under 300px, which is what lets a 169px title render fully at the
+   default 1008px window. */
+@media (max-width: 1279px) {
+  .melo-bar-center {
+    max-width: clamp(300px, calc(100vw - 820px), 440px);
   }
 }
 
@@ -158,8 +173,8 @@
   flex: none;
   display: grid;
   place-items: center;
-  width: 36px;
-  height: 36px;
+  width: 30px;
+  height: 30px;
   border-radius: 999px;
   color: var(--melo-muted);
   transition:
@@ -363,8 +378,10 @@
 .mpb-pill {
   display: grid;
   place-items: center;
-  width: 36px;
-  height: 36px;
+  /* 30px on both sides of the bar: the left action cluster and the right tool
+     cluster are the same size, which leaves the title more room. */
+  width: 30px;
+  height: 30px;
   flex: none;
   border-radius: 999px;
   color: var(--melo-muted);

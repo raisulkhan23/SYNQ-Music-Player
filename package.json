@@ -1,7 +1,7 @@
 {
   "name": "synq",
   "private": true,
-  "version": "1.0.1",
+  "version": "1.0.2",
   "description": "SYNQ — your music, uninterrupted.",
   "type": "module",
   "main": "electron/main.cjs",

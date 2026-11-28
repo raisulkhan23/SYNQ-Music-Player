@@ -46,15 +46,13 @@ import {
 import { downloadJson } from "@/lib/download";
 import { useSleepCountdown } from "@/lib/sleepTimer";
 import { CROSSFADE_CHOICES } from "@/lib/transition";
+import { VIBE_PRESETS, applyVibePreset } from "@/lib/vibePresets";
 import {
   installBlockedReason,
   manualInstallHint,
   usePwaInstall,
 } from "@/lib/pwa";
 import {
-  EQ_BAND_FREQUENCIES,
-  EQ_BAND_MIN_DB,
-  EQ_BAND_MAX_DB,
   AUDIO_FILTERS,
   AUDIO_EFFECT_DELAY_MESSAGE,
   ensureGraph,
@@ -63,7 +61,6 @@ import {
 // — the same source the Audio panel in the player bar reads and writes — so
 // the two surfaces can never show (or persist) different values.
 import { useAudioSettingsStore } from "@/store/audioSettings";
-import { EQ_PRESETS } from "@/lib/audioSettings";
 import { useAuth } from "@/hooks/use-auth";
 import {
   clearPlayHistory,
@@ -99,6 +96,7 @@ import {
   Trash2,
   UserRound,
   Users,
+  Waves,
 } from "lucide-react";
 import {
   useCallback,
@@ -154,7 +152,7 @@ const FOCUS_LAYOUTS = [
  */
 const SETTINGS_SECTIONS = [
   ["Playback", "settings-playback", Gauge],
-  ["Audio", "settings-audio", SlidersHorizontal],
+  ["Audio", "settings-audio", Waves],
   ["Appearance", "settings-appearance", Palette],
   ["Personalize", "settings-personalization", Brush],
   ["Profile", "settings-profile", UserRound],
@@ -453,19 +451,15 @@ export function SettingsDialog({
   const setAudioFilterAction = usePlayerStore((s) => s.setAudioFilter);
   // Individual action selectors: actions are stable references, so these
   // never re-subscribe (an object-literal selector would loop in zustand v5).
-  const setEqBassAction = useAudioSettingsStore((s) => s.setEqBass);
-  const setEqTrebleAction = useAudioSettingsStore((s) => s.setEqTreble);
   const setEqBalanceAction = useAudioSettingsStore((s) => s.setEqBalance);
   const setEqMonoAction = useAudioSettingsStore((s) => s.setEqMono);
-  const setEqBandAction = useAudioSettingsStore((s) => s.setEqBand);
-  const resetEqBandsAction = useAudioSettingsStore((s) => s.resetEqBands);
   const setPitchAction = useAudioSettingsStore((s) => s.setPitch);
   const setKeepKeyAction = useAudioSettingsStore((s) => s.setKeepKey);
   const setReverbAction = useAudioSettingsStore((s) => s.setReverb);
   const setDistortionAction = useAudioSettingsStore((s) => s.setDistortion);
   const setNormalizeAction = useAudioSettingsStore((s) => s.setNormalize);
   const setSpeedPitchAction = useAudioSettingsStore((s) => s.setSpeedPitch);
-  const setEqPresetAction = useAudioSettingsStore((s) => s.setEqPreset);
+  const setSpeedAction = useAudioSettingsStore((s) => s.setSpeed);
   const keepKey = audioSettings.keepKey;
 
   // Keep the editable name in sync with the user. The reset is keyed by the
@@ -1295,9 +1289,8 @@ export function SettingsDialog({
               ))}
             </div>
             <p className="mt-2 text-[11px] leading-relaxed text-muted-foreground/80">
-              Crossfading needs both songs playing through the audio pipeline.
-              Songs served by the YouTube player keep their gapless boundary
-              instead.
+              Crossfade needs both songs playing through the audio engine.
+              Songs streamed from YouTube keep the gapless boundary instead.
             </p>
 
             {/*
@@ -1313,7 +1306,7 @@ export function SettingsDialog({
                 <span className="font-semibold text-foreground/80">
                   Last change:
                 </span>{" "}
-                {transitionNote ?? "Nothing yet — let a track finish first."}
+                {transitionNote ?? "Nothing yet. Let a track finish first."}
               </p>
               <div className="flex items-center gap-2">
                 <button
@@ -1346,7 +1339,7 @@ export function SettingsDialog({
 
           <ToggleRow
             label="Gapless playback"
-            description="Start the next track the moment this one stops, with no added silence. Albums and live sets are unaffected by the crossfade setting."
+            description="Start the next track the moment this one stops, with no added silence. The crossfade setting does not apply to albums or live sets."
             on={gapless}
             onToggle={() => {
               toggleGapless();
@@ -1356,7 +1349,7 @@ export function SettingsDialog({
 
           <ToggleRow
             label="Video preview"
-            description="Allow the live video in the maximized player when a song plays from YouTube. The player has its own Video button for hiding the picture without changing this. Leave it off for an audio-only player — useful if a browser extension blocks embedded videos."
+            description="Allow the live video in the maximized player when a song plays from YouTube. The player has its own Video button for hiding the picture without changing this. Turn it off for an audio-only player, or when a browser extension blocks embedded video."
             on={videoEnabled}
             onToggle={() => {
               toggleVideo();
@@ -1364,55 +1357,10 @@ export function SettingsDialog({
             }}
           />
 
-          {/* presets */}
-          <div className="flex flex-wrap gap-1.5">
-            {[
-              { label: "Flat", bass: 0, treble: 0 },
-              { label: "Bass Boost", bass: 10, treble: 0 },
-              { label: "Treble Boost", bass: 0, treble: 8 },
-              { label: "Vocal", bass: -3, treble: 5 },
-              { label: "Rock", bass: 5, treble: 4 },
-              { label: "Pop", bass: 3, treble: 3 },
-              { label: "Classical", bass: 1, treble: 2 },
-              { label: "Electronic", bass: 8, treble: 3 },
-            ].map((p) => (
-              <button
-                key={p.label}
-                type="button"
-                onClick={() => {
-                  const preset = EQ_PRESETS.find((q) => q.label === p.label);
-                  if (preset) setEqPresetAction(preset.id);
-                  toast(`EQ preset: ${p.label}`);
-                }}
-                className={cn(
-                  "rounded-full border px-3 py-1 text-xs font-semibold transition-colors",
-                  audioSettings.eqBass === p.bass &&
-                    audioSettings.eqTreble === p.treble
-                    ? "border-transparent bg-[rgb(var(--tint)_/_0.2)] text-[rgb(var(--tint))]"
-                    : "border-white/10 text-muted-foreground hover:border-white/30 hover:text-foreground",
-                )}
-              >
-                {p.label}
-              </button>
-            ))}
-          </div>
-
-          {/* bass */}
-          <EqSlider
-            label="Bass"
-            value={audioSettings.eqBass}
-            onChange={(v) => {
-              setEqBassAction(v);
-              if (v !== 0) toast(AUDIO_EFFECT_DELAY_MESSAGE);
-            }}
-          />
-          <EqSlider
-            label="Treble"
-            value={audioSettings.eqTreble}
-            onChange={(v) => {
-              setEqTrebleAction(v);
-            }}
-          />
+          {/* The equalizer editor (presets, Bass, Treble and the 10-band curve)
+              now lives only in the player bar's audio panel, so there is one
+              place to tune it. These rows are the controls that panel does not
+              have: balance, mono, pitch, the vibe toggles and sound effects. */}
           <EqSlider
             label="Balance"
             min={-1}
@@ -1433,7 +1381,7 @@ export function SettingsDialog({
 
           <ToggleRow
             label="Mono audio"
-            description="Same signal in both ears — good for single-ear listening"
+            description="Same signal in both ears, for listening with one earbud"
             on={audioSettings.eqMono}
             onToggle={() => {
               const next = !audioSettings.eqMono;
@@ -1442,73 +1390,9 @@ export function SettingsDialog({
             }}
           />
 
-          {/* 10-band graphic EQ */}
-          <div className="rounded-xl border border-white/[0.07] bg-white/[0.03] px-3 py-2.5">
-            <div className="flex items-baseline justify-between gap-2">
-              <p className="text-sm font-medium">10-band equalizer</p>
-              <button
-                type="button"
-                onClick={() => {
-                  resetEqBandsAction();
-                  toast("EQ bands reset");
-                }}
-                className="rounded-full border border-white/10 px-2.5 py-1 text-[11px] font-semibold text-muted-foreground transition-colors hover:text-foreground"
-              >
-                Reset
-              </button>
-            </div>
-            <p className="mt-0.5 text-[11px] text-muted-foreground">
-              Fine control across the spectrum. Composes with the Bass/Treble
-              sliders and sound effects.
-            </p>
-            <div className="mt-3 grid grid-cols-10 items-end gap-1.5">
-              {EQ_BAND_FREQUENCIES.map((freq, index) => {
-                const value = audioSettings.eqBands[index] ?? 0;
-                return (
-                  <div
-                    key={freq}
-                    className="flex flex-col items-center gap-1"
-                  >
-                    <span className="text-[9px] tabular-nums text-muted-foreground/70">
-                      {value > 0 ? `+${Math.round(value)}` : Math.round(value)}
-                    </span>
-                    <Slider
-                      orientation="vertical"
-                      min={EQ_BAND_MIN_DB}
-                      max={EQ_BAND_MAX_DB}
-                      step={1}
-                      value={[value]}
-                      onValueChange={(values) => {
-                        setEqBandAction(index, values[0] ?? 0);
-                      }}
-                      aria-label={`${freq} hertz band`}
-                      className="h-24 w-4 data-[orientation=vertical]:min-h-24"
-                    />
-                    <span className="text-[9px] text-muted-foreground/70">
-                      {freq >= 1000 ? `${freq / 1000}k` : freq}
-                    </span>
-                  </div>
-                );
-              })}
-            </div>
-          </div>
-
-          {/* pitch / vibe */}
-          <EqSlider
-            label="Pitch"
-            min={-12}
-            max={12}
-            step={1}
-            value={audioSettings.pitch}
-            format={(v) => (v === 0 ? "Original key" : `${v > 0 ? "+" : ""}${v} semitones`)}
-            onChange={(v) => {
-              setPitchAction(v);
-              if (v !== 0) toast(AUDIO_EFFECT_DELAY_MESSAGE);
-            }}
-          />
           <ToggleRow
             label="Speed keeps the key"
-            description="When on, changing playback speed preserves pitch. When off, speeding up raises it (the classic Nightcore / slowed mechanism)."
+            description="When on, changing playback speed keeps the pitch. When off, speeding up raises the pitch, which is the Nightcore and slowed effect."
             on={keepKey}
             onToggle={() => {
               const next = !keepKey;
@@ -1516,29 +1400,9 @@ export function SettingsDialog({
               if (!next) toast(AUDIO_EFFECT_DELAY_MESSAGE);
             }}
           />
-          <EqSlider
-            label="Reverb"
-            min={0}
-            max={100}
-            value={audioSettings.reverb}
-            format={(v) => (v === 0 ? "Dry" : `${Math.round(v)}% room`)}
-            onChange={(v) => {
-              setReverbAction(v);
-            }}
-          />
-          <EqSlider
-            label="Distortion"
-            min={0}
-            max={100}
-            value={audioSettings.distortion}
-            format={(v) => (v === 0 ? "Clean" : `${Math.round(v)}% drive`)}
-            onChange={(v) => {
-              setDistortionAction(v);
-            }}
-          />
           <ToggleRow
             label="Volume normalization"
-            description="Keeps loud and quiet songs near the same level by steering the gain toward a target loudness, with a limiter catching peaks."
+            description="Keeps loud and quiet songs near the same level. The gain moves toward a target loudness, and a limiter catches peaks."
             on={audioSettings.normalize}
             onToggle={() => {
               const next = !audioSettings.normalize;
@@ -1547,76 +1411,28 @@ export function SettingsDialog({
             }}
           />
 
-          {/* vibe presets — one press composes speed/pitch/reverb/distortion */}
+          {/* vibe presets: one press sets speed, pitch, reverb and distortion */}
           <div className="rounded-xl border border-white/[0.07] bg-white/[0.03] px-3 py-2.5">
             <p className="text-sm font-medium">Vibe presets</p>
             <p className="mt-1 text-[11px] leading-relaxed text-muted-foreground/80">
-              One press sets speed, pitch, reverb and drive together. The
-              playback speed menu still shows the result.
+              Each preset sets speed, pitch, reverb and distortion together.
+              The playback speed menu still shows the result.
             </p>
             <div className="mt-2 flex flex-wrap gap-1.5">
-              {[
-                {
-                  label: "Clean",
-                  apply: () => {
-                    // setRate lands the speed in both stores (the player
-                    // store mirrors it through noteExternalSpeed); the tape
-                    // mode releases its claim on the rate.
-                    setRate(1);
-                    setPitchAction(0);
-                    setKeepKeyAction(true);
-                    setReverbAction(0);
-                    setDistortionAction(0);
-                  },
-                },
-                {
-                  label: "Nightcore",
-                  apply: () => {
-                    // Player store first, then the tape speed takes
-                    // ownership — the same ordering the Audio panel uses.
-                    setRate(1.25);
-                    setSpeedPitchAction(1.25);
-                    setPitchAction(0);
-                    setReverbAction(0);
-                    setDistortionAction(0);
-                  },
-                },
-                {
-                  label: "Slowed + Reverb",
-                  apply: () => {
-                    setRate(0.85);
-                    setSpeedPitchAction(0.85);
-                    setPitchAction(0);
-                    setReverbAction(35);
-                    setDistortionAction(0);
-                  },
-                },
-                {
-                  label: "Speed up",
-                  apply: () => {
-                    setRate(1.15);
-                    setPitchAction(0);
-                    setKeepKeyAction(true);
-                    setReverbAction(0);
-                    setDistortionAction(0);
-                  },
-                },
-                {
-                  label: "Daycore",
-                  apply: () => {
-                    setRate(0.75);
-                    setSpeedPitchAction(0.75);
-                    setPitchAction(-2);
-                    setReverbAction(25);
-                    setDistortionAction(0);
-                  },
-                },
-              ].map((preset) => (
+              {VIBE_PRESETS.map((preset) => (
                 <button
-                  key={preset.label}
+                  key={preset.id}
                   type="button"
                   onClick={() => {
-                    preset.apply();
+                    applyVibePreset(preset, {
+                      setSpeed: setSpeedAction,
+                      setSpeedPitch: setSpeedPitchAction,
+                      setPitch: setPitchAction,
+                      setReverb: setReverbAction,
+                      setDistortion: setDistortionAction,
+                      setKeepKey: setKeepKeyAction,
+                      setRate,
+                    });
                     toast(`Vibe: ${preset.label}`);
                   }}
                   className="rounded-full border border-white/10 px-2.5 py-1 text-[11px] font-semibold text-muted-foreground transition-colors hover:border-white/30 hover:text-foreground"

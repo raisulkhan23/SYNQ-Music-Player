@@ -7,6 +7,44 @@ and semantic versioning.
 
 ---
 
+## [1.0.2] - 2026-11-28: Centred playbar, one audio editor
+
+### Changed
+
+#### The playbar keeps all four actions and a real centre
+
+Favourite, edit, download and share moved out of the title's row and under it,
+inside the now-playing column. That gives the name the whole row back, so
+"Barbaad (Female Version)" renders in full at 1008px wide instead of clipping
+its closing bracket, and the three grid columns are equal again. With a 1.9fr
+left column the transport sat about 60px to the right of the bar's centre; the
+play button now lands on the centre pixel at every desktop width.
+
+### Added
+
+#### One audio editor, in the bar and in full-screen
+
+EQ presets, bass, treble, pitch, reverb, distortion and the 10 bands left the
+Settings dialog for the audio panel, which is now the single place a sound
+control lives. Balance, mono, keep-key, normalisation, the vibe presets and the
+sound effects stayed. The full-screen player gained an `AUDIO` pill that opens
+the same panel on top of the visualiser.
+
+Five vibe presets (`src/lib/vibePresets.ts`) sit above the bands as one-tap
+starting points, and every band index is named once instead of being repeated
+as a magic number across `MeloAudio` and the panel.
+
+### Fixed
+
+- Reverb was silent for anything not played by YouTube: the effect graph now
+  gets built for element-owned tracks instead of returning early.
+- The title's marquee fade only applies while the name is actually scrolling,
+  so a name that fits no longer loses its last characters.
+- The Settings rail's Audio entry used the same icon as the playbar's sliders
+  pill; it now uses `Waves`.
+
+---
+
 ## [Unreleased] — Full artist catalogue, real sharing, desktop installer
 
 ### Added

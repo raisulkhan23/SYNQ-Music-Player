@@ -11,7 +11,7 @@
 
 <br/>
 
-[![Version](https://img.shields.io/badge/version-1.0.1-b7f04a?style=for-the-badge&labelColor=0d1117)](package.json)
+[![Version](https://img.shields.io/badge/version-1.0.2-b7f04a?style=for-the-badge&labelColor=0d1117)](package.json)
 [![Platforms](https://img.shields.io/badge/platform-web%20%C2%B7%20windows%20%C2%B7%20android-b7f04a?style=for-the-badge&labelColor=0d1117)](#download)
 [![Status](https://img.shields.io/badge/status-beta-8b93a7?style=for-the-badge&labelColor=0d1117)](#known-limitations)
 [![License](https://img.shields.io/badge/license-not%20yet%20granted-8b93a7?style=for-the-badge&labelColor=0d1117)](#license)
@@ -103,18 +103,18 @@ Interface screenshots are captured from the running app at each release; none ar
 
 </div>
 
-**No GitHub Releases have been published yet**, so there are no installer or APK downloads to link. The table below is the honest status of each platform.
+**Every `v*` tag build publishes both installers to a GitHub release** under two stable asset names, so the links below always point at the newest build.
 
 | Platform | Status | How to get it |
 | --- | --- | --- |
 | **Web / PWA** | **Available now** | [synqmusic.freebuff.app](https://synqmusic.freebuff.app) — installable from the browser |
-| **Windows 10 / 11** | Builds locally, no public installer yet | `npm run desktop:installer` → `desktop-dist/SYNQ-Setup-1.0.1.exe` |
-| **Android 8.0+** | Builds locally, no public APK yet | `npm run android:apk` → `android/app/build/outputs/apk/` |
+| **Windows 10 / 11** | **Available** | [synq-windows-setup.exe](https://github.com/raisulkhan23/synqmusic/releases/latest/download/synq-windows-setup.exe) — NSIS, x64 |
+| **Android 8.0+** | **Available** | [synq-android.apk](https://github.com/raisulkhan23/synqmusic/releases/latest/download/synq-android.apk) — ~5.5 MB |
 | **iOS** | Not built | — |
 | **Linux / macOS** | Not built | The Electron shell targets Windows only |
 
 > [!NOTE]
-> Once releases are published, this section gets the same download badges as the web app, pointing at the Release assets. Nothing here pretends a build exists before it does.
+> Building from source still works: `npm run desktop:installer` writes `desktop-dist/SYNQ-Setup-<version>.exe`, and `npm run android:release` writes an APK under `android/app/build/outputs/apk/`.
 
 ---
 
@@ -139,7 +139,7 @@ Interface screenshots are captured from the running app at each release; none ar
    npm run build:icon          # generates build/icon.ico from public/logo.png
    npm run desktop:installer   # NSIS installer in desktop-dist/
    ```
-2. Run `desktop-dist/SYNQ-Setup-1.0.1.exe`. Windows SmartScreen will warn about an unsigned build — **More info → Run anyway** is expected for a self-signed installer.
+2. Run `desktop-dist/SYNQ-Setup-<version>.exe` (or the release download above). Windows SmartScreen will warn about an unsigned build — **More info → Run anyway** is expected for a self-signed installer.
 3. The desktop shell serves `dist/` over loopback HTTP (`http://localhost:51789/`), so router paths and deep links keep working. It needs `dist/` to exist: run `npm run build` first.
 
 ### Android

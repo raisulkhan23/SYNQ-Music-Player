@@ -8,7 +8,11 @@ import {
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 
-import { ENHANCER_ENGINES, audioGraphFailed } from "@/lib/audio";
+import {
+  ENHANCER_ENGINES,
+  EQ_BAND_INDEX_MID,
+  audioGraphFailed,
+} from "@/lib/audio";
 import {
   ENHANCER_MAX,
   ENHANCER_MIN,
@@ -226,8 +230,8 @@ export function MeloAudioSheet({
         <div className="melo-audio-body">
           {graphFailed ? (
             <p className="melo-audio-note">
-              Web Audio couldn&apos;t start on this device, so processing
-              controls are unavailable. Playback still works.
+              Web Audio could not start on this device. Processing controls
+              are unavailable. Playback still works.
             </p>
           ) : null}
 
@@ -246,13 +250,13 @@ export function MeloAudioSheet({
                 className={`melo-audio-setting${processingDisabled ? " disabled" : ""}`}
               >
                 <div className="melo-audio-top">
-                  <span className="melo-audio-name">Enhancement Engine</span>
+                  <span className="melo-audio-name">Enhancement engine</span>
                 </div>
                 <select
                   className="melo-select"
                   value={audio.enhancerEngine}
                   disabled={processingDisabled || !audio.enhancerEnabled}
-                  aria-label="Enhancement Engine"
+                  aria-label="Enhancement engine"
                   onChange={(event) =>
                     setEnhancerEngine(
                       event.target.value as "harmonic" | "air" | "depth",
@@ -261,7 +265,7 @@ export function MeloAudioSheet({
                 >
                   {ENHANCER_ENGINES.map((engine) => (
                     <option key={engine.id} value={engine.id}>
-                      {engine.label} ({engine.description})
+                      {engine.label}: {engine.description}
                     </option>
                   ))}
                 </select>
@@ -300,7 +304,7 @@ export function MeloAudioSheet({
 
               <SwitchRow
                 label="Normalize volume"
-                hint="Keeps loudness similar between tracks (adjusts live, up to 9 dB)"
+                hint="Keeps loudness similar between tracks, up to ±12 dB, adjusting as it plays"
                 checked={audio.normalize}
                 disabled={processingDisabled}
                 onToggle={() => setNormalize(!audio.normalize)}
@@ -357,8 +361,8 @@ export function MeloAudioSheet({
                 onChange={setVolumeGain}
               />
               <p className="melo-audio-note">
-                Speed keeps the original key; Speed (pitch) is tape-style and
-                moves it. Pitch shifts ride on either one.
+                Speed keeps the original key. Speed (pitch) moves the key with
+                the tempo, like a tape. Pitch applies on top of either one.
               </p>
             </section>
           ) : null}
@@ -412,13 +416,13 @@ export function MeloAudioSheet({
               />
               <SliderRow
                 label="Mid"
-                value={audio.eqBands[4] ?? 0}
+                value={audio.eqBands[EQ_BAND_INDEX_MID] ?? 0}
                 min={EQ_MIN_DB}
                 max={EQ_MAX_DB}
                 step={1}
                 format={formatDb}
                 disabled={processingDisabled}
-                onChange={(v) => setEqBand(4, v)}
+                onChange={(v) => setEqBand(EQ_BAND_INDEX_MID, v)}
               />
               <SliderRow
                 label="High"
@@ -433,7 +437,7 @@ export function MeloAudioSheet({
 
               <div className="melo-eq-block">
                 <div className="melo-audio-top">
-                  <span className="melo-audio-name">10-band Equalizer</span>
+                  <span className="melo-audio-name">10-band equalizer</span>
                   <button
                     type="button"
                     className="melo-pill"

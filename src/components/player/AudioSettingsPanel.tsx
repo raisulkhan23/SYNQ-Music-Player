@@ -10,7 +10,7 @@ import {
 import { toast } from "sonner";
 
 import { Slider } from "@/components/ui/slider";
-import { audioGraphFailed } from "@/lib/audio";
+import { EQ_BAND_INDEX_MID, audioGraphFailed } from "@/lib/audio";
 import {
   ENHANCER_MAX,
   ENHANCER_MIN,
@@ -34,6 +34,12 @@ import {
 } from "@/lib/audioSettings";
 import { formatRemaining, useSleepCountdown } from "@/lib/sleepTimer";
 import { cn } from "@/lib/utils";
+import {
+  activeVibePreset,
+  applyVibePreset,
+  VIBE_PRESETS,
+  type VibePreset,
+} from "@/lib/vibePresets";
 import { useAudioSettingsStore, syncFromEngine } from "@/store/audioSettings";
 import { usePlayerStore } from "@/store/player";
 
@@ -190,11 +196,46 @@ function SpeedPitchSection({ disabled }: { disabled: boolean }) {
   const setSpeed = useAudioSettingsStore((s) => s.setSpeed);
   const setSpeedPitch = useAudioSettingsStore((s) => s.setSpeedPitch);
   const setPitch = useAudioSettingsStore((s) => s.setPitch);
+  const setReverb = useAudioSettingsStore((s) => s.setReverb);
+  const setDistortion = useAudioSettingsStore((s) => s.setDistortion);
+  const setKeepKey = useAudioSettingsStore((s) => s.setKeepKey);
   const setVolumeGain = useAudioSettingsStore((s) => s.setVolumeGain);
   const setRate = usePlayerStore((s) => s.setRate);
 
+  const activeVibe = activeVibePreset(audio);
+
+  const applyVibe = (preset: VibePreset) => {
+    applyVibePreset(preset, {
+      setSpeed,
+      setSpeedPitch,
+      setPitch,
+      setReverb,
+      setDistortion,
+      setKeepKey,
+      setRate,
+    });
+    toast(`Vibe: ${preset.label}`);
+  };
+
   return (
     <div className="space-y-1">
+      <div className="mt-1 mb-2 rounded-xl border border-white/[0.07] bg-white/[0.03] px-3 py-2.5">
+        <p className="text-sm font-medium">Vibe presets</p>
+        <p className="mt-1 text-[11px] leading-relaxed text-muted-foreground/80">
+          Each preset sets speed, pitch, reverb and distortion together.
+        </p>
+        <div className="mt-2 flex flex-wrap gap-1.5">
+          {VIBE_PRESETS.map((preset) => (
+            <PanelChip
+              key={preset.id}
+              label={preset.label}
+              active={activeVibe?.id === preset.id}
+              disabled={disabled}
+              onClick={() => applyVibe(preset)}
+            />
+          ))}
+        </div>
+      </div>
       <PanelSlider
         label="Speed"
         value={audio.speed}
@@ -248,8 +289,8 @@ function SpeedPitchSection({ disabled }: { disabled: boolean }) {
         onChange={(v) => setVolumeGain(v)}
       />
       <p className="pt-1 text-[11px] leading-snug text-muted-foreground">
-        Speed keeps the original key; Speed (pitch) is tape-style and moves
-        it. Pitch shifts ride on either one.
+        Speed keeps the original key. Speed (pitch) moves the key with the
+        tempo, like a tape. Pitch applies on top of either one.
       </p>
     </div>
   );
@@ -326,8 +367,8 @@ function EqualizerSection({ disabled }: { disabled: boolean }) {
       </div>
 
       {/* melo's three-row EQ: Low and High are SYNQ's bass/treble shelves;
-          Mid is the 1 kHz band of the same 10-band curve shown below, so the
-          two views of it can never disagree. */}
+          Mid is the 1 kHz band (EQ_BAND_INDEX_MID) of the same 10-band curve
+          shown below, so the two views of it can never disagree. */}
       <PanelSlider
         label="Low"
         value={audio.eqBass}
@@ -340,13 +381,13 @@ function EqualizerSection({ disabled }: { disabled: boolean }) {
       />
       <PanelSlider
         label="Mid"
-        value={audio.eqBands[5] ?? 0}
+        value={audio.eqBands[EQ_BAND_INDEX_MID] ?? 0}
         min={EQ_MIN_DB}
         max={EQ_MAX_DB}
         step={1}
         format={formatDb}
         disabled={disabled}
-        onChange={(v) => setEqBand(5, v)}
+        onChange={(v) => setEqBand(EQ_BAND_INDEX_MID, v)}
       />
       <PanelSlider
         label="High"
@@ -454,9 +495,9 @@ function EnhancerSection({ disabled }: { disabled: boolean }) {
             aria-label="Enhancement engine"
             className="mt-2 w-full rounded-full border border-white/10 bg-black/40 px-3 py-1.5 text-xs font-medium text-foreground outline-none"
           >
-            <option value="harmonic">Harmonic — warmth and presence</option>
-            <option value="air">Air — high-end detail and space</option>
-            <option value="depth">Depth — low-end weight and control</option>
+            <option value="harmonic">Harmonic: warmth and presence</option>
+            <option value="air">Air: detail and openness up top</option>
+            <option value="depth">Depth: weight and control down low</option>
           </select>
           <div className="mt-2 flex flex-wrap gap-1.5">
             {ENHANCER_CHIPS.map((p) => (
@@ -501,7 +542,7 @@ function EnhancerSection({ disabled }: { disabled: boolean }) {
 
       <PanelToggle
         label="Normalize volume"
-        description="Keeps loudness similar between tracks (up to ±4 dB, adjusts live)"
+        description="Keeps loudness similar between tracks, up to ±12 dB, adjusting as it plays"
         on={audio.normalize}
         onToggle={() => setNormalize(!audio.normalize)}
         disabled={disabled}
@@ -598,8 +639,8 @@ function SleepSection() {
         </button>
       </div>
       <p className="text-[11px] leading-snug text-muted-foreground">
-        Fades nothing in, breaks nothing: when the timer runs out, playback
-        stops — both audio decks and the YouTube engine.
+        When the timer runs out, playback stops on both audio decks and on
+        YouTube.
       </p>
     </div>
   );
@@ -679,8 +720,8 @@ export function AudioSettingsPanel({
 
         {graphFailed && (
           <p className="mx-4 mb-2 rounded-lg border border-white/[0.07] bg-white/[0.04] px-3 py-2 text-[11px] leading-snug text-muted-foreground">
-            Web Audio couldn&apos;t start on this device, so processing
-            controls are unavailable — playback still works.
+            Web Audio could not start on this device. Processing controls
+            are unavailable, but playback still works.
           </p>
         )}
 
