@@ -1339,7 +1339,7 @@ export default function Admin() {
                             />
                             <button
                               type="submit"
-                              className="rounded-full bg-[rgb(var(--tint))] px-3 py-1.5 text-xs font-semibold text-black"
+                              className="rounded-full bg-[rgb(var(--tint-fill))] px-3 py-1.5 text-xs font-semibold text-black"
                             >
                               Save
                             </button>
@@ -1464,7 +1464,7 @@ export default function Admin() {
                       className="group relative z-10 flex h-full min-w-0 flex-1 flex-col items-center gap-1 hover:z-20"
                     >
                       <div
-                        className="relative w-full rounded-t bg-[rgb(var(--tint)_/_0.55)] transition-colors group-hover:bg-[rgb(var(--tint))]"
+                        className="relative w-full rounded-t bg-[rgb(var(--tint)_/_0.55)] transition-colors group-hover:bg-[rgb(var(--tint-fill))]"
                         style={{
                           height: `${Math.max(3, (d.plays / max) * 100)}%`,
                         }}

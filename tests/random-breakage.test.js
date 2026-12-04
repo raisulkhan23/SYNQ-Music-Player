@@ -22,22 +22,19 @@ const stripComments = (s) =>
   s.replace(/\/\*[\s\S]*?\*\//g, "").replace(/^[ \t]*\/\/.*$/gm, "");
 
 describe("the status chips cannot collide with the miniplayer", () => {
-  test("both chips live in the desktop row, never in the phone row", () => {
-    // The phone bar is the one row with no slack, and both chips are wide
-    // pills. Rather than hiding each state one by one, the chips are mounted
-    // only inside the desktop grid, so the phone row cannot contain them.
-    const phone = playerBar.slice(
-      playerBar.indexOf('className="melo-bar-mobile"'),
-      playerBar.indexOf('className="melo-bar-wide"'),
+  test("both chips live in the tool cluster, which the phone layout hides", () => {
+    // One bar serves every width. The chips are the widest things in it, so
+    // they stay in `.melo-bar-right`, and the phone layout drops that cluster
+    // instead of letting it wrap the transport.
+    const tools = playerBar.slice(
+      playerBar.indexOf('className="melo-bar-right"'),
     );
-    expect(phone).not.toContain("<SleepTimerChip");
-    expect(phone).not.toContain("<IntroTrimChip");
+    expect(tools).toContain("<SleepTimerChip");
+    expect(tools).toContain("<IntroTrimChip");
 
-    const desktop = playerBar.slice(
-      playerBar.indexOf('className="melo-bar-wide"'),
-    );
-    expect(desktop).toContain("<SleepTimerChip");
-    expect(desktop).toContain("<IntroTrimChip");
+    const css = readSource("src/components/player/meloPlayer.css");
+    const phone = css.slice(css.indexOf("@media (max-width: 767px)"));
+    expect(phone).toMatch(/\.melo-bar-right\s*\{\s*display:\s*none;/);
   });
 
   test("the trim chip is icon-only, never a text pill", () => {
@@ -196,10 +193,11 @@ describe("layout guards", () => {
     expect(css).toMatch(/\.melo-bar-right\s*\{[^}]*min-width:\s*0/);
   });
 
-  test("the mobile footer clips its overflow", () => {
-    // Documents why the chips are desktop-only rather than merely narrowed.
-    expect(playerBar).toContain('className="melo-bar-mobile"');
+  test("one bar serves every width", () => {
+    // The separate phone row is gone: the same clusters reflow instead of a
+    // second, reduced player replacing them.
+    expect(playerBar).not.toContain('className="melo-bar-mobile"');
     const css = readSource("src/components/player/meloPlayer.css");
-    expect(css).toMatch(/\.melo-bar-mobile\s*\{[^}]*overflow:\s*hidden/);
+    expect(css).toMatch(/\.melo-bar-wide\s*\{\s*display:\s*contents;/);
   });
 });

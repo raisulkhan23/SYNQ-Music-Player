@@ -2,7 +2,6 @@ import { Link, useNavigate } from "react-router";
 import { albumPath, artistPath } from "@/lib/artistLinks";
 import { PlaylistCard } from "@/components/playlists/PlaylistCard";
 import { MediaCard } from "@/components/tracks/MediaCard";
-import { DropdownMenuItem } from "@/components/ui/dropdown-menu";
 import { Shelf } from "@/components/core/shelf";
 import { MixesRow } from "@/components/home/MixesRow";
 import { api } from "@/convex/_generated/api";
@@ -17,11 +16,7 @@ import { toPlayableYoutube, type Playable } from "@/lib/playable";
 import { shuffleList } from "@/lib/queueOrder";
 
 import { cleanArtistName, type YtItem } from "@/lib/youtube";
-import {
-  usePlayerStore,
-  peekResumePosition,
-  forgetResumePosition,
-} from "@/store/player";
+import { usePlayerStore, peekResumePosition } from "@/store/player";
 import {
   readLastPlayed,
   readPlayHistory,
@@ -38,15 +33,11 @@ import {
   Disc3,
   Flame,
   Heart,
-  History,
   ListMusic,
   Play,
-  PlayCircle,
   RotateCw,
-  X,
   Repeat2,
   Search,
-  Star,
   Sun,
   UsersRound,
 } from "lucide-react";
@@ -304,9 +295,6 @@ export default function Home() {
   const searchYt = useAction(api.youtube.searchYoutube);
 
   const [resolvingId, setResolvingId] = useState<string | null>(null);
-  // Bumped whenever a saved resume position is cleared, so the "Continue
-  // listening" shelf recomputes even though nothing it reads from changed.
-  const [resumeVersion, setResumeVersion] = useState(0);
   const [remote, setRemote] = useState<RemoteMap>({});
   const [remoteRefreshToken, setRemoteRefreshToken] = useState(0);
   /**
@@ -1050,53 +1038,6 @@ export default function Home() {
   }, [history, listeningStats]);
 
 
-  // Continue listening: only tracks the app has a REAL saved position for.
-  // Nothing is invented here — if there is no resume map entry, the track is
-  // not shown as unfinished.
-  //
-  // `resumeVersion` exists because clearing a saved position writes to
-  // localStorage, and `historyItems` does not change when that happens — so
-  // without something to key the memo on, the card the listener just dismissed
-  // would sit there until they reloaded the page. A dismissed card reappearing
-  // is exactly the behaviour that makes a remove button feel broken.
-  const resumableItems = useMemo(
-    () =>
-      usable(historyItems)
-        .map((item) => ({
-          item,
-          at: peekResumePosition(item.id, item.duration),
-        }))
-        .filter(({ item, at }) => at > 0 && item.duration > 0),
-    // `resumeVersion` is deliberately NOT read inside the memo. Clearing a
-    // saved position writes to localStorage, which React cannot observe, so
-    // this is a cache-busting key and nothing more — without it the card the
-    // listener just dismissed stays on screen until a reload, which is exactly
-    // what makes a remove button feel broken.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [historyItems, resumeVersion],
-  );
-
-  /**
-   * Stop offering this track in "Continue listening".
-   *
-   * Only the saved position is cleared. The play history, the listening stats
-   * and the recommendation signals are left alone — this is "don't show me
-   * this in one shelf again", not "erase that I listened to it", and wiping
-   * history would quietly poison the recommender that reads those same rows.
-   */
-  const dismissResume = useCallback((item: YtItem) => {
-    const removed = forgetResumePosition(item.id);
-    // Bump either way: on a storage failure the card stays, and saying so
-    // honestly is better than leaving the user tapping a button that does
-    // nothing.
-    setResumeVersion((v) => v + 1);
-    if (removed) {
-      toast.success(`Removed "${item.title}" from Continue listening`);
-    } else {
-      toast.error("Couldn't remove that here — try clearing site data");
-    }
-  }, []);
-
   const playShelf = (item: YtItem) => {
     setResolvingId(item.id);
     withTimeout(searchYt({ query: `${item.title} ${item.artist}` }))
@@ -1137,20 +1078,22 @@ export default function Home() {
       {/* ── Hero. Greeting plus the one thing worth acting on immediately:
           the track that was interrupted. Compact on purpose — this is a
           listening surface, not a marketing banner. */}
-      <header className="flex flex-col gap-4">
-        <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-2">
+      <header className="flex flex-col gap-5">
+        <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-3">
           <div className="min-w-0">
-            <h1 className="font-display text-2xl font-bold tracking-tight sm:text-3xl">
+            <h1 className="font-display text-[28px] leading-[1.05] font-semibold tracking-[-0.03em] sm:text-[34px]">
               {greeting()}
             </h1>
-            <p className="mt-1 text-sm text-muted-foreground">
+            <p className="mt-2 max-w-[56ch] text-sm leading-6 text-muted-foreground">
               {historyItems.length > 0
                 ? "Pick up where you left off, or start something new."
                 : "Start listening — everything below updates as you play."}
             </p>
           </div>
-          <p className="text-xs text-muted-foreground">
-            {capitalize(season)} · {listeningPulse.totalPlays} plays
+          <p className="text-xs tabular-nums text-muted-foreground">
+            {listeningPulse.totalPlays}{" "}
+            {listeningPulse.totalPlays === 1 ? "play" : "plays"} in your
+            history
           </p>
         </div>
 
@@ -1172,10 +1115,7 @@ export default function Home() {
               </span>
             )}
             <span className="min-w-0 flex-1">
-              <span className="block text-[10px] font-semibold tracking-[0.18em] text-[rgb(var(--tint))] uppercase">
-                Continue listening
-              </span>
-              <span className="mt-0.5 block truncate font-display text-base font-bold sm:text-lg">
+              <span className="block truncate font-display text-base font-semibold tracking-[-0.01em] sm:text-lg">
                 {continueTrack.title}
               </span>
               <span className="block truncate text-sm text-muted-foreground">
@@ -1185,7 +1125,7 @@ export default function Home() {
                 <span className="mt-2 flex items-center gap-2">
                   <span className="h-1 flex-1 overflow-hidden rounded-full bg-white/10">
                     <span
-                      className="block h-full rounded-full bg-[rgb(var(--tint))]"
+                      className="block h-full rounded-full bg-[rgb(var(--area))]"
                       style={{
                         width: `${Math.min(
                           100,
@@ -1202,7 +1142,7 @@ export default function Home() {
                 </span>
               ) : null}
             </span>
-            <span className="flex size-11 shrink-0 items-center justify-center rounded-full bg-[rgb(var(--tint))] text-black transition-ui group-active:scale-95">
+            <span className="flex size-11 shrink-0 items-center justify-center rounded-full bg-[rgb(var(--area))] text-[rgb(var(--area-ink))]">
               <Play className="size-4 fill-current" />
             </span>
           </button>
@@ -1215,60 +1155,50 @@ export default function Home() {
             content width left each tile ~120px, and the icon plus padding took
             most of it, so every label rendered as "L...", "P...", "S...".
             Three columns give the text the ~40px it needed. */}
-        <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3">
+        <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
           {quickLinks.map(({ to, label, icon: Icon }) => (
             <Link
               key={to}
               to={to}
-              className="flex items-center gap-2.5 rounded-xl border border-white/[0.07] bg-white/[0.03] px-3 py-3 transition-colors hover:border-[rgb(var(--tint)_/_0.3)] hover:bg-white/[0.06]"
+              className="group flex items-center gap-2.5 rounded-xl border border-white/[0.06] px-3 py-2.5 transition-colors hover:border-white/[0.14] hover:bg-white/[0.03]"
             >
-              <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-[rgb(var(--tint)_/_0.13)] text-[rgb(var(--tint))]">
-                <Icon className="size-4" />
-              </span>
-              <span className="truncate text-sm font-semibold">{label}</span>
+              <Icon className="size-4 shrink-0 text-muted-foreground transition-colors group-hover:text-[rgb(var(--area))]" />
+              <span className="truncate text-sm font-medium">{label}</span>
             </Link>
           ))}
           <button
             type="button"
             onClick={() => setQueueOpen(true)}
-            className="flex items-center gap-2.5 rounded-xl border border-white/[0.07] bg-white/[0.03] px-3 py-3 text-left transition-colors hover:border-[rgb(var(--tint)_/_0.3)] hover:bg-white/[0.06]"
+            className="group flex items-center gap-2.5 rounded-xl border border-white/[0.06] px-3 py-2.5 text-left transition-colors hover:border-white/[0.14] hover:bg-white/[0.03]"
           >
-            <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-violet-400/10 text-violet-300">
-              <ListMusic className="size-4" />
-            </span>
-            <span className="truncate text-sm font-semibold">Queue</span>
+            <ListMusic className="size-4 shrink-0 text-muted-foreground transition-colors group-hover:text-[rgb(var(--area))]" />
+            <span className="truncate text-sm font-medium">Queue</span>
           </button>
           <button
             type="button"
             onClick={surpriseMe}
-            className="flex items-center gap-2.5 rounded-xl border border-white/[0.07] bg-white/[0.03] px-3 py-3 text-left transition-colors hover:border-[rgb(var(--tint)_/_0.3)] hover:bg-white/[0.06]"
+            className="group flex items-center gap-2.5 rounded-xl border border-white/[0.06] px-3 py-2.5 text-left transition-colors hover:border-white/[0.14] hover:bg-white/[0.03]"
           >
-            <span
+            <Dices
               className={cn(
-                "flex size-8 shrink-0 items-center justify-center rounded-lg bg-[rgb(var(--tint)_/_0.13)] text-[rgb(var(--tint))]",
-                surprising && "animate-pulse",
+                "size-4 shrink-0 text-muted-foreground transition-colors group-hover:text-[rgb(var(--area))]",
+                surprising && "text-[rgb(var(--area))]",
               )}
-            >
-              <Dices className="size-4" />
-            </span>
-            <span className="truncate text-sm font-semibold">Surprise me</span>
+            />
+            <span className="truncate text-sm font-medium">Surprise me</span>
           </button>
           <button
             type="button"
             onClick={feelingLucky}
-            className="flex items-center gap-2.5 rounded-xl border border-white/[0.07] bg-white/[0.03] px-3 py-3 text-left transition-colors hover:border-[rgb(var(--tint)_/_0.3)] hover:bg-white/[0.06]"
+            className="group flex items-center gap-2.5 rounded-xl border border-white/[0.06] px-3 py-2.5 text-left transition-colors hover:border-white/[0.14] hover:bg-white/[0.03]"
           >
-            <span
+            <Play
               className={cn(
-                "flex size-8 shrink-0 items-center justify-center rounded-lg bg-[rgb(var(--tint)_/_0.13)] text-[rgb(var(--tint))]",
-                luckyBusy && "animate-pulse",
+                "size-4 shrink-0 fill-current text-muted-foreground transition-colors group-hover:text-[rgb(var(--area))]",
+                luckyBusy && "text-[rgb(var(--area))]",
               )}
-            >
-              <Play className="size-4 fill-current" />
-            </span>
-            <span className="truncate text-sm font-semibold">
-              Feeling lucky
-            </span>
+            />
+            <span className="truncate text-sm font-medium">Feeling lucky</span>
           </button>
         </div>
       </section>
@@ -1279,7 +1209,6 @@ export default function Home() {
           id="shelf-recent"
           title="Recently played"
           action={{ to: "/recent", label: "See all" }}
-          icon={<History className="size-4 text-[rgb(var(--tint))]" />}
         >
           {recentItems.slice(0, 14).map((item) => (
             <MediaCard
@@ -1288,40 +1217,6 @@ export default function Home() {
               onOpen={() => playShelf(item)}
               onPlay={() => playShelf(item)}
               resolving={resolvingId === item.id}
-            />
-          ))}
-        </Shelf>
-      ) : null}
-
-      {/* ── Continue listening, as a shelf of genuinely unfinished tracks. */}
-      {resumableItems.length > 0 ? (
-        <Shelf
-          id="shelf-continue"
-          title="Continue listening"
-          icon={<PlayCircle className="size-4 text-[rgb(var(--tint))]" />}
-        >
-          {resumableItems.slice(0, 12).map(({ item, at }) => (
-            <MediaCard
-              key={item.id}
-              item={item}
-              onOpen={() => playShelf(item)}
-              onPlay={() => playShelf(item)}
-              meta={`${Math.round((at / Math.max(1, item.duration)) * 100)}% played`}
-              // A resume entry is an OFFER, not a record. Without a way to
-              // decline it, a shelf of stale or unplayable tracks is
-              // something the listener has to scroll past forever.
-              menuItems={
-                <DropdownMenuItem
-                  className="gap-2"
-                  onSelect={(event) => {
-                    event.stopPropagation();
-                    dismissResume(item);
-                  }}
-                >
-                  <X className="size-4" />
-                  Remove from Continue listening
-                </DropdownMenuItem>
-              }
             />
           ))}
         </Shelf>
@@ -1338,7 +1233,6 @@ export default function Home() {
         <Shelf
           id="shelf-for-you"
           title="Recommended for you"
-          icon={<Star className="size-4 text-[rgb(var(--tint))]" />}
           skeleton
         >
           {null}
@@ -1349,11 +1243,6 @@ export default function Home() {
             key={section.id}
             id={`shelf-${section.id}`}
             title={section.title}
-            icon={
-              section.id === "for_you" ? (
-                <Star className="size-4 text-[rgb(var(--tint))]" />
-              ) : undefined
-            }
             subtitle={
               section.personalised
                 ? undefined

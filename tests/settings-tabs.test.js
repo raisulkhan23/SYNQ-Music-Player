@@ -85,6 +85,7 @@ describe("settings page category tabs", () => {
       "settings-playback",
       "settings-audio",
       "settings-appearance",
+      "settings-wallpapers",
       "settings-personalization",
       "settings-profile",
       "settings-shortcuts",

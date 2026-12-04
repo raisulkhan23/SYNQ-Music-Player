@@ -7,6 +7,7 @@ import {
   ChevronLeft,
   ChevronRight,
   Loader2,
+  Menu,
 } from "lucide-react";
 import { useAction } from "convex/react";
 import { api } from "@/convex/_generated/api";
@@ -68,6 +69,8 @@ export function TopBar() {
   const setRightPanelOpen = useShellStore((s) => s.setRightPanelOpen);
   const sidebarCollapsed = useShellStore((s) => s.sidebarCollapsed);
   const setSidebarCollapsed = useShellStore((s) => s.setSidebarCollapsed);
+  const setMobileNavOpen = useShellStore((s) => s.setMobileNavOpen);
+  const mobileNavOpen = useShellStore((s) => s.mobileNavOpen);
 
   const inputRef = useRef<HTMLInputElement>(null);
   const formRef = useRef<HTMLFormElement>(null);
@@ -242,8 +245,25 @@ export function TopBar() {
       spans half the window is the thing that squeezed the source pills into a
       single cycling button. Both pills now always fit, side by side.
     */
-    <div className="grid shrink-0 grid-cols-1 items-center gap-2 px-3 py-2 lg:grid-cols-[minmax(0,1fr)_minmax(0,26rem)_minmax(0,1fr)] lg:gap-3 lg:px-6">
-      {/* Sidebar collapse/expand toggle — only on desktop where sidebar exists */}
+    <div className="grid shrink-0 grid-cols-[auto_minmax(0,1fr)] items-center gap-2 px-3 pt-[max(0.5rem,env(safe-area-inset-top))] pb-2 lg:grid-cols-[minmax(0,1fr)_minmax(0,26rem)_minmax(0,1fr)] lg:gap-3 lg:px-6 lg:py-2">
+      {/* Below lg the sidebar is a drawer, so this is its handle. Same nav, same
+          labels, same account block: the drawer IS the desktop rail. */}
+      <button
+        type="button"
+        aria-label="Open navigation"
+        aria-controls="synq-navigation"
+        aria-expanded={mobileNavOpen}
+        title="Open navigation"
+        onClick={() => setMobileNavOpen(true)}
+        // The 32px square is the visual; the pseudo-element widens the touch
+        // target to 44px without adding height to the bar. It stays inside
+        // the 8px gaps, so it never covers the search field beside it.
+        className="relative flex size-8 shrink-0 items-center justify-center justify-self-start rounded-lg border border-white/[0.08] text-muted-foreground transition-colors after:absolute after:-inset-1.5 after:rounded-lg after:content-[''] hover:border-white/25 hover:text-foreground lg:hidden"
+      >
+        <Menu className="size-4" />
+      </button>
+
+      {/* Sidebar collapse/expand toggle — desktop only, where the rail docks */}
       <button
         type="button"
         aria-label={sidebarCollapsed ? "Expand sidebar" : "Collapse sidebar"}
@@ -272,30 +292,35 @@ export function TopBar() {
           className="pointer-events-none absolute top-1/2 left-3 size-3.5 -translate-y-1/2 text-muted-foreground"
           aria-hidden="true"
         />
-        <input
-          ref={inputRef}
-          type="search"
-          value={query}
-          role="combobox"
-          aria-expanded={showList}
-          aria-controls="synq-global-search-suggestions"
-          aria-autocomplete="list"
-          aria-label="Search songs, artists, or albums"
-          placeholder="What do you want to play?"
-          onChange={(event) => {
-            setQuery(event.target.value);
-            setActive(-1);
-            setOpen(true);
-          }}
-          onFocus={() => {
-            // A search made on the page a moment ago should be offered here
-            // next time, so history is re-read whenever the field is focused.
-            setHistory(readHistory());
-            setOpen(true);
-          }}
-          onKeyDown={onKeyDown}
-          className="h-8 w-full rounded-full border border-white/[0.08] bg-[var(--surface-container)] pr-16 pl-8 text-[13px] text-foreground outline-none transition-colors placeholder:text-muted-foreground focus:border-[rgb(var(--tint)_/_0.5)] [&::-webkit-search-cancel-button]:hidden"
-        />
+        {/* The pill stays `h-8` so the top bar keeps its height; the label's
+            own 6px of padding above and below is a 44px touch target that
+            focuses the field, and its negative margin keeps the layout at 32px. */}
+        <label className="-my-1.5 block py-1.5">
+          <input
+            ref={inputRef}
+            type="search"
+            value={query}
+            role="combobox"
+            aria-expanded={showList}
+            aria-controls="synq-global-search-suggestions"
+            aria-autocomplete="list"
+            aria-label="Search songs, artists, or albums"
+            placeholder="What do you want to play?"
+            onChange={(event) => {
+              setQuery(event.target.value);
+              setActive(-1);
+              setOpen(true);
+            }}
+            onFocus={() => {
+              // A search made on the page a moment ago should be offered here
+              // next time, so history is re-read whenever the field is focused.
+              setHistory(readHistory());
+              setOpen(true);
+            }}
+            onKeyDown={onKeyDown}
+            className="h-8 w-full rounded-full border border-white/[0.08] bg-[var(--surface-container)] pr-16 pl-8 text-[13px] text-foreground outline-none transition-colors placeholder:text-muted-foreground focus:border-[rgb(var(--tint)_/_0.5)] [&::-webkit-search-cancel-button]:hidden"
+          />
+        </label>
         <div className="absolute top-1/2 right-2.5 flex -translate-y-1/2 items-center gap-1">
           {pending && query.trim().length >= 2 ? (
             <Loader2
@@ -353,7 +378,7 @@ export function TopBar() {
       </form>
 
       {/* Right controls group: lyrics panel toggle + source selector */}
-      <div className="flex shrink-0 items-center justify-self-end gap-2">
+      <div className="col-span-2 flex shrink-0 items-center justify-self-end gap-2 lg:col-span-1">
         {/* Lyrics panel toggle — on the RIGHT side, near the right panel it controls */}
         <button
           type="button"

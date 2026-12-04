@@ -695,96 +695,21 @@ export function PlayerBar({ compact = false }: { compact?: boolean }) {
 
   if (!current) return <ReadingSessionNav />;
 
-  const rawDuration = duration || current.duration;
-  const playbackDuration =
-    Number.isFinite(rawDuration) && rawDuration > 0 ? rawDuration : 0;
-  const safeCurrentTime = Number.isFinite(currentTime)
-    ? Math.max(0, currentTime)
-    : 0;
-  const playbackProgress =
-    playbackDuration > 0
-      ? Math.min(100, (safeCurrentTime / playbackDuration) * 100)
-      : 0;
-
   return (
     <>
       <ReadingSessionNav />
-      {/* melo's playbar: one 88px pill, inset 14px, three columns —
-          now playing | transport + scrubber | tools. The numbers (56px art,
-          46px play, 38px transport buttons, 11px timestamps) are the
-          reference's own; see meloPlayer.css. */}
+      {/* One playbar at every width: now playing | transport + scrubber |
+          tools. Below 768px the clusters wrap instead of shrinking, and the
+          tools cluster moves into the fullscreen player. Every size (72px art
+          on desktop, 48px on a phone) lives in meloPlayer.css. */}
       <footer
         data-playing={isPlaying}
         data-compact={compact ? "true" : undefined}
         aria-label="Player"
         className="melo-bar z-40 shrink-0"
       >
-        {/* Phone row. melo has no phone layout, so SYNQ keeps its 68px island
-            here: art, title, transport, expand and the progress hairline. */}
-        <div className="melo-bar-mobile">
-          <button
-            type="button"
-            aria-label="Open full-screen player"
-            onClick={() => setFullscreen(true)}
-            className="melo-bar-art relative touch-manipulation"
-          >
-            <img src={currentCover} alt="" />
-            {isBuffering && (
-              <span className="absolute inset-0 grid place-items-center bg-black/40">
-                <Loader2 className="size-4 animate-spin text-white" />
-              </span>
-            )}
-          </button>
-          <div className="melo-bar-meta">
-            <MarqueeText
-              text={currentTitle || current.title}
-              className="melo-bar-title"
-            />
-            <p className="melo-bar-artist truncate">
-              {/* Tapping the artist is the fastest route to more of the same.
-                  Plain text when the track has no usable artist, rather than a
-                  link that dead-ends into an empty result list. */}
-              {artistQuery ? (
-                <button
-                  type="button"
-                  onClick={() =>
-                    void navigate(`/search?q=${encodeURIComponent(artistQuery)}`)
-                  }
-                  className="block max-w-full truncate text-left transition-colors hover:text-foreground hover:underline"
-                >
-                  {current.artistName}
-                </button>
-              ) : (
-                <span className="block max-w-full truncate">
-                  {current.artistName}
-                </span>
-              )}
-            </p>
-          </div>
-          <TransportControls compact />
-          <button
-            type="button"
-            aria-label="Open full-screen player"
-            onClick={() => setFullscreen(true)}
-            className="mpb-pill touch-manipulation"
-          >
-            <Maximize2 className="size-[18px]" />
-          </button>
-          <div
-            className="melo-bar-mobile-progress"
-            role="progressbar"
-            aria-label="Playback progress"
-            aria-valuemin={0}
-            aria-valuemax={100}
-            aria-valuenow={Math.round(playbackProgress)}
-            aria-valuetext={`${formatTime(safeCurrentTime)} of ${formatTime(playbackDuration)}`}
-          >
-            <span style={{ transform: `scaleX(${playbackProgress / 100})` }} />
-          </div>
-        </div>
-
-        {/* Desktop: `contents` so these three become the bar's grid columns
-            rather than a nested box. */}
+        {/* `contents`: these three clusters ARE the bar at every width. The
+            phone layout reflows them; it does not swap in a second row. */}
         <div className="melo-bar-wide">
           <div className="melo-bar-left">
             <button
@@ -801,33 +726,45 @@ export function PlayerBar({ compact = false }: { compact?: boolean }) {
               )}
             </button>
             <div className="melo-bar-info">
-            <div className="melo-bar-meta">
-              <MarqueeText
-                text={currentTitle || current.title}
-                className="melo-bar-title"
-              />
-              <p className="melo-bar-artist truncate">
-                {artistQuery ? (
-                  <button
-                    type="button"
-                    onClick={() =>
-                      void navigate(
-                        `/search?q=${encodeURIComponent(artistQuery)}`,
-                      )
-                    }
-                    className="block max-w-full truncate text-left transition-colors hover:text-foreground hover:underline"
-                  >
-                    {current.artistName}
-                  </button>
-                ) : (
-                  <span className="block max-w-full truncate">
-                    {current.artistName}
-                  </span>
-                )}
-              </p>
+              <div className="melo-bar-meta">
+                <MarqueeText
+                  text={currentTitle || current.title}
+                  className="melo-bar-title"
+                />
+                <p className="melo-bar-artist truncate">
+                  {artistQuery ? (
+                    <button
+                      type="button"
+                      onClick={() =>
+                        void navigate(
+                          `/search?q=${encodeURIComponent(artistQuery)}`,
+                        )
+                      }
+                      className="block max-w-full truncate text-left transition-colors hover:text-foreground hover:underline"
+                    >
+                      {current.artistName}
+                    </button>
+                  ) : (
+                    <span className="block max-w-full truncate">
+                      {current.artistName}
+                    </span>
+                  )}
+                </p>
+              </div>
+              <PlaybarActions />
             </div>
-            <PlaybarActions />
-            </div>
+            {/* Phones hide the tools cluster, which holds the only other
+                fullscreen button. The artwork is tappable but does not say so,
+                so the same action gets an explicit target in this row. */}
+            <button
+              type="button"
+              aria-label="Open full-screen player"
+              title="Full screen"
+              onClick={() => setFullscreen(true)}
+              className="ml-auto grid size-11 shrink-0 place-items-center rounded-full text-muted-foreground transition-colors hover:text-foreground md:hidden"
+            >
+              <Maximize2 className="size-4" />
+            </button>
           </div>
 
           <div className="melo-bar-center">

@@ -62,7 +62,7 @@ export default function Profile() {
   return (
     <div className="flex flex-col gap-8">
       <header className="flex flex-wrap items-center gap-5">
-        <div className="flex size-20 items-center justify-center overflow-hidden rounded-full bg-[rgb(var(--tint))] font-display text-2xl font-bold text-black ring-2 ring-white/10">
+        <div className="flex size-20 items-center justify-center overflow-hidden rounded-full bg-[rgb(var(--area))] font-display text-2xl font-semibold text-[rgb(var(--area-ink))] ring-1 ring-white/10">
           {user?.image ? (
             <img
               src={user.image}
@@ -88,14 +88,14 @@ export default function Profile() {
                 type="button"
                 aria-label="Save name"
                 onClick={() => void save()}
-                className="rounded-full bg-[rgb(var(--tint))] p-2 text-black"
+                className="rounded-full bg-[rgb(var(--tint-fill))] p-2 text-black"
               >
                 <Check className="size-4" />
               </button>
             </div>
           ) : (
             <div className="flex items-center gap-2">
-              <h1 className="font-display text-2xl font-bold tracking-tight sm:text-3xl">
+              <h1 className="font-display text-[26px] leading-[1.08] font-semibold tracking-[-0.025em] sm:text-[32px]">
                 {displayName}
               </h1>
               <button
@@ -111,7 +111,7 @@ export default function Profile() {
               </button>
             </div>
           )}
-          <p className="mt-1 text-sm text-muted-foreground">
+          <p className="mt-2 truncate text-sm text-muted-foreground">
             {user?.email ?? currentUser?.email ?? "SYNQ listener"}
           </p>
         </div>
@@ -149,11 +149,9 @@ export default function Profile() {
       {adminStatus !== null && (
         <Link
           to="/admin"
-          className="flex items-center gap-3 rounded-2xl border border-[rgb(var(--tint)_/_0.25)] bg-[rgb(var(--tint)_/_0.08)] px-4 py-3.5 transition-colors hover:bg-[rgb(var(--tint)_/_0.14)]"
+          className="group flex items-center gap-3 rounded-2xl border border-white/[0.06] px-4 py-3.5 transition-colors hover:border-white/[0.14] hover:bg-white/[0.03]"
         >
-          <span className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-[rgb(var(--tint)_/_0.16)]">
-            <ShieldCheck className="size-4 text-[rgb(var(--tint))]" />
-          </span>
+          <ShieldCheck className="size-4 shrink-0 text-muted-foreground transition-colors group-hover:text-[rgb(var(--area))]" />
           <span className="min-w-0">
             <span className="block text-sm font-semibold">Admin panel</span>
             <span className="block text-xs text-muted-foreground">
@@ -181,13 +179,15 @@ function StatCard({
   return (
     <Link
       to={to}
-      className="rounded-2xl border border-white/[0.07] bg-white/[0.03] p-4 transition-ui hover:border-[rgb(var(--tint)_/_0.35)] hover:bg-white/[0.05]"
+      className="rounded-2xl border border-white/[0.07] p-4 transition-colors hover:border-white/[0.14] hover:bg-white/[0.02]"
     >
-      <span className="flex size-8 items-center justify-center rounded-lg bg-[rgb(var(--tint)_/_0.14)] text-[rgb(var(--tint))]">
-        {icon}
-      </span>
-      <p className="mt-2 font-display text-xl font-bold">{value}</p>
-      <p className="text-xs text-muted-foreground">{label}</p>
+      <p className="font-display text-[24px] leading-none font-semibold tracking-[-0.02em] tabular-nums">
+        {value}
+      </p>
+      <p className="mt-2 flex items-center gap-1.5 text-xs text-muted-foreground">
+        <span className="[&_svg]:size-3.5">{icon}</span>
+        {label}
+      </p>
     </Link>
   );
 }

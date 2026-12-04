@@ -100,7 +100,7 @@ export function TransportControls({
               to tell the second state from the third. Without it both looked
               identical and there was no way to know which mode was running. */}
           {shuffleState === "smart" && (
-            <span className="absolute -top-0.5 -right-0.5 flex size-3 items-center justify-center rounded-full bg-[rgb(var(--tint))] text-black ring-2 ring-[#101012]">
+            <span className="absolute -top-0.5 -right-0.5 flex size-3 items-center justify-center rounded-full bg-[rgb(var(--tint-fill))] text-black ring-2 ring-[#101012]">
               <Zap className="size-2 fill-current" strokeWidth={2.5} />
               <span className="sr-only">Smart shuffle on</span>
             </span>

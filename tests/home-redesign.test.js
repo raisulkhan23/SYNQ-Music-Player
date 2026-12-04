@@ -167,7 +167,6 @@ describe("the page has a deliberate rhythm, most useful first", () => {
   const order = [
     'aria-label="Quick access"',
     'id="shelf-recent"',
-    'id="shelf-continue"',
     'id="shelf-for-you"',
     'id="shelf-playlists"',
     'id="shelf-artists"',
@@ -229,12 +228,11 @@ describe("sections only appear when they can be honest", () => {
     expect(home).toMatch(/\{recentItems\.length > 0 \? \(/);
   });
 
-  test("continue listening only shows tracks with a saved position", () => {
-    // Nothing is invented: a track with no resume entry is not "unfinished".
-    expect(home).toMatch(/peekResumePosition\(item\.id, item\.duration\)/);
-    expect(home).toMatch(
-      /\.filter\(\(\{ item, at \}\) => at > 0 && item\.duration > 0\)/,
-    );
+  test("the continue listening shelf stays gone", () => {
+    // Removed from the page on request. The marker and the list it rendered
+    // must not come back by someone pasting the old block in again.
+    expect(home).not.toContain('id="shelf-continue"');
+    expect(home).not.toContain("resumableItems");
   });
 
   test("a cold listener is not shown an empty personalised shelf", () => {
@@ -306,7 +304,9 @@ describe("mobile is designed, not shrunk", () => {
     // Two rows of three. Six columns inside the shell left each tile about
     // 120px, and the icon plus padding ate most of it: every label rendered
     // as "L...", "P...", "S..." at the app's own window width.
-    expect(home).toMatch(/grid grid-cols-2 gap-2\.5 sm:grid-cols-3"/);
+    // The gap is a styling detail; the behaviour under test is the two-by-three
+    // reflow, so only the column counts are asserted.
+    expect(home).toMatch(/grid grid-cols-2[^"]* sm:grid-cols-3"/);
     expect(home).not.toMatch(/lg:grid-cols-6/);
   });
 

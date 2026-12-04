@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { NavLink, useLocation } from "react-router";
 import {
   BarChart3,
@@ -29,15 +29,16 @@ import { nativeDownloadsSupported } from "@/lib/nativeDownloads";
 import { useShellStore } from "@/lib/shell";
 
 /**
- * The reference layout's labelled navigation sidebar: text items with icons,
- * a left active-indicator, section separators, and Settings anchored at the
- * bottom. Can be collapsed to an icon-only rail.
+ * The one navigation SYNQ has, at every width.
  *
- * The nav list maps onto SYNQ's real routes — the brief's sections first,
- * then a quiet secondary group so no existing page loses its only entry
- * point. "Queue" opens the queue sheet rather than a page: the sheet owns
- * reordering, Play Next and remove, and a second queue surface would just
- * drift out of sync with it.
+ * On desktop (`lg` and up) it is the docked rail: labelled rows, collapsible to
+ * an icon rail. Below `lg` the SAME component is an off-canvas drawer opened
+ * from the top bar. There is no second, shorter list of destinations for
+ * phones: every route the rail can reach, the drawer can reach, with the same
+ * labels and the same account block at the bottom.
+ *
+ * "Queue" opens the queue sheet rather than a page: the sheet owns reordering,
+ * Play Next and remove, and a second queue surface would drift out of sync.
  */
 
 const PRIMARY_NAV = [
@@ -58,7 +59,9 @@ const SECONDARY_NAV = [
 
 const itemCls = (active: boolean) =>
   cn(
-    "group relative flex items-center gap-3 rounded-xl px-3 py-2 text-sm font-medium transition-colors",
+    // 44px rows on a phone: a 20px line plus 12px of padding top and bottom.
+    // The docked rail tightens back to 32px, where a pointer is doing the aiming.
+    "group relative flex items-center gap-3 rounded-xl px-3 py-3 text-sm font-medium transition-colors lg:py-2",
     active
       ? "bg-white/[0.07] text-foreground"
       : "text-muted-foreground hover:bg-white/[0.04] hover:text-foreground",
@@ -69,31 +72,41 @@ function Indicator({ active }: { active: boolean }) {
     <span
       aria-hidden="true"
       className={cn(
-        "absolute top-1/2 left-0 h-5 w-[3px] -translate-y-1/2 rounded-full bg-[rgb(var(--tint))] transition-opacity",
+        "absolute top-1/2 left-0 h-5 w-[3px] -translate-y-1/2 rounded-full bg-[rgb(var(--tint-fill))] transition-opacity",
         active ? "opacity-100" : "opacity-0",
       )}
     />
   );
 }
 
+/**
+ * One row of the rail. Whether it is the current route comes from `NavLink`
+ * itself — the router is the only authority on that — so the highlight, the
+ * tint bar and the `aria-current` it sets can never disagree.
+ */
 function NavItem({
   to,
   label,
   icon: Icon,
-  isActive,
   collapsed,
+  iconClassName,
 }: {
   to: string;
   label: string;
   icon: typeof House;
-  isActive: boolean;
   collapsed: boolean;
+  iconClassName?: string;
 }) {
   return (
-    <NavLink key={to + label} to={to} className={({ isActive }) => itemCls(isActive)}>
-      <Indicator active={isActive} />
-      <Icon className="size-[18px] shrink-0" />
-      {!collapsed && <span>{label}</span>}
+    <NavLink to={to} className={({ isActive }) => itemCls(isActive)}>
+      {({ isActive }) => (
+        <>
+          <Indicator active={isActive} />
+          <Icon className={cn("size-[18px] shrink-0", iconClassName)} />
+          {/* Collapsed is a desktop rail; the drawer is always labelled. */}
+          <span className={cn(collapsed && "lg:hidden")}>{label}</span>
+        </>
+      )}
     </NavLink>
   );
 }
@@ -106,120 +119,167 @@ export function Sidebar() {
   const queueOpen = usePlayerStore((s) => s.queueOpen);
   const sidebarCollapsed = useShellStore((s) => s.sidebarCollapsed);
   const setSidebarCollapsed = useShellStore((s) => s.setSidebarCollapsed);
+  const mobileNavOpen = useShellStore((s) => s.mobileNavOpen);
+  const setMobileNavOpen = useShellStore((s) => s.setMobileNavOpen);
+  const navRef = useRef<HTMLElement>(null);
+
+  // A drawer that stays open over the next page traps the listener: the
+  // scrim sits under their thumb and the first tap goes nowhere.
+  useEffect(() => {
+    setMobileNavOpen(false);
+  }, [location.pathname, setMobileNavOpen]);
+
+  // Escape closes. Focus moves into the drawer on open and back to the trigger
+  // on close, so the tab order never starts inside an off-screen panel and
+  // never falls back to <body> after closing.
+  useEffect(() => {
+    if (!mobileNavOpen) return;
+    const opener = document.activeElement as HTMLElement | null;
+    navRef.current?.focus();
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setMobileNavOpen(false);
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => {
+      window.removeEventListener("keydown", onKeyDown);
+      opener?.focus?.();
+    };
+  }, [mobileNavOpen, setMobileNavOpen]);
+
+  // Rotating to a wide window docks the rail. Leaving the state armed would
+  // reopen the drawer over the page on the next shrink.
+  useEffect(() => {
+    const wide = window.matchMedia("(min-width: 1024px)");
+    const onChange = () => {
+      if (wide.matches) setMobileNavOpen(false);
+    };
+    wide.addEventListener("change", onChange);
+    return () => wide.removeEventListener("change", onChange);
+  }, [setMobileNavOpen]);
 
   return (
     <aside
+      ref={navRef}
+      id="synq-navigation"
       aria-label="Primary navigation"
+      tabIndex={-1}
+      // `overflow-y-auto` + `min-h-0`: on a short window the nav is taller than
+      // the rail, and without this it painted through the player bar.
       className={cn(
-        // `overflow-y-auto` + `min-h-0`: on a short window (a resized desktop
-        // window, a laptop in landscape) the nav is taller than the rail, and
-        // without this it painted straight through the player bar instead of
-        // scrolling.
-        "hidden min-h-0 shrink-0 flex-col gap-0.5 overflow-x-hidden overflow-y-auto border-r border-white/[0.06] bg-[var(--surface-low)] py-4 transition-all duration-200 lg:flex",
-        sidebarCollapsed ? "w-[56px] px-1" : "w-[200px] px-3",
+        "flex min-h-0 flex-col gap-0.5 overflow-x-hidden overflow-y-auto border-r border-white/[0.06] bg-[var(--surface-low)] py-4",
+        // Phone: the docked rail, off-canvas. 248px holds the longest label
+        // and the account block without truncating.
+        "fixed inset-y-0 left-0 z-50 w-[248px] px-3 pt-[calc(1rem+env(safe-area-inset-top))] pb-[calc(1rem+env(safe-area-inset-bottom))] transition-transform duration-300 ease-drawer focus:outline-none",
+        // Closed, the drawer is hidden rather than merely off-screen:
+        // `visibility: hidden` also takes its links out of the tab order and
+        // the accessibility tree, which a transformed panel does not.
+        mobileNavOpen ? "visible translate-x-0" : "invisible -translate-x-full",
+        // Desktop: back in the flow, at its remembered width.
+        "lg:visible lg:static lg:z-auto lg:translate-x-0 lg:py-4 lg:pt-4 lg:pb-4 lg:transition-none",
+        sidebarCollapsed ? "lg:w-[56px] lg:px-1" : "lg:w-[200px] lg:px-3",
       )}
     >
-      {/* Collapsed is a 56px icon rail, so the wordmark + BETA chip cannot
-          live there: they overflowed the rail and printed over the content
-          panel. The mark alone is the rail's logo, and clicking it expands —
-          matching the `onToggle` contract the Logo documents. */}
-      <div
-        className={cn(
-          "pb-4 transition-opacity duration-200",
-          sidebarCollapsed ? "flex justify-center px-0" : "px-2",
-        )}
-      >
-        {sidebarCollapsed ? (
-          <Logo
-            to="/home"
-            iconOnly
-            onToggle={() => setSidebarCollapsed(false)}
-          />
-        ) : (
+      {/* Collapsed is a 56px icon rail, so the wordmark cannot live there; the
+          mark alone is the rail's logo and clicking it expands. The drawer
+          always shows the full lockup. */}
+      <div className="px-2 pb-4">
+        <div className={cn(sidebarCollapsed && "lg:hidden")}>
           <Logo to="/home" />
-        )}
+        </div>
+        {sidebarCollapsed ? (
+          <div className="hidden lg:flex lg:justify-center">
+            <Logo
+              to="/home"
+              iconOnly
+              onToggle={() => setSidebarCollapsed(false)}
+            />
+          </div>
+        ) : null}
       </div>
 
       <nav className="flex flex-col gap-0.5" aria-label="Main">
-        {PRIMARY_NAV.map(({ to, label, icon: Icon }) => (
+        {PRIMARY_NAV.map(({ to, label, icon }) => (
           <NavItem
-            key={to + label}
+            key={to}
             to={to}
             label={label}
-            icon={Icon}
-            isActive={location.pathname === to}
+            icon={icon}
             collapsed={sidebarCollapsed}
           />
         ))}
 
-        {/* Queue opens the sheet: one queue surface, always in sync. */}
         <button
           type="button"
-          onClick={() => setQueueOpen(!queueOpen)}
+          onClick={() => {
+            setMobileNavOpen(false);
+            setQueueOpen(!queueOpen);
+          }}
           className={cn(itemCls(queueOpen), "w-full justify-start")}
         >
           <Indicator active={queueOpen} />
           <ListVideo className="size-[18px] shrink-0" />
-          {!sidebarCollapsed && <span>Queue</span>}
+          <span className={cn(sidebarCollapsed && "lg:hidden")}>Queue</span>
         </button>
       </nav>
 
       <div className="my-2 h-px bg-white/[0.06]" role="separator" />
 
       <nav className="flex flex-col gap-0.5" aria-label="Library and sound">
-        {/* Audio presets → Settings, where the equalizer and vibe presets
-            actually live; Playlists gets an inline create button. */}
-        <NavLink to="/settings" className={({ isActive }) => itemCls(isActive)}>
-          <Indicator active={location.pathname === "/settings"} />
-          <SlidersHorizontal className="size-[18px] shrink-0" />
-          {!sidebarCollapsed && <span>Audio presets</span>}
-        </NavLink>
+        <NavItem
+          to="/settings"
+          label="Audio presets"
+          icon={SlidersHorizontal}
+          collapsed={sidebarCollapsed}
+        />
+        {/* Playlists carries its own "new" button, so it cannot be a plain
+            row: the wrapper is what the button positions against. */}
         <div className="relative">
-          <NavLink to="/playlists" className={({ isActive }) => itemCls(isActive)}>
-            <Indicator active={location.pathname === "/playlists"} />
-            <Library className="size-[18px] shrink-0" />
-            {!sidebarCollapsed && <span>Playlists</span>}
-          </NavLink>
-          {!sidebarCollapsed && (
-            <button
-              type="button"
-              aria-label="New playlist"
-              title="New playlist"
-              onClick={() => setDialogOpen(true)}
-              className="absolute top-1/2 right-1.5 -translate-y-1/2 rounded p-1 text-muted-foreground/60 transition-colors hover:text-foreground"
-            >
-              <Plus className="size-4" />
-            </button>
-          )}
+          <NavItem
+            to="/playlists"
+            label="Playlists"
+            icon={Library}
+            collapsed={sidebarCollapsed}
+          />
+          <button
+            type="button"
+            aria-label="New playlist"
+            title="New playlist"
+            onClick={() => setDialogOpen(true)}
+            className={cn(
+              "absolute top-1/2 right-1.5 -translate-y-1/2 rounded p-1 text-muted-foreground/60 transition-colors hover:text-foreground",
+              sidebarCollapsed && "lg:hidden",
+            )}
+          >
+            <Plus className="size-4" />
+          </button>
         </div>
       </nav>
 
       <div className="my-2 h-px bg-white/[0.06]" role="separator" />
 
-      {/* Secondary group: everything else SYNQ ships, quiet by design. */}
       <nav className="flex flex-col gap-0.5" aria-label="More">
-        {SECONDARY_NAV.map(({ to, label, icon: Icon }) => (
+        {SECONDARY_NAV.map(({ to, label, icon }) => (
           <NavItem
-            key={to + label}
+            key={to}
             to={to}
             label={label}
-            icon={Icon}
-            isActive={location.pathname === to}
+            icon={icon}
             collapsed={sidebarCollapsed}
           />
         ))}
         {user?.role === "admin" && (
-          <NavLink to="/admin" className={({ isActive }) => itemCls(isActive)}>
-            <Indicator active={location.pathname === "/admin"} />
-            <ShieldCheck className="size-[18px] shrink-0 text-[rgb(var(--tint))]" />
-            {!sidebarCollapsed && <span>Admin</span>}
-          </NavLink>
+          <NavItem
+            to="/admin"
+            label="Admin"
+            icon={ShieldCheck}
+            iconClassName="text-[rgb(var(--tint))]"
+            collapsed={sidebarCollapsed}
+          />
         )}
         <NavItem
           to="/profile"
           label="Profile"
           icon={UserRound}
-          isActive={location.pathname === "/profile"}
           collapsed={sidebarCollapsed}
         />
       </nav>
@@ -227,19 +287,23 @@ export function Sidebar() {
       <div className="my-2 h-px bg-white/[0.06]" role="separator" />
 
       <div className="mt-auto flex flex-col gap-0.5">
-        {/* The full pill fits the 200px labelled sidebar, and the palette is
-            the fastest path to anything in the app — keep it discoverable. */}
-        {/* `compact` is why it exists: the full "Search ⌘K" pill does not fit
-            a 56px rail and its kbd spilled past the border. */}
-        <div className={cn("px-2 pb-2", sidebarCollapsed && "px-0")}>
+        {/* The palette is the fastest path to anything in the app. `compact`
+            exists because the full pill does not fit the 56px rail. */}
+        <div className={cn("px-2 pb-2", sidebarCollapsed && "lg:px-0")}>
           <CommandPaletteHint compact={sidebarCollapsed} />
         </div>
-        <NavLink to="/settings" className={({ isActive }) => itemCls(isActive)}>
-          <Indicator active={location.pathname === "/settings"} />
-          <Settings className="size-[18px] shrink-0" />
-          {!sidebarCollapsed && <span>Settings</span>}
-        </NavLink>
-        <div className={cn("mt-2 border-t border-white/[0.06] pt-3", sidebarCollapsed && "hidden")}>
+        <NavItem
+          to="/settings"
+          label="Settings"
+          icon={Settings}
+          collapsed={sidebarCollapsed}
+        />
+        <div
+          className={cn(
+            "mt-2 border-t border-white/[0.06] pt-3",
+            sidebarCollapsed && "lg:hidden",
+          )}
+        >
           <AccountMenu variant="expanded" className="min-w-0" />
         </div>
       </div>

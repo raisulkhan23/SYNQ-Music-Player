@@ -294,20 +294,11 @@ export default function Album() {
               className="size-28 shrink-0 rounded-[var(--radius-cover)] object-cover shadow-[0_18px_50px_rgba(0,0,0,0.5)] ring-1 ring-white/10 sm:size-40"
             />
           ) : (
-            <span className="flex size-28 shrink-0 items-center justify-center rounded-[var(--radius-cover)] bg-[rgb(var(--tint)_/_0.12)] text-[rgb(var(--tint))] ring-1 ring-white/10 sm:size-40">
+            <span className="flex size-28 shrink-0 items-center justify-center rounded-[var(--radius-cover)] bg-[rgb(var(--area)_/_0.12)] text-[rgb(var(--area))] ring-1 ring-white/10 sm:size-40">
               <Disc3 className="size-8" />
             </span>
           )}
           <div className="min-w-0 flex-1">
-          <p className="text-[10px] font-semibold tracking-[0.2em] text-[rgb(var(--tint))] uppercase">
-            {release?.kind === "single"
-              ? "Single"
-              : release?.kind === "ep"
-                ? "EP"
-                : release?.kind === "live"
-                  ? "Live release"
-                  : "Album"}
-          </p>
           {artistHref ? (
             <Link
               to={artistHref}
@@ -319,19 +310,17 @@ export default function Album() {
           <h1 className="font-display mt-1 text-2xl font-bold tracking-tight sm:text-4xl">
             {route.album}
           </h1>
-          <p className="mt-1 text-sm text-muted-foreground">
+          <p className="mt-2 text-sm text-muted-foreground">
             {loading
               ? "Loading tracklist…"
-              : `${items.length} ${items.length === 1 ? "track" : "tracks"}${
-                  release?.year ? ` · ${release.year}` : ""
-                }`}
+              : `${release?.kind === "single" ? "Single" : release?.kind === "ep" ? "EP" : release?.kind === "live" ? "Live release" : "Album"} · ${items.length} ${items.length === 1 ? "track" : "tracks"}${release?.year ? ` · ${release.year}` : ""}`}
           </p>
           <div className="mt-4 flex flex-wrap items-center gap-2">
             {items.length > 0 ? (
               <button
                 type="button"
                 onClick={playAll}
-                className="inline-flex items-center gap-2 rounded-full bg-[rgb(var(--tint))] px-5 py-2.5 text-sm font-bold text-black transition-transform [@media(hover:hover)]:hover:scale-[1.02]"
+                className="inline-flex items-center gap-2 rounded-full bg-[rgb(var(--tint-fill))] px-5 py-2.5 text-sm font-bold text-black transition-transform [@media(hover:hover)]:hover:scale-[1.02]"
               >
                 <Play className="size-4 fill-current" />
                 Play album
@@ -395,7 +384,7 @@ export default function Album() {
           </p>
           <Link
             to={`/search?q=${encodeURIComponent(`${route.artist} ${route.album}`)}`}
-            className="mt-4 inline-flex items-center gap-2 rounded-full bg-[rgb(var(--tint))] px-4 py-2 text-sm font-bold text-black"
+            className="mt-4 inline-flex items-center gap-2 rounded-full bg-[rgb(var(--tint-fill))] px-4 py-2 text-sm font-bold text-black"
           >
             <Search className="size-4" />
             Search instead

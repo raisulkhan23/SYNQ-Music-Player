@@ -526,12 +526,6 @@ describe("guests are told the truth about who they are", () => {
     );
     expect(guestBranch).not.toMatch(/Sign out/);
   });
-
-  test("the phone sheet does the same", () => {
-    const sheet = readSource("src/components/layout/MobileMoreMenu.tsx");
-    expect(sheet).toMatch(/const isGuest = !isAuthenticated;/);
-    expect(sheet).toMatch(/Browsing as guest/);
-  });
 });
 
 /** Every source file under src/, for the single-writer assertion. */

@@ -32,6 +32,12 @@ import {
   useMeloTvKaraoke,
 } from "@/lib/meloTvKaraoke";
 import { useShellStore } from "@/lib/shell";
+import { ACCENT_CHOICES } from "@/lib/accentColors";
+import {
+  setMeloUiPrefs,
+  useMeloUiPrefs,
+  type MeloEngineButtons,
+} from "@/lib/meloUiPrefs";
 import { usePlayerStore } from "@/store/player";
 import { MeloModal, type MeloTone } from "./MeloModal";
 
@@ -302,17 +308,6 @@ function Group({ children }: { children: ReactNode }) {
 
 /* -------------------------------------------------------------- sections */
 
-const ACCENTS = [
-  { id: "auto", label: "Auto", swatch: "linear-gradient(135deg,#f472b6,#60a5fa,#a3e635)" },
-  { id: "lime", label: "Lime", swatch: "rgb(203 244 143)" },
-  { id: "violet", label: "Violet", swatch: "rgb(167 139 250)" },
-  { id: "blue", label: "Blue", swatch: "rgb(96 165 250)" },
-  { id: "rose", label: "Rose", swatch: "rgb(251 113 133)" },
-  { id: "amber", label: "Amber", swatch: "rgb(251 191 36)" },
-  { id: "teal", label: "Teal", swatch: "rgb(45 212 191)" },
-  { id: "orange", label: "Orange", swatch: "rgb(251 146 60)" },
-] as const;
-
 export const MELO_VERSION = "1.0.1";
 
 export function MeloSettingsSheet({
@@ -353,6 +348,7 @@ export function MeloSettingsSheet({
   const setThemeMode = usePlayerStore((s) => s.setThemeMode);
   const accentTheme = usePlayerStore((s) => s.accentTheme);
   const setAccentTheme = usePlayerStore((s) => s.setAccentTheme);
+  const meloUi = useMeloUiPrefs();
   const performanceMode = usePlayerStore((s) => s.performanceMode);
   const togglePerformanceMode = usePlayerStore((s) => s.togglePerformanceMode);
   const visualizerEnabled = usePlayerStore((s) => s.visualizerEnabled);
@@ -394,6 +390,9 @@ export function MeloSettingsSheet({
       new CustomEvent("synq:track-palettes-change", { detail: adaptive }),
     );
   };
+
+  const setEngineButtons = (next: MeloEngineButtons) =>
+    setMeloUiPrefs({ engineButtons: next });
 
   const copyDiagnostics = async () => {
     const report = [
@@ -437,16 +436,26 @@ export function MeloSettingsSheet({
         >
           <Toggle label="Hide top titlebar" on={false} disabled />
         </Row>
-        <Row label="UI scale" disabled note={UNAVAILABLE}>
+        <Row label="UI scale" hint="Scales the whole Melo shell">
           <Segmented
             label="UI scale"
-            value="default"
+            value={
+              meloUi.uiScale === 0.9
+                ? "small"
+                : meloUi.uiScale === 1.1
+                  ? "large"
+                  : "default"
+            }
             options={[
               { id: "small", label: "Small" },
               { id: "default", label: "Default" },
               { id: "large", label: "Large" },
             ]}
-            disabled
+            onChange={(id) =>
+              setMeloUiPrefs({
+                uiScale: id === "small" ? 0.9 : id === "large" ? 1.1 : 1,
+              })
+            }
           />
         </Row>
         <RangeRow
@@ -478,12 +487,25 @@ export function MeloSettingsSheet({
             disabled
           />
         </Row>
-        <Row label="Position of searchbar" disabled note={UNAVAILABLE}>
+        <Row label="Position of searchbar" hint="Where the search pill sits">
           <SelectRow
             label="Position of searchbar"
-            value="middle"
-            options={[{ value: "middle", label: "Middle" }]}
-            disabled
+            value={meloUi.searchbarPosition}
+            options={[
+              { value: "left", label: "Left" },
+              { value: "middle", label: "Middle" },
+              { value: "right", label: "Right" },
+            ]}
+            onChange={(value) =>
+              setMeloUiPrefs({
+                searchbarPosition:
+                  value === "middle"
+                    ? "middle"
+                    : value === "right"
+                      ? "right"
+                      : "left",
+              })
+            }
           />
         </Row>
         <Row label="Search engine" hint="Which service the search box asks">
@@ -499,11 +521,27 @@ export function MeloSettingsSheet({
             }
           />
         </Row>
-        <Row label="Compact engine buttons" disabled note={UNAVAILABLE}>
-          <Toggle label="Compact engine buttons" on={false} disabled />
+        <Row label="Compact engine buttons" hint="Show only the source initials">
+          <Toggle
+            label="Compact engine buttons"
+            on={meloUi.engineButtons === "compact"}
+            onChange={() =>
+              setEngineButtons(
+                meloUi.engineButtons === "compact" ? "full" : "compact",
+              )
+            }
+          />
         </Row>
-        <Row label="Hide engine buttons" disabled note={UNAVAILABLE}>
-          <Toggle label="Hide engine buttons" on={false} disabled />
+        <Row label="Hide engine buttons" hint="Leave the source to the search setting">
+          <Toggle
+            label="Hide engine buttons"
+            on={meloUi.engineButtons === "hidden"}
+            onChange={() =>
+              setEngineButtons(
+                meloUi.engineButtons === "hidden" ? "full" : "hidden",
+              )
+            }
+          />
         </Row>
         <RangeRow
           label="Corner radius"
@@ -532,8 +570,14 @@ export function MeloSettingsSheet({
           format={(value) => `${value}%`}
           onChange={setTextOpacity}
         />
-        <Row label="No-Hand cursor" disabled note={UNAVAILABLE}>
-          <Toggle label="No-Hand cursor" on={false} disabled />
+        <Row label="No-Hand cursor" hint="Use the arrow cursor on buttons">
+          <Toggle
+            label="No-Hand cursor"
+            on={meloUi.noHandCursor}
+            onChange={() =>
+              setMeloUiPrefs({ noHandCursor: !meloUi.noHandCursor })
+            }
+          />
         </Row>
         <Row
           label="Show wave visualizer in bottom bar"
@@ -555,30 +599,32 @@ export function MeloSettingsSheet({
         </Row>
         <RangeRow
           label="Playbar visualizer opacity"
-          value={22}
+          value={meloUi.playbarVisualizerOpacity}
           min={0}
           max={100}
           step={1}
           format={(value) => `${value}%`}
-          disabled
+          onChange={(value) => setMeloUiPrefs({ playbarVisualizerOpacity: value })}
         />
         <RangeRow
           label="Playbar visualizer sensitivity"
-          value={100}
+          value={meloUi.playbarVisualizerSensitivity}
           min={0}
           max={200}
           step={1}
           format={(value) => `${value}%`}
-          disabled
+          onChange={(value) =>
+            setMeloUiPrefs({ playbarVisualizerSensitivity: value })
+          }
         />
         <RangeRow
           label="Playbar visualizer smoothness"
-          value={55}
+          value={meloUi.playbarVisualizerSmoothness}
           min={0}
           max={100}
           step={1}
           format={(value) => `${value}%`}
-          disabled
+          onChange={(value) => setMeloUiPrefs({ playbarVisualizerSmoothness: value })}
         />
         <Row label="Connected liquid visualizer" disabled note={UNAVAILABLE}>
           <Toggle label="Connected liquid visualizer" on={false} disabled />
@@ -688,10 +734,10 @@ export function MeloSettingsSheet({
         <div className="melo-set-row stack melo-set-swatches-row">
           <div className="melo-set-text">
             <strong>Accent color</strong>
-            <span>Tints buttons, highlights and the shell's brass accents</span>
+            <span>Tints buttons, highlights and controls</span>
           </div>
           <div className="melo-set-swatches">
-            {ACCENTS.map((accent) => (
+            {ACCENT_CHOICES.map((accent) => (
               <button
                 key={accent.id}
                 type="button"
@@ -701,7 +747,9 @@ export function MeloSettingsSheet({
               >
                 <span
                   className="dot"
-                  style={{ background: accent.swatch }}
+                  style={{
+                    background: accent.swatch ?? `rgb(${accent.rgb})`,
+                  }}
                   aria-hidden
                 />
                 {accent.label}
@@ -753,8 +801,14 @@ export function MeloSettingsSheet({
           format={(value) => `${value}%`}
           disabled
         />
-        <Row label="Highlight buttons" disabled note={UNAVAILABLE}>
-          <Toggle label="Highlight buttons" on disabled />
+        <Row label="Highlight buttons" hint="Outline controls on hover">
+          <Toggle
+            label="Highlight buttons"
+            on={meloUi.highlightButtons}
+            onChange={() =>
+              setMeloUiPrefs({ highlightButtons: !meloUi.highlightButtons })
+            }
+          />
         </Row>
       </Group>
       <Group>
@@ -888,14 +942,32 @@ export function MeloSettingsSheet({
 
   const tracksSection = (
     <Group>
-      <Row label="Show artists in search" disabled note={UNAVAILABLE}>
-        <Toggle label="Show artists in search" on disabled />
+      <Row label="Show artists in search">
+        <Toggle
+          label="Show artists in search"
+          on={meloUi.showArtistsInSearch}
+          onChange={() =>
+            setMeloUiPrefs({
+              showArtistsInSearch: !meloUi.showArtistsInSearch,
+            })
+          }
+        />
       </Row>
-      <Row label="Show My files tab" disabled note={UNAVAILABLE}>
-        <Toggle label="Show My files tab" on disabled />
+      <Row label="Show My files tab">
+        <Toggle
+          label="Show My files tab"
+          on={meloUi.showMyFiles}
+          onChange={() =>
+            setMeloUiPrefs({ showMyFiles: !meloUi.showMyFiles })
+          }
+        />
       </Row>
-      <Row label="Show Albums tab" disabled note={UNAVAILABLE}>
-        <Toggle label="Show Albums tab" on disabled />
+      <Row label="Show Albums tab">
+        <Toggle
+          label="Show Albums tab"
+          on={meloUi.showAlbums}
+          onChange={() => setMeloUiPrefs({ showAlbums: !meloUi.showAlbums })}
+        />
       </Row>
       <Row
         label="Smooth preset transitions"
@@ -917,11 +989,23 @@ export function MeloSettingsSheet({
       <Row label="Wavy progress bar" disabled note={UNAVAILABLE}>
         <Toggle label="Wavy progress bar" on={false} disabled />
       </Row>
-      <Row label="Progress bar knob" disabled note={UNAVAILABLE}>
-        <Toggle label="Progress bar knob" on disabled />
+      <Row label="Progress bar knob">
+        <Toggle
+          label="Progress bar knob"
+          on={meloUi.progressKnob}
+          onChange={() =>
+            setMeloUiPrefs({ progressKnob: !meloUi.progressKnob })
+          }
+        />
       </Row>
-      <Row label="Progress bar background" disabled note={UNAVAILABLE}>
-        <Toggle label="Progress bar background" on disabled />
+      <Row label="Progress bar background">
+        <Toggle
+          label="Progress bar background"
+          on={meloUi.progressBackground}
+          onChange={() =>
+            setMeloUiPrefs({ progressBackground: !meloUi.progressBackground })
+          }
+        />
       </Row>
       <RangeRow
         label="Crossfade"
@@ -1271,7 +1355,11 @@ export function MeloSettingsSheet({
       <Row label="Connected audio editor" disabled note={UNAVAILABLE}>
         <Toggle label="Connected audio editor" on={false} disabled />
       </Row>
-      <ActionRow label="CSS editor" action="Open editor" disabled />
+      <ActionRow
+        label="CSS editor"
+        action="Open editor"
+        onAction={() => setCategory("custom-themes")}
+      />
     </Group>
   );
 

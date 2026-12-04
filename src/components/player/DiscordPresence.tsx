@@ -23,6 +23,9 @@ export function DiscordPresence() {
   // A primitive identity keeps this from re-running on every object update.
   const trackId = usePlayerStore((s) => s.current?.id ?? "");
   const isPlaying = usePlayerStore((s) => s.isPlaying);
+  // A seek moves the clock without touching track or play state, so it needs
+  // its own signal; otherwise Discord keeps counting from the old position.
+  const seekCount = usePlayerStore((s) => s.seekCount);
   const [available, setAvailable] = useState(false);
 
   useEffect(() => {
@@ -58,7 +61,7 @@ export function DiscordPresence() {
       ),
       artworkUrl: player.current.coverUrl,
     });
-  }, [available, enabled, trackId, isPlaying]);
+  }, [available, enabled, trackId, isPlaying, seekCount]);
 
   return null;
 }

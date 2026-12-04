@@ -156,12 +156,17 @@ export const recordByTrack = query({
 export const indexStatus = query({
   args: {},
   handler: async (ctx) => {
-    const userId = await requireOwner(ctx);
+    // A signed-out or still-initialising session must not throw here: this is
+    // the first query the Discover page subscribes to, so a throw took the
+    // whole page down instead of showing the "index your library" state.
+    const identity = await ctx.auth.getUserIdentity();
+    const userId = identity?.subject;
+    if (!userId) return { indexed: 0, signed_in: false };
     const rows = await ctx.db
       .query("vectorRecords")
       .withIndex("by_owner", (q) => q.eq("ownerId", userId))
       .collect();
-    return { indexed: rows.length };
+    return { indexed: rows.length, signed_in: true };
   },
 });
 
@@ -267,6 +272,8 @@ export const syncLibrary = action({
     considered: number;
     indexed: number;
     skipped: number;
+    failed: number;
+    rejected: number;
     has_more: boolean;
     cursor: number | null;
   }> => {
@@ -308,6 +315,11 @@ export const syncLibrary = action({
       considered: candidates.length,
       indexed: report.accepted,
       skipped,
+      // Reported rather than swallowed: "indexed 0" with writes that failed is
+      // not the same thing as an up-to-date library, and the page has to be
+      // able to tell them apart.
+      failed: report.failed,
+      rejected: report.rejected.length,
       has_more: next < candidates.length,
       cursor: next < candidates.length ? next : null,
     };

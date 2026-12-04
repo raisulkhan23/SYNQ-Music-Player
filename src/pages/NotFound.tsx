@@ -10,12 +10,13 @@ export default function NotFound() {
   return (
     <div className="relative flex min-h-dvh flex-col bg-background pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)] text-foreground">
       <div className="mx-auto flex w-full max-w-6xl flex-1 flex-col justify-center px-5 py-16 sm:px-6">
-        <p className="flex items-center gap-3 font-mono text-[10px] uppercase tracking-[0.24em] text-muted-foreground">
-          <span className="text-brand">404</span>
-          <span aria-hidden className="h-px w-6 bg-white/15" />
-          <span>Not found</span>
+        <p className="flex items-baseline gap-3 text-sm text-muted-foreground">
+          <span className="font-display text-2xl font-semibold text-[rgb(var(--area))] tabular-nums">
+            404
+          </span>
+          <span>Page not found</span>
         </p>
-        <h1 className="mt-6 max-w-2xl font-display text-[clamp(2.4rem,6.5vw,4.25rem)] leading-[0.98] font-bold tracking-[-0.03em]">
+        <h1 className="mt-5 max-w-2xl font-display text-[clamp(2.4rem,6.5vw,4.25rem)] leading-[0.98] font-semibold tracking-[-0.035em]">
           This track doesn&apos;t exist.
         </h1>
         <p className="mt-5 max-w-md text-[15px] leading-7 text-muted-foreground">

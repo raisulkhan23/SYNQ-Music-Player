@@ -1,20 +1,13 @@
 import { describe, expect, test } from "bun:test";
 import { Window } from "happy-dom";
-import { readSource } from "./helpers/tailwind-css.js";
 
 /**
- * Dismissing a "Continue listening" card.
+ * Forgetting a saved resume position.
  *
- * The complaint was a shelf holding a single stale, unplayable entry with no
- * way to get rid of it. A resume entry is an OFFER, not a record — without a
- * way to decline, the only options are to play it or scroll past it forever.
- *
- * The subtle part is the memo. `resumableItems` reads the saved position out
- * of localStorage, and clearing that writes to localStorage too — which React
- * cannot observe. So the card does not disappear on its own. That is why there
- * is a `resumeVersion` cache-busting key, and it is the whole reason this test
- * exists: a remove button that leaves the card on screen until a reload reads
- * as broken even though the data really was cleared.
+ * The homepage no longer renders a "Continue listening" shelf, so these tests
+ * cover the store helper alone: clearing one entry leaves the rest of the map
+ * alone, it reports when nothing was removed, and it never throws when storage
+ * is unavailable.
  */
 
 // MODULE SCOPE, not beforeAll: `src/store/player.ts` reads localStorage AND
@@ -52,7 +45,7 @@ function seed(id, t) {
   win.localStorage.setItem(KEY, JSON.stringify(map));
 }
 
-describe("forgetting a resume position removes the card", () => {
+describe("forgetting a resume position clears it", () => {
   test("a saved position is what puts a card in the shelf", () => {
     win.localStorage.clear();
     seed("track-a", 120);
@@ -150,54 +143,3 @@ describe("forgetting a resume position removes the card", () => {
   });
 });
 
-describe("the shelf offers the action and uses it", () => {
-  const home = readSource("src/pages/Home.tsx");
-
-  test("there is a remove entry on the card", () => {
-    expect(home).toContain("Remove from Continue listening");
-  });
-
-  test("it is wired to the store function, not a local set", () => {
-    // A local "hidden" set would look identical in the UI and then lose the
-    // removal on reload, and would also stop the card returning if the
-    // listener genuinely came back to the track.
-    expect(home).toContain("forgetResumePosition(item.id)");
-  });
-
-  test("the shelf recomputes when a position is cleared", () => {
-    // localStorage is not reactive, so without a cache-busting dependency the
-    // dismissed card stays on screen until a reload.
-    //
-    // Asserted on the DEPENDENCY ARRAY specifically. An earlier version of
-    // this test only checked that the strings "resumeVersion" and
-    // "setResumeVersion" appeared somewhere in the file — which they still do,
-    // in the useState declaration. So deleting the memo dependency, the exact
-    // bug, left the suite green. Scoping to the array is what makes it real.
-    const memo = home.slice(
-      home.indexOf("const resumableItems"),
-      home.indexOf("const dismissResume"),
-    );
-    // The dep array is the thing that must name it…
-    expect(memo).toMatch(/\[historyItems,\s*resumeVersion\]/);
-    // …and something has to actually bump it, which happens in the handler
-    // just after the memo, not inside it.
-    const handler = home.slice(home.indexOf("const dismissResume"));
-    expect(handler.slice(0, 600)).toContain("setResumeVersion");
-  });
-
-  test("it clears the position and NOT the play history", () => {
-    // Wiping history would quietly poison the recommender, which reads the
-    // same play and signal rows. "Don't show me this in one shelf" is not
-    // "pretend I never listened to it".
-    const store = readSource("src/store/player.ts");
-    const fn = store.slice(
-      store.indexOf("export function forgetResumePosition"),
-      store.indexOf("// --- smart-shuffle memory"),
-    );
-    expect(fn).not.toMatch(/deleteHistory|clearHistory|playHistory/);
-  });
-
-  test("a failure is reported rather than silently doing nothing", () => {
-    expect(home).toContain("Couldn't remove that here");
-  });
-});

@@ -147,7 +147,7 @@ function PanelToggle({
       <span
         className={cn(
           "relative h-5 w-9 shrink-0 rounded-full transition-colors",
-          on ? "bg-[rgb(var(--tint))]" : "bg-white/15",
+          on ? "bg-[rgb(var(--tint-fill))]" : "bg-white/15",
         )}
       >
         <span
@@ -703,7 +703,7 @@ export function AudioSettingsPanel({
             <h2 className="text-sm font-semibold">Audio</h2>
             {modified && (
               <span
-                className="size-1.5 rounded-full bg-[rgb(var(--tint))]"
+                className="size-1.5 rounded-full bg-[rgb(var(--tint-fill))]"
                 aria-label="Audio settings modified"
               />
             )}

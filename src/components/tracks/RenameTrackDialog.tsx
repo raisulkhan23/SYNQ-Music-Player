@@ -55,7 +55,7 @@ export function RenameTrackDialog({
       <DialogContent className="sm:max-w-sm">
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2 font-display">
-            <span className="flex size-8 items-center justify-center rounded-lg bg-[rgb(var(--tint))] text-black">
+            <span className="flex size-8 items-center justify-center rounded-lg bg-[rgb(var(--tint-fill))] text-black">
               <Pencil className="size-4" />
             </span>
             Rename track
@@ -104,7 +104,7 @@ export function RenameTrackDialog({
             <Button
               type="submit"
               disabled={!trimmed}
-              className="bg-[rgb(var(--tint))] text-black hover:bg-[rgb(var(--tint))]"
+              className="bg-[rgb(var(--tint-fill))] text-black hover:bg-[rgb(var(--tint-fill))]"
             >
               Save
             </Button>

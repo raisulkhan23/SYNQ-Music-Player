@@ -203,7 +203,7 @@ function PresetCard({ meta, selected, onSelect }: PresetCardProps) {
       </span>
 
       {selected ? (
-        <span className="pointer-events-none absolute right-2 top-2 flex size-5 items-center justify-center rounded-full bg-[rgb(var(--tint))] text-black">
+        <span className="pointer-events-none absolute right-2 top-2 flex size-5 items-center justify-center rounded-full bg-[rgb(var(--tint-fill))] text-black">
           <Check className="size-3" />
         </span>
       ) : null}

@@ -8,10 +8,10 @@
    surface ladder. The accent stays SYNQ's --tint, which is the same lime melo
    ships (#cbf48f here, #D0BCFF only in its untouched Material default).
 
-   The bar is one instrument across three surfaces: the desktop playbar (88px,
-   28px corners, 16px inset), the phone row (68px island) and the maximised
-   player, which reuses .mpb-btn / .mpb-play / .melo-seek / .mpb-range
-   so its transport is identical to the bar's rather than a second design.
+   The bar is one instrument at every width (88px and three columns on
+   desktop, the same three clusters wrapped on a phone) and the maximised
+   player reuses .mpb-btn / .mpb-play / .melo-seek / .mpb-range so its
+   transport is identical to the bar's rather than a second design.
    ========================================================================== */
 
 :root {
@@ -21,7 +21,6 @@
   --melo-surface: #18181b;
   --melo-surface-high: #27272a;
   --melo-line: rgb(255 255 255 / 0.06);
-  --melo-primary: rgb(var(--tint));
   --melo-ink: #0a0c05;
 }
 
@@ -57,15 +56,12 @@
   }
 }
 
-/* Which row wins is decided here, not by Tailwind's `md:hidden`.
-
-   This stylesheet is emitted AFTER Tailwind's utilities, so a plain
-   `.melo-bar-mobile { display: flex }` outranks `.md:hidden { display: none }`
-   at every width. Tailwind's own helpers cannot switch the two rows safely
-   from a component stylesheet, so the breakpoint lives with the layout it
-   switches. */
+/* There is one bar at every width. `.melo-bar-wide` used to be the desktop
+   half of a two-row switch; now its three clusters ARE the bar, and the phone
+   layout below reflows those same clusters instead of swapping in a second,
+   reduced row. */
 .melo-bar-wide {
-  display: none;
+  display: contents;
 }
 
 /* The compact bar is the same instrument with the breathing room removed. */
@@ -140,11 +136,10 @@
 
 
 /* melo's action cluster: 36px pills, 10px apart, right after the title. The
-   reference hides edit — and then favourite and download — in its narrow
-   layout instead of squeezing the title to nothing, so the same tiers apply
-   here: four pills from 1180px, the three that matter most from 900px, none
-   below that (the phone row has its own cluster and the menu still has every
-   action). */
+   reference hides edit, then favourite and download, in its narrow layout
+   instead of squeezing the title to nothing, so the same tiers apply here:
+   four pills from 1180px, the three that matter most from 900px, none below
+   that (a phone reaches every one of them from the fullscreen player). */
 .melo-bar-actions {
   display: flex;
   align-items: center;
@@ -189,7 +184,7 @@
 }
 
 .melo-bar-heart[data-on="true"] {
-  color: var(--melo-primary);
+  color: rgb(var(--tint));
 }
 
 .melo-bar-heart:active {
@@ -233,7 +228,7 @@
 }
 
 .mpb-btn[data-on="true"] {
-  color: var(--melo-primary);
+  color: rgb(var(--tint));
 }
 
 .mpb-btn:active {
@@ -256,7 +251,7 @@
   height: 48px;
   flex: none;
   border-radius: 24px;
-  background: var(--melo-primary);
+  background: rgb(var(--tint));
   color: var(--melo-ink);
   transition:
     width 200ms cubic-bezier(0.34, 1.56, 0.64, 1),
@@ -338,7 +333,7 @@
 }
 
 .melo-seek-played {
-  background: var(--melo-primary);
+  background: rgb(var(--tint));
 }
 
 .melo-seek-thumb {
@@ -397,7 +392,7 @@
 }
 
 .mpb-pill[data-on="true"] {
-  color: var(--melo-primary);
+  color: rgb(var(--tint));
 }
 
 .mpb-pill:active {
@@ -454,8 +449,8 @@
   border-radius: 999px;
   background: linear-gradient(
     to right,
-    var(--melo-primary) 0%,
-    var(--melo-primary) var(--melo-fill, 0%),
+    rgb(var(--tint)) 0%,
+    rgb(var(--tint)) var(--melo-fill, 0%),
     rgb(255 255 255 / 0.14) var(--melo-fill, 0%),
     rgb(255 255 255 / 0.14) 100%
   );
@@ -470,7 +465,7 @@
 .mpb-range::-moz-range-progress {
   height: 4px;
   border-radius: 999px;
-  background: var(--melo-primary);
+  background: rgb(var(--tint));
 }
 
 .mpb-range::-webkit-slider-thumb {
@@ -481,7 +476,7 @@
   margin-top: -4px;
   border: none;
   border-radius: 999px;
-  background: var(--melo-primary);
+  background: rgb(var(--tint));
   box-shadow: 0 0 0 3px rgb(var(--tint) / 0.16);
   transition: scale 150ms var(--ease-out, ease-out);
 }
@@ -491,60 +486,70 @@
   height: 12px;
   border: none;
   border-radius: 999px;
-  background: var(--melo-primary);
+  background: rgb(var(--tint));
 }
 
 .mpb-range:hover::-webkit-slider-thumb {
   scale: 1.15;
 }
 
-/* ---------- phone row ---------- */
+/* ---------- phones ---------- */
 
-.melo-bar-mobile {
-  position: relative;
-  display: flex;
-  /* Hidden from the 768px grid by the breakpoint block above. */
-  align-items: center;
-  gap: 10px;
-  height: 68px;
-  padding: 0 10px 0 8px;
-  overflow: hidden;
-}
+/* Same three clusters, same order, same controls. A narrow screen wraps the
+   now-playing row above the transport instead of setting them side by side,
+   and the tools cluster waits in the fullscreen player, which already carries
+   every one of those controls at a tappable size. */
+@media (max-width: 767px) {
+  .melo-bar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px 10px;
+    height: auto;
+    padding: 10px 12px 12px;
+    border-radius: 20px;
+    /* Clear the home indicator: the bar is the last thing on the screen. */
+    margin: 0 8px calc(8px + env(safe-area-inset-bottom));
+  }
 
-.melo-bar-mobile .melo-bar-art {
-  width: 44px;
-  height: 44px;
-  border-radius: 12px;
-}
+  .melo-bar[data-compact="true"] {
+    height: auto;
+  }
 
-.melo-bar-mobile-progress {
-  position: absolute;
-  inset-inline: 12px;
-  bottom: 7px;
-  height: 2px;
-  overflow: hidden;
-  border-radius: 999px;
-  background: rgb(255 255 255 / 0.1);
-}
+  .melo-bar-left {
+    flex: 1 1 100%;
+  }
 
-.melo-bar-mobile-progress > span {
-  display: block;
-  height: 100%;
-  transform-origin: left center;
-  border-radius: 999px;
-  background: var(--melo-primary);
-}
+  .melo-bar-art {
+    width: 48px;
+    height: 48px;
+  }
 
-/* The breakpoint sits AFTER both row rules, not beside the bar: the phone
-   row's own `display: flex` comes later in this file, and two rules of equal
-   specificity are decided by order. Above 768 the phone row is gone and the
-   wide wrapper dissolves so its three clusters become the bar's columns. */
-@media (min-width: 768px) {
-  .melo-bar-mobile {
+  .melo-bar-center {
+    flex: 1 1 100%;
+    width: 100%;
+    max-width: none;
+  }
+
+  .melo-bar-right {
     display: none;
   }
-  .melo-bar-wide {
-    display: contents;
+
+  /* melo's rail sizes are pointer sizes. A thumb needs 44pt to hit reliably,
+     and a 16px seek strip is a miss waiting to happen, so the targets grow
+     while the rail and the type stay the size they were. */
+  .melo-bar .mpb-btn {
+    width: 44px;
+    height: 44px;
+  }
+
+  .melo-bar .melo-seek {
+    height: 28px;
+  }
+
+  .melo-bar .melo-seek-thumb {
+    width: 14px;
+    height: 14px;
   }
 }
 
@@ -560,4 +565,52 @@
   background: color-mix(in srgb, var(--melo-surface) 72%, transparent);
   border: 1px solid var(--melo-line);
   backdrop-filter: blur(24px) saturate(150%);
+}
+
+/* ---------- fullscreen touch targets ---------- */
+
+/* The maximised player's icon buttons are melo sizes: 30px pills in the header,
+   38px transport steps, 32-40px sleep and like. Those are fine for a pointer
+   and too small for a thumb, and they were the last controls in the shell
+   under 44px. Growing the buttons themselves would make the header read
+   heavier and push the transport apart, so each one keeps its painted circle
+   and gains the rest of the square through a ::after overlay (the same trick
+   the shell's menu button uses). Pitch is what keeps that honest: the header
+   row stands 14px apart and the transport 10px apart, so neighbouring hit
+   areas meet without ever overlapping. */
+/* 14px between the header's circles is the whole point: two 30px pills with
+   the overlay below stand exactly 44px apart, which is the closest they can be
+   while every target stays a separate 44px square. */
+.melo-fs-actions {
+  gap: 14px;
+}
+
+.melo-fs-actions > button,
+.melo-fs-transport-extra > button,
+.melo-fs .mpb-btn {
+  position: relative;
+}
+
+/* 30px pills and 32-40px header actions: painted size + 14px, all at least 44. */
+.melo-fs-actions > button::after {
+  content: "";
+  position: absolute;
+  inset: -7px;
+  border-radius: 999px;
+}
+
+/* 38px transport steps -> 44px, inside the transport's own 10px rhythm. */
+.melo-fs .mpb-btn::after {
+  content: "";
+  position: absolute;
+  inset: -3px;
+  border-radius: 999px;
+}
+
+/* 36px like / queue beside the transport -> 44px. */
+.melo-fs-transport-extra > button::after {
+  content: "";
+  position: absolute;
+  inset: -4px;
+  border-radius: 999px;
 }

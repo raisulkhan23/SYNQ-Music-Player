@@ -564,7 +564,7 @@ export default function DownloadHub() {
                   {active ? (
                     <div className="mt-2 h-1 overflow-hidden rounded-full bg-white/[0.07]">
                       <div
-                        className="h-full rounded-full bg-[rgb(var(--tint))] transition-[width] duration-300"
+                        className="h-full rounded-full bg-[rgb(var(--tint-fill))] transition-[width] duration-300"
                         style={{ width: `${record.progress}%` }}
                         role="progressbar"
                         aria-valuemin={0}

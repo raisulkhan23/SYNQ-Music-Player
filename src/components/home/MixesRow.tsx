@@ -87,7 +87,7 @@ export function MixesRow({
             <span className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/80 via-black/25 to-transparent" />
 
             {/* Press-to-play, revealed on hover/focus so the tile stays clean. */}
-            <span className="absolute right-3 top-3 flex size-9 translate-y-1 items-center justify-center rounded-full bg-[rgb(var(--tint))] text-black opacity-0 transition-ui duration-200 [@media(hover:hover)]:group-hover:translate-y-0 group-hover:opacity-100 group-focus-visible:translate-y-0 group-focus-visible:opacity-100">
+            <span className="absolute right-3 top-3 flex size-9 translate-y-1 items-center justify-center rounded-full bg-[rgb(var(--tint-fill))] text-black opacity-0 transition-ui duration-200 [@media(hover:hover)]:group-hover:translate-y-0 group-hover:opacity-100 group-focus-visible:translate-y-0 group-focus-visible:opacity-100">
               <Play className="size-4 translate-x-[1px] fill-current" />
             </span>
 

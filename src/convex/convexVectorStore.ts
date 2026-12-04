@@ -101,18 +101,21 @@ export class ConvexVectorStore implements VectorStore {
 
   async upsert(records: VectorRecord[]): Promise<void> {
     if (records.length === 0) return;
-    await this.db.saveRecords({
-      ownerId: this.ownerId,
-      records: records.map((record) => ({
-        trackId: record.id,
-        properties: record.properties,
-        vectors: record.vectors,
-        versions: record.versions,
-        signature: readSignature(record),
-        createdAt: record.createdAt,
-        updatedAt: record.updatedAt,
-      })),
-    });
+    const rows = records.map((record) => ({
+      trackId: record.id,
+      properties: record.properties,
+      vectors: record.vectors,
+      versions: record.versions,
+      signature: readSignature(record),
+      createdAt: record.createdAt,
+      updatedAt: record.updatedAt,
+    }));
+    // One mutation per size-bounded chunk, not one for the whole batch. See
+    // MAX_UPSERT_BYTES: the old code sent everything at once and every write
+    // was rejected before it ran.
+    for (const chunk of chunkForWrite(rows)) {
+      await this.db.saveRecords({ ownerId: this.ownerId, records: chunk });
+    }
   }
 
   async delete(ids: string[]): Promise<void> {
@@ -220,6 +223,33 @@ export class ConvexVectorStore implements VectorStore {
     } while (rows.length < limit);
     return rows.slice(0, limit);
   }
+}
+
+/** Convex rejects a function call whose arguments run past 1 MiB. A single
+ *  record in this store carries up to seven 1024-dimension vectors, about 60 KB
+ *  of JSON once serialised, so a 50-record `saveRecords` call was roughly 3 MB:
+ *  it never executed. `ingest` caught the throw per batch, counted the batch as
+ *  failed, and `syncLibrary` still reported zero indexed, which the page showed
+ *  as "your library is already up to date". Chunk by the bytes actually being
+ *  sent rather than by a record count that assumes small records. */
+const MAX_UPSERT_BYTES = 400_000;
+
+function chunkForWrite(rows: StoredRecord[]): StoredRecord[][] {
+  const chunks: StoredRecord[][] = [];
+  let current: StoredRecord[] = [];
+  let bytes = 0;
+  for (const row of rows) {
+    const size = JSON.stringify(row).length;
+    if (current.length > 0 && bytes + size > MAX_UPSERT_BYTES) {
+      chunks.push(current);
+      current = [];
+      bytes = 0;
+    }
+    current.push(row);
+    bytes += size;
+  }
+  if (current.length > 0) chunks.push(current);
+  return chunks;
 }
 
 /** The signature rides on the record's metadata bag, because that is what

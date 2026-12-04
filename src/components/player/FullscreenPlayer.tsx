@@ -128,7 +128,7 @@ function SleepTimerButton() {
         >
           <Moon className="size-4" />
           {active && (
-            <span className="absolute top-1.5 right-1.5 size-1.5 rounded-full bg-[rgb(var(--tint))]" />
+            <span className="absolute top-1.5 right-1.5 size-1.5 rounded-full bg-[rgb(var(--tint-fill))]" />
           )}
         </button>
       </DropdownMenuTrigger>
@@ -364,7 +364,7 @@ function LyricsPanel({
                   <span
                     aria-hidden="true"
                     className={cn(
-                      "absolute top-1/2 left-0 w-[3px] -translate-y-1/2 rounded-full bg-[rgb(var(--tint))] transition-[height,opacity] duration-300",
+                      "absolute top-1/2 left-0 w-[3px] -translate-y-1/2 rounded-full bg-[rgb(var(--tint-fill))] transition-[height,opacity] duration-300",
                       i === activeIndex && synced
                         ? "h-6 opacity-100"
                         : "h-0 opacity-0",
@@ -433,14 +433,13 @@ function LyricsPanel({
 
 // ---------------------------------------------------------------------------
 
-/** A-B repeat loop controls. */
 /**
  * Smart intro trim, for the fullscreen player.
  *
- * The player bar's chip is hidden on phones — the mobile bar is a 68px island
- * and two wide text pills collide with the transport there — so the manual
- * skip and its undo live here instead, alongside the other playback tools.
- * The automatic probe is app-wide and unaffected.
+ * The player bar hides its tools cluster on phones — two wide text pills would
+ * collide with the wrapped transport there — so the manual skip and its undo
+ * live here instead, alongside the other playback tools. The automatic probe is
+ * app-wide and unaffected.
  */
 function IntroTrimControl() {
   const enabled = usePlayerStore((s) => s.introTrim);
@@ -1022,7 +1021,9 @@ export function FullscreenPlayer() {
                 Live session
               </p>
             </div>
-            <div className="flex shrink-0 items-center gap-1">
+            {/* `melo-fs-actions` carries the 14px pitch the 44px hit areas
+                need (see meloPlayer.css); a 4px gap made them overlap. */}
+            <div className="melo-fs-actions flex shrink-0 items-center">
               <SleepTimerButton />
               <button
                 type="button"
@@ -1355,7 +1356,7 @@ export function FullscreenPlayer() {
             {/* `flex-wrap` + `justify-center`: this row used to be a single rigid line,
                 so on a narrow player the fixed-width transport grid pushed the
                 queue button off the edge and into the controls beside it. */}
-            <div className="flex flex-wrap items-center justify-center gap-1 sm:gap-2">
+            <div className="melo-fs-transport-extra flex flex-wrap items-center justify-center gap-3 sm:gap-2">
               <TransportControls />
               <div className="mx-1 hidden h-5 w-px bg-white/10 sm:mx-3 sm:block" />
               <VolumeControl className="mpb-fs-volume" />
@@ -1679,7 +1680,7 @@ function DownloadCurrentButton() {
     >
       <Download className="size-5" />
       {downloading && (
-        <span className="absolute top-1 right-1 size-1.5 animate-pulse rounded-full bg-[rgb(var(--tint))]" />
+        <span className="absolute top-1 right-1 size-1.5 animate-pulse rounded-full bg-[rgb(var(--tint-fill))]" />
       )}
     </button>
   );

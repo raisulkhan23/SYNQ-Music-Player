@@ -6,7 +6,7 @@
      comes from a single soft source at the top instead. */
   --m-accent: 214 197 160;
   --m-primary: rgb(var(--m-accent));
-  --m-primary-ink: #1a150b;
+  --m-primary-ink: #0a0804;
   --m-surface: rgba(21, 21, 23, 0.74);
   --m-surface-strong: rgba(25, 25, 27, 0.92);
   --m-surface-soft: rgba(255, 255, 255, 0.035);
@@ -1237,7 +1237,7 @@
   color: var(--m-primary);
 }
 
-.melo-play {
+.melo-app .melo-play {
   width: 46px;
   height: 46px;
   display: grid;
@@ -1262,7 +1262,7 @@
   width: 17px;
   height: 17px;
   border-radius: 999px;
-  border: 2px solid rgba(26, 21, 11, 0.28);
+  border: 2px solid rgba(10, 8, 4, 0.28);
   border-top-color: var(--m-primary-ink);
   animation: melo-spin 720ms linear infinite;
 }
@@ -1277,7 +1277,7 @@
 @media (prefers-reduced-motion: reduce) {
   .melo-spinner {
     animation: none;
-    border-top-color: rgba(26, 21, 11, 0.28);
+    border-top-color: rgba(10, 8, 4, 0.28);
     border-left-color: var(--m-primary-ink);
   }
 }
@@ -3670,7 +3670,7 @@
   cursor: not-allowed;
 }
 
-.melo-mini-play {
+.melo-app .melo-mini-play {
   width: 40px;
   height: 40px;
   display: grid;
@@ -3696,12 +3696,83 @@
   cursor: not-allowed;
 }
 
-.melo-mini-scrub {
+.melo-mini-bottom {
   flex: none;
   display: flex;
   align-items: center;
+  gap: 8px;
   /* Reference places the progress strip along the bottom of the card. */
   margin-top: auto;
+}
+
+.melo-mini-scrub {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+}
+
+.melo-mini-volume {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 96px;
+}
+
+.melo-mini-volume-btn {
+  width: 24px;
+  height: 24px;
+  flex: none;
+  display: grid;
+  place-items: center;
+  border-radius: 999px;
+  color: var(--m-muted);
+  transition:
+    color 160ms var(--m-ease),
+    background 160ms var(--m-ease);
+}
+
+.melo-mini-volume-btn:hover {
+  color: var(--m-text);
+  background: var(--m-surface-soft);
+}
+
+.melo-mini-volume-range {
+  flex: 1;
+  min-width: 0;
+  height: 18px;
+  appearance: none;
+  background: transparent;
+  outline: 0;
+  cursor: pointer;
+}
+
+.melo-mini-volume-range::-webkit-slider-runnable-track {
+  height: 3px;
+  border-radius: 999px;
+  background: linear-gradient(
+    90deg,
+    var(--m-primary) var(--melo-mini-volume, 0%),
+    rgba(255, 255, 255, 0.14) var(--melo-mini-volume, 0%)
+  );
+}
+
+.melo-mini-volume-range::-webkit-slider-thumb {
+  appearance: none;
+  width: 10px;
+  height: 10px;
+  border-radius: 999px;
+  background: var(--m-primary);
+  box-shadow: 0 0 0 3px rgba(var(--m-accent) / 0.18);
+  margin-top: -3.5px;
+  opacity: 0;
+  transition: opacity 160ms var(--m-ease);
+}
+
+.melo-mini-volume-range:hover::-webkit-slider-thumb,
+.melo-mini-volume-range:focus-visible::-webkit-slider-thumb {
+  opacity: 1;
 }
 
 /* The reference scrubber is an 18px-tall, 9px-radius strip with the played
@@ -4189,6 +4260,81 @@ button.melo-mini-lyric:hover {
 .melo-option.is-disabled {
   opacity: 0.55;
   cursor: default;
+}
+
+/* ---------- persisted interface preferences ---------- */
+
+.melo-app[data-engine-buttons="compact"] .melo-platform button {
+  padding: 0 10px;
+}
+
+.melo-app[data-engine-buttons="compact"] .melo-platform button span:last-child {
+  display: none;
+}
+
+.melo-app[data-no-hand="on"] button {
+  cursor: default;
+}
+
+.melo-app[data-highlight-buttons="on"] button:hover {
+  box-shadow: inset 0 0 0 1px rgba(var(--m-accent) / 0.45);
+}
+
+.melo-app[data-progress-knob="off"] .melo-range::-webkit-slider-thumb,
+.melo-app[data-progress-knob="off"] .melo-scrub:hover .melo-range::-webkit-slider-thumb,
+.melo-app[data-progress-knob="off"] .melo-volume:hover .melo-range::-webkit-slider-thumb {
+  opacity: 0;
+}
+
+.melo-app[data-progress-knob="off"] .melo-range::-moz-range-thumb {
+  opacity: 0;
+}
+
+.melo-app[data-progress-bg="off"] .melo-range {
+  background: transparent;
+}
+
+/* Searchbar placement. The top bar is a two-item flex row by default (search
+   left, engine group right); the other positions switch it to a grid so the
+   pill lands in a fixed column instead of drifting with content width. */
+.melo-app[data-searchbar="middle"] .melo-topnav,
+.melo-app[data-searchbar="right"] .melo-topnav {
+  display: grid;
+  align-items: center;
+}
+
+.melo-app[data-searchbar="middle"] .melo-topnav {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 560px) minmax(0, 1fr);
+}
+
+.melo-app[data-searchbar="middle"] .melo-search,
+.melo-app[data-searchbar="right"] .melo-search {
+  grid-column: 2;
+}
+
+.melo-app[data-searchbar="middle"] .melo-platform {
+  grid-column: 3;
+  justify-self: end;
+  margin-left: 0;
+}
+
+.melo-app[data-searchbar="right"] .melo-topnav {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 560px);
+}
+
+.melo-app[data-searchbar="right"] .melo-platform {
+  grid-column: 1;
+  justify-self: start;
+  margin-left: 0;
+}
+
+/* The reactive wave sits under the scrub row, inside the playbar. It is a
+   canvas, so opacity comes from the canvas itself (the slider), not CSS. */
+.melo-playbar-wave {
+  width: 100%;
+  height: 30px;
+  margin-top: 2px;
+  pointer-events: none;
 }
 
 @media (prefers-reduced-motion: reduce) {

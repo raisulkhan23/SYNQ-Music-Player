@@ -82,6 +82,13 @@ interface ShellState {
   setRightPanelOpen: (open: boolean) => void;
   sidebarCollapsed: boolean;
   setSidebarCollapsed: (collapsed: boolean) => void;
+  /**
+   * Below `lg` the same sidebar is an off-canvas drawer. This is transient
+   * view state, not a preference, so it is never persisted: a reload should
+   * always start with the content visible and the drawer closed.
+   */
+  mobileNavOpen: boolean;
+  setMobileNavOpen: (open: boolean) => void;
 }
 
 export const useShellStore = create<ShellState>()((set) => ({
@@ -108,6 +115,8 @@ export const useShellStore = create<ShellState>()((set) => ({
       /* storage unavailable */
     }
   },
+  mobileNavOpen: false,
+  setMobileNavOpen: (open) => set({ mobileNavOpen: open }),
   sidebarCollapsed: readSidebarCollapsed(),
   setSidebarCollapsed: (collapsed) => {
     set({ sidebarCollapsed: collapsed });

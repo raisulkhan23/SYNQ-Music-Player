@@ -1,5 +1,14 @@
 import { useEffect, useRef, type CSSProperties } from "react";
-import { Music2, Pause, Play, SkipBack, SkipForward, X } from "lucide-react";
+import {
+  Music2,
+  Pause,
+  Play,
+  SkipBack,
+  SkipForward,
+  Volume2,
+  VolumeX,
+  X,
+} from "lucide-react";
 import { usePlayerStore } from "@/store/player";
 import type { TrackLyricLine } from "@/components/player/useTrackLyrics";
 import { Artwork } from "./MeloDetail";
@@ -15,10 +24,9 @@ import type { Track } from "./meloData";
  * titlebar height (28px), artwork sizes (24vmin), transport sizes (32/40px)
  * and scrubber (18px tall) reproduced at that size.
  *
- * Every control is a real one: the transport and seek drive SYNQ's player
- * store, and the lyrics strip reads SYNQ's real synced lyrics. Melo's mini
- * player has no shuffle, repeat, favourite, volume or queue control — those
- * are hidden by `body.mini` in the reference — so none are invented here.
+ * Every control is a real one: the transport, seek and volume drive SYNQ's
+ * player store, and the lyrics strip reads SYNQ's real synced lyrics. Melo's
+ * mini player hides shuffle, repeat, favourite and queue, so those stay out.
  */
 
 export function CompactMiniIcon({ size = 14 }: { size?: number }) {
@@ -74,6 +82,10 @@ export function MeloMiniPlayer({
   const next = usePlayerStore((s) => s.next);
   const prev = usePlayerStore((s) => s.prev);
   const seek = usePlayerStore((s) => s.seek);
+  const volume = usePlayerStore((s) => s.volume);
+  const muted = usePlayerStore((s) => s.muted);
+  const setVolume = usePlayerStore((s) => s.setVolume);
+  const toggleMute = usePlayerStore((s) => s.toggleMute);
 
   const lyricsRef = useRef<HTMLDivElement>(null);
   const activeLineRef = useRef<HTMLButtonElement>(null);
@@ -141,8 +153,8 @@ export function MeloMiniPlayer({
           <button
             type="button"
             className="melo-window-btn"
-            title="Minimize. The browser cannot minimize this surface"
-            aria-label="Minimize. The browser cannot minimize this surface"
+            title="Minimize"
+            aria-label="Minimize"
             disabled
           >
             <svg
@@ -258,21 +270,56 @@ export function MeloMiniPlayer({
           </div>
         </div>
 
-        <div className="melo-mini-scrub">
-          <input
-            type="range"
-            className="melo-range melo-mini-range"
-            min={0}
-            max={Math.max(duration, 0.01)}
-            step={0.1}
-            value={Math.min(currentTime, duration || 0)}
-            aria-label="Seek"
-            disabled={!track}
-            style={
-              { "--melo-mini-progress": `${progress}%` } as CSSProperties
-            }
-            onChange={(e) => seek(Number(e.target.value))}
-          />
+        <div className="melo-mini-bottom">
+          <div className="melo-mini-scrub">
+            <input
+              type="range"
+              className="melo-range melo-mini-range"
+              min={0}
+              max={Math.max(duration, 0.01)}
+              step={0.1}
+              value={Math.min(currentTime, duration || 0)}
+              aria-label="Seek"
+              disabled={!track}
+              style={
+                { "--melo-mini-progress": `${progress}%` } as CSSProperties
+              }
+              onChange={(e) => seek(Number(e.target.value))}
+            />
+          </div>
+
+          <div className="melo-mini-volume">
+            <button
+              type="button"
+              className="melo-mini-volume-btn"
+              title="Mute or unmute"
+              aria-label={muted ? "Unmute" : "Mute"}
+              onClick={toggleMute}
+            >
+              {muted || volume === 0 ? (
+                <VolumeX size={14} />
+              ) : (
+                <Volume2 size={14} />
+              )}
+            </button>
+            <input
+              type="range"
+              className="melo-mini-volume-range"
+              min={0}
+              max={1}
+              step={0.01}
+              value={volume}
+              aria-label="Volume"
+              style={
+                { "--melo-mini-volume": `${volume * 100}%` } as CSSProperties
+              }
+              onChange={(e) => {
+                const next = Number(e.target.value);
+                setVolume(next);
+                if (muted && next > 0) toggleMute();
+              }}
+            />
+          </div>
         </div>
 
         {lyricsOn ? (

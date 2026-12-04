@@ -11,7 +11,6 @@ import type { ReactNode } from "react";
  * scroll-spy-free table of contents.
  */
 export function InfoPage({
-  eyebrow,
   title,
   intro,
   updated,
@@ -41,10 +40,7 @@ export function InfoPage({
       </header>
 
       <main className="relative z-10 mx-auto w-full max-w-5xl px-4 pt-6 pb-20 sm:px-6 sm:pt-10">
-        <p className="text-[10px] font-bold tracking-[0.24em] text-brand uppercase">
-          {eyebrow}
-        </p>
-        <h1 className="mt-4 font-display text-4xl font-bold tracking-tight sm:text-5xl">
+        <h1 className="font-display text-4xl font-semibold tracking-[-0.03em] sm:text-5xl">
           {title}
         </h1>
         <p className="mt-4 max-w-2xl text-base leading-7 text-muted-foreground">
@@ -56,7 +52,7 @@ export function InfoPage({
 
         <div className="mt-12 grid gap-10 lg:grid-cols-[200px_1fr] lg:gap-14">
           <nav className="lg:sticky lg:top-8 lg:self-start">
-            <p className="text-[10px] font-bold tracking-[0.22em] text-muted-foreground uppercase">
+            <p className="text-xs font-medium text-muted-foreground">
               On this page
             </p>
             <ul className="mt-4 space-y-2">

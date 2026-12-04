@@ -401,10 +401,7 @@ export default function Artist() {
             </span>
           )}
           <div className="min-w-0 flex-1">
-            <p className="text-[10px] font-semibold tracking-[0.2em] text-[rgb(var(--tint))] uppercase">
-              Artist
-            </p>
-            <h1 className="font-display mt-1 text-2xl font-bold tracking-tight sm:text-4xl">
+            <h1 className="font-display text-3xl leading-[1.05] font-semibold tracking-[-0.03em] sm:text-4xl">
               {artistName}
             </h1>
             <p className="mt-1 text-sm text-muted-foreground">
@@ -432,7 +429,7 @@ export default function Artist() {
                         catalogItems.length > 0 ? catalogItems : searchView.popular,
                       )
                     }
-                    className="press-98 inline-flex items-center gap-2 rounded-full bg-[rgb(var(--tint))] px-5 py-2.5 text-sm font-bold text-black transition-transform [@media(hover:hover)]:hover:scale-[1.02]"
+                    className="press-98 inline-flex items-center gap-2 rounded-full bg-[rgb(var(--tint-fill))] px-5 py-2.5 text-sm font-bold text-black transition-transform [@media(hover:hover)]:hover:scale-[1.02]"
                   >
                     <Play className="size-4 fill-current" />
                     Play
@@ -494,7 +491,7 @@ export default function Artist() {
         >
           <h2
             id="artist-about-title"
-            className="text-[10px] font-semibold tracking-[0.2em] text-muted-foreground uppercase"
+            className="font-display text-base font-semibold tracking-[-0.01em]"
           >
             About
           </h2>
@@ -567,7 +564,7 @@ export default function Artist() {
               {active ? (
                 <span
                   aria-hidden="true"
-                  className="absolute inset-x-4 bottom-0 h-[2px] rounded-full bg-[rgb(var(--tint))]"
+                  className="absolute inset-x-4 bottom-0 h-[2px] rounded-full bg-[rgb(var(--tint-fill))]"
                 />
               ) : null}
             </button>
@@ -622,7 +619,7 @@ export default function Artist() {
             <button
               type="button"
               onClick={() => setRetryNonce((n) => n + 1)}
-              className="rounded-full bg-[rgb(var(--tint))] px-3.5 py-1.5 text-xs font-semibold text-black transition-transform [@media(hover:hover)]:hover:scale-[1.03]"
+              className="rounded-full bg-[rgb(var(--tint-fill))] px-3.5 py-1.5 text-xs font-semibold text-black transition-transform [@media(hover:hover)]:hover:scale-[1.03]"
             >
               Try again
             </button>
@@ -902,7 +899,7 @@ function FilterChip({
       aria-pressed={active}
       className={
         active
-          ? "rounded-full bg-[rgb(var(--tint))] px-3 py-1 text-[11px] font-bold text-black"
+          ? "rounded-full bg-[rgb(var(--tint-fill))] px-3 py-1 text-[11px] font-bold text-black"
           : "rounded-full border border-white/10 px-3 py-1 text-[11px] font-semibold text-muted-foreground transition-colors hover:text-foreground"
       }
     >
@@ -933,7 +930,7 @@ function EmptyState({
       {searchTerm ? (
         <Link
           to={`/search?q=${encodeURIComponent(searchTerm)}`}
-          className="mt-4 inline-flex items-center gap-2 rounded-full bg-[rgb(var(--tint))] px-4 py-2 text-sm font-bold text-black"
+          className="mt-4 inline-flex items-center gap-2 rounded-full bg-[rgb(var(--tint-fill))] px-4 py-2 text-sm font-bold text-black"
         >
           <Search className="size-4" />
           Search instead

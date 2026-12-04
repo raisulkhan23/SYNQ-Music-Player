@@ -304,7 +304,7 @@ export default function PlaylistDetail() {
         </div>
         <Link
           to="/playlists"
-          className="mt-1 rounded-full bg-[rgb(var(--tint))] px-5 py-2.5 text-sm font-semibold text-black"
+          className="mt-1 rounded-full bg-[rgb(var(--tint-fill))] px-5 py-2.5 text-sm font-semibold text-black"
         >
           Back to playlists
         </Link>
@@ -568,10 +568,7 @@ export default function PlaylistDetail() {
       <div className="flex flex-col gap-5 sm:flex-row sm:items-end">
         <PlaylistCover urls={rows.map((row) => row.thumbnail)} />
         <div className="min-w-0">
-          <p className="text-[11px] font-semibold tracking-[0.2em] text-muted-foreground uppercase">
-            Playlist
-          </p>
-          <h1 className="mt-1 truncate font-display text-3xl font-bold tracking-tight sm:text-4xl">
+          <h1 className="truncate font-display text-3xl leading-[1.05] font-semibold tracking-[-0.03em] sm:text-4xl">
             {playlist.name}
           </h1>
           {playlist.description && (
@@ -601,7 +598,7 @@ export default function PlaylistDetail() {
               type="button"
               onClick={() => void playAll()}
               disabled={resolvingId !== null}
-              className="flex items-center gap-2 rounded-full bg-[rgb(var(--tint))] px-5 py-2.5 text-sm font-semibold text-black shadow-[0_8px_30px_rgb(var(--tint)/0.35)] transition-ui [@media(hover:hover)]:hover:scale-[1.03] active:scale-95 disabled:opacity-60"
+              className="flex items-center gap-2 rounded-full bg-[rgb(var(--area))] px-5 py-2.5 text-sm font-semibold text-[rgb(var(--area-ink))] transition-colors hover:brightness-105 active:brightness-95 disabled:opacity-60"
             >
               <Play className="size-4 fill-current" />
               {resolvingId === "__all__" ? "Loading…" : "Play all"}
@@ -610,7 +607,7 @@ export default function PlaylistDetail() {
               <button
                 type="button"
                 onClick={shuffleAll}
-                className="flex items-center gap-2 rounded-full border border-white/15 bg-white/[0.05] px-5 py-2.5 text-sm font-semibold transition-colors hover:bg-white/[0.1]"
+                className="flex items-center gap-2 rounded-full border border-white/10 px-5 py-2.5 text-sm font-medium text-muted-foreground transition-colors hover:border-white/20 hover:text-foreground"
               >
                 <Shuffle className="size-4" />
                 Shuffle
@@ -739,7 +736,7 @@ export default function PlaylistDetail() {
           </p>
           <Link
             to="/search"
-            className="mt-1 rounded-full bg-[rgb(var(--tint))] px-5 py-2.5 text-sm font-semibold text-black"
+            className="mt-1 rounded-full bg-[rgb(var(--tint-fill))] px-5 py-2.5 text-sm font-semibold text-black"
           >
             Find music
           </Link>

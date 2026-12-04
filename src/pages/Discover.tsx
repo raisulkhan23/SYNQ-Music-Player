@@ -1,11 +1,12 @@
 import { useEffect, useRef, useState } from "react";
 import { useAction, useQuery } from "convex/react";
-import { Compass, Disc3, Loader2, Search, Wand2 } from "lucide-react";
+import { Loader2, Search } from "lucide-react";
 
 import { api } from "@/convex/_generated/api";
 import { toPlayableYoutube, type Playable } from "@/lib/playable";
 import { cleanArtistName, type YtItem } from "@/lib/youtube";
 import { usePlayerStore } from "@/store/player";
+import { PageHeader, primaryActionClass } from "@/components/shell/PageHeader";
 
 /**
  * Discover — natural-language search over the listener's OWN library.
@@ -100,19 +101,31 @@ export default function Discover() {
       let cursor: number | null = 0;
       let indexed = 0;
       let considered = 0;
+      let failed = 0;
       // Walk the cursor rather than indexing once, so a large library is
       // indexed progressively instead of timing out as a single request.
       do {
         const report = await syncLibrary({ cursor: cursor ?? undefined });
         indexed += report.indexed;
         considered = report.considered;
+        failed += report.failed + report.rejected;
         cursor = report.cursor;
       } while (cursor !== null && cursor !== undefined);
 
+      // "Zero indexed" has three different causes and they need three
+      // different answers: nothing to index, everything already stored, or
+      // writes that failed. Reporting all three as "already up to date" is how
+      // a broken write path stayed invisible.
       setNotice(
         indexed > 0
-          ? `Indexed ${indexed} of ${considered} tracks from your library.`
-          : "Your library is already up to date.",
+          ? failed > 0
+            ? `Indexed ${indexed} of ${considered} tracks. ${failed} could not be stored.`
+            : `Indexed ${indexed} of ${considered} tracks from your library.`
+          : failed > 0
+            ? `Could not store ${failed} tracks. Nothing was indexed.`
+            : considered === 0
+              ? "Nothing to index yet. Like or play a song first."
+              : "Your library is already indexed and up to date.",
       );
     } catch {
       setNotice("Could not index your library. Try again in a moment.");
@@ -172,23 +185,11 @@ export default function Discover() {
 
   return (
     <div className="mx-auto w-full max-w-3xl px-1 py-6">
-      <header className="mb-6">
-        <p className="flex items-center gap-2 text-xs font-semibold tracking-wide text-muted-foreground uppercase">
-          <Compass className="size-4 text-[rgb(var(--tint))]" />
-          Discover
-        </p>
-        <h1 className="font-display mt-2 text-2xl font-bold sm:text-3xl">
-          Search your library by meaning
-        </h1>
-        <p className="mt-2 text-sm text-muted-foreground">
-          Describe what you want to hear. It ranks{" "}
-          <span className="text-foreground">
-            the {indexed > 0 ? indexed : ""} tracks you already like, played and
-            saved
-          </span>{" "}
-          — not the whole internet.
-        </p>
-      </header>
+      <PageHeader
+        className="mb-6"
+        title="Search your library by meaning"
+        description="Describe what you want to hear. Results come only from tracks you liked, played or saved."
+      />
 
       <form
         onSubmit={(event) => {
@@ -204,13 +205,13 @@ export default function Discover() {
             onChange={(event) => setTerm(event.target.value)}
             placeholder="sad songs for a rainy night"
             aria-label="Describe the music you want"
-            className="h-11 w-full rounded-full border border-white/10 bg-white/[0.04] pr-4 pl-9 text-sm outline-none placeholder:text-muted-foreground focus:border-[rgb(var(--tint))]/50"
+            className="h-11 w-full rounded-full border border-white/10 bg-white/[0.03] pr-4 pl-9 text-sm outline-none placeholder:text-muted-foreground focus:border-[rgb(var(--area)_/_0.5)]"
           />
         </div>
         <button
           type="submit"
           disabled={busy || term.trim().length === 0}
-          className="flex h-11 items-center gap-2 rounded-full bg-[rgb(var(--tint))] px-4 text-sm font-semibold text-black disabled:opacity-40"
+          className={`h-11 ${primaryActionClass}`}
         >
           {busy ? <Loader2 className="size-4 animate-spin" /> : null}
           Search
@@ -219,19 +220,18 @@ export default function Discover() {
 
       {indexed === 0 ? (
         <section className="mt-6 rounded-2xl border border-white/[0.07] bg-white/[0.02] px-6 py-10 text-center">
-          <Wand2 className="mx-auto size-6 text-[rgb(var(--tint))]" />
-          <p className="font-display mt-3 font-semibold">
+          <p className="font-display font-semibold">
             Your library isn't indexed yet
           </p>
           <p className="mx-auto mt-2 max-w-md text-sm text-muted-foreground">
-            Indexing reads the tracks you've liked, played and saved so they can
-            be searched by meaning. Nothing is uploaded anywhere.
+            Indexing reads the tracks you've liked, played and saved so you can
+            search them by meaning.
           </p>
           <button
             type="button"
             onClick={() => void indexLibrary()}
             disabled={indexing}
-            className="mt-4 inline-flex h-10 items-center gap-2 rounded-full bg-[rgb(var(--tint))] px-5 text-sm font-semibold text-black disabled:opacity-40"
+            className={`mt-4 h-10 ${primaryActionClass}`}
           >
             {indexing ? <Loader2 className="size-4 animate-spin" /> : null}
             {indexing ? "Indexing…" : "Index my library"}
@@ -241,7 +241,7 @@ export default function Discover() {
 
       {indexed > 0 && results === null ? (
         <section className="mt-6">
-          <p className="mb-3 text-xs font-semibold tracking-wide text-muted-foreground uppercase">
+          <p className="mb-3 text-sm font-medium text-muted-foreground">
             Try one of these
           </p>
           <div className="flex flex-wrap gap-2">
@@ -270,8 +270,7 @@ export default function Discover() {
 
       {results !== null && results.length > 0 ? (
         <section className="mt-6">
-          <p className="mb-3 flex items-center gap-2 text-xs font-semibold tracking-wide text-muted-foreground uppercase">
-            <Disc3 className="size-3.5 text-[rgb(var(--tint))]" />
+          <p className="mb-3 text-xs font-semibold text-muted-foreground">
             {results.length} {results.length === 1 ? "track" : "tracks"}
           </p>
           <ul className="flex flex-col gap-1">
@@ -298,7 +297,7 @@ export default function Discover() {
                       </p>
                     ) : null}
                   </div>
-                  <span className="shrink-0 text-[11px] tabular-nums text-muted-foreground/70">
+                  <span className="shrink-0 text-[11px] tabular-nums text-[rgb(var(--area))]">
                     {Math.round(result.score * 100)}%
                   </span>
                   <button

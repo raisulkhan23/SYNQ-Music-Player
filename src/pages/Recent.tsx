@@ -10,7 +10,7 @@ import {
   usePlayerStore,
   type HistoryEntry,
 } from "@/store/player";
-import { Dices, History, Loader2, Play, Shuffle, X } from "lucide-react";
+import { Dices, Loader2, Play, Shuffle, X } from "lucide-react";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
 import { shuffleList } from "@/lib/queueOrder";
@@ -179,11 +179,10 @@ export default function Recent() {
     <div className="flex flex-col gap-6">
       <header className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <h1 className="font-display flex items-center gap-2 text-2xl font-bold tracking-tight sm:text-3xl">
-            <History className="size-6 text-[rgb(var(--tint))]" />
+          <h1 className="font-display text-[26px] leading-[1.08] font-semibold tracking-[-0.025em] sm:text-[32px]">
             Recently Played
           </h1>
-          <p className="mt-1 text-sm text-muted-foreground">
+          <p className="mt-2 max-w-[58ch] text-sm leading-6 text-muted-foreground">
             Everything you've listened to, most recent first.
           </p>
         </div>
@@ -192,26 +191,26 @@ export default function Recent() {
             type="button"
             onClick={() => playAll(false)}
             disabled={items.length === 0}
-            className="flex items-center gap-2 rounded-xl border border-white/[0.07] bg-white/[0.03] px-4 py-2.5 text-sm font-semibold transition-ui hover:border-[rgb(var(--tint)_/_0.35)] hover:bg-white/[0.05] disabled:cursor-not-allowed disabled:opacity-40"
+            className="flex items-center gap-2 rounded-full border border-white/10 px-4 py-2.5 text-sm font-medium text-muted-foreground transition-colors hover:border-white/20 hover:text-foreground disabled:cursor-not-allowed disabled:opacity-40"
           >
-            <Play className="size-4 text-[rgb(var(--tint))]" />
+            <Play className="size-4" />
             Play all
           </button>
           <button
             type="button"
             onClick={() => playAll(true)}
             disabled={items.length === 0}
-            className="flex items-center gap-2 rounded-xl border border-white/[0.07] bg-white/[0.03] px-4 py-2.5 text-sm font-semibold transition-ui hover:border-[rgb(var(--tint)_/_0.35)] hover:bg-white/[0.05] disabled:cursor-not-allowed disabled:opacity-40"
+            className="flex items-center gap-2 rounded-full border border-white/10 px-4 py-2.5 text-sm font-medium text-muted-foreground transition-colors hover:border-white/20 hover:text-foreground disabled:cursor-not-allowed disabled:opacity-40"
           >
-            <Shuffle className="size-4 text-[rgb(var(--tint))]" />
+            <Shuffle className="size-4" />
             Shuffle all
           </button>
           <button
             type="button"
             onClick={feelingLucky}
-            className="flex items-center gap-2 rounded-xl border border-white/[0.07] bg-white/[0.03] px-4 py-2.5 text-sm font-semibold transition-ui hover:border-[rgb(var(--tint)_/_0.35)] hover:bg-white/[0.05]"
+            className="flex items-center gap-2 rounded-full border border-white/10 px-4 py-2.5 text-sm font-medium text-muted-foreground transition-colors hover:border-white/20 hover:text-foreground"
           >
-            <Dices className="size-4 text-[rgb(var(--tint))]" />
+            <Dices className="size-4" />
             I&apos;m feeling lucky
             {resolvingId && (
               <Loader2 className="size-3.5 animate-spin text-muted-foreground" />
@@ -229,7 +228,7 @@ export default function Recent() {
             className={cn(
               "rounded-full px-3.5 py-1.5 text-xs font-semibold transition-colors",
               filter === f
-                ? "bg-[rgb(var(--tint))] text-black"
+                ? "bg-[rgb(var(--area))] text-[rgb(var(--area-ink))]"
                 : "bg-white/[0.05] text-muted-foreground hover:text-foreground",
             )}
           >
@@ -240,14 +239,13 @@ export default function Recent() {
           value={query}
           onChange={(e) => setQuery(e.target.value)}
           placeholder="Filter this history…"
-          className="ml-auto w-48 rounded-full border border-white/[0.08] bg-white/[0.04] px-4 py-1.5 text-xs outline-none placeholder:text-muted-foreground/60 focus:border-[rgb(var(--tint)_/_0.5)]"
+          className="ml-auto w-48 rounded-full border border-white/[0.08] bg-white/[0.03] px-4 py-1.5 text-xs outline-none placeholder:text-muted-foreground/60 focus:border-[rgb(var(--area)_/_0.5)]"
         />
       </div>
 
       {history.length === 0 ? (
-        <div className="rounded-2xl border border-white/[0.07] bg-white/[0.03] p-10 text-center">
-          <History className="mx-auto size-10 text-muted-foreground/50" />
-          <p className="mt-3 font-display text-lg font-semibold">
+        <div className="rounded-2xl border border-white/[0.07] p-10 text-center">
+          <p className="font-display text-lg font-semibold tracking-[-0.01em]">
             Nothing here yet
           </p>
           <p className="mt-1 text-sm text-muted-foreground">

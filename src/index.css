@@ -136,8 +136,21 @@
   --brand: oklch(0.91 0.125 118);
   --brand-foreground: oklch(0.2 0.04 118);
 
+  /* ── Section accents ────────────────────────────────────────────────────
+     Every screen owns one accent, drawn from the same bright-at-400 family so
+     the app reads as one system rather than a colour wheel. The player's
+     `--tint` follows the album art and belongs to the transport; this is the
+     page's colour and is used for one thing only on that page: its primary
+     action, active state, or headline figure. `--area-ink` is the text colour
+     that sits on a solid fill of it. */
+  --area: 203 244 143;
+  --area-ink: 10 14 10;
+
   /* dynamic album-art tint (overridden by the player); default = the lime */
   --tint: 203 244 143;
+  /* Solid fills keep the raw accent in every theme and mode; `--tint` is the
+     text and line role, which AppShell darkens on paper. */
+  --tint-fill: var(--tint);
 
   /* ── Surface container scale (ported from the melo reference) ─────────────
      melo builds its floating-panel composition from five elevation steps and
@@ -605,6 +618,46 @@ html[data-scene="ocean"] {
   --tint: 55 185 205;
 }
 
+/* One accent per route, set from `data-area` on the app shell. These are
+   independent of the scene blocks above: a scene re-themes the transport, an
+   area re-themes the page it sits on, and neither overwrites the other. */
+html[data-area="home"] {
+  --area: 203 244 143;
+}
+html[data-area="discover"] {
+  --area: 167 139 250;
+}
+html[data-area="search"] {
+  --area: 96 165 250;
+}
+html[data-area="liked"] {
+  --area: 251 113 133;
+}
+html[data-area="albums"] {
+  --area: 125 211 252;
+}
+html[data-area="recent"] {
+  --area: 94 234 212;
+}
+html[data-area="playlists"] {
+  --area: 252 211 77;
+}
+html[data-area="stats"] {
+  --area: 251 146 60;
+}
+html[data-area="social"] {
+  --area: 244 114 182;
+}
+html[data-area="profile"] {
+  --area: 110 231 183;
+}
+html[data-area="settings"] {
+  --area: 148 163 184;
+}
+html[data-area="admin"] {
+  --area: 248 113 113;
+}
+
 /* Scene and artwork changes are a rare, system-level state change rather than
    an interaction, so this is the one place a long cross-fade is justified. */
 html,
@@ -662,14 +715,6 @@ html,
 .compact-shell main > div > section {
   margin-bottom: 1rem;
 }
-.compact-shell .mobile-player {
-  max-width: 42rem !important;
-}
-@media (min-width: 1024px) {
-  .compact-shell .mobile-player {
-    max-width: 46rem !important;
-  }
-}
 
 /* Work sessions trade visual breathing room for a denser, desktop-first
    listening canvas while keeping the sidebar, search, and queue reachable. */
@@ -686,9 +731,6 @@ html,
   min-height: 2.25rem;
   padding-top: 0.375rem;
   padding-bottom: 0.375rem;
-}
-.focus-work .mobile-player {
-  max-width: 46rem !important;
 }
 
 .focus-sleep {
@@ -1327,273 +1369,6 @@ html.reduce-motion *::after {
     }
   }
 
-  /* Touch adaptations: keep the same depth and tint language, but replace
-     hover/cursor treatment with persistent, touch-friendly surfaces. */
-  .mobile-topbar,
-  .mobile-bottom-nav {
-    box-shadow:
-      inset 0 1px 0 rgb(255 255 255 / 0.08),
-      0 10px 32px rgb(0 0 0 / 0.18),
-      0 0 28px rgb(var(--tint) / 0.045);
-  }
-  .mobile-bottom-nav {
-    background: linear-gradient(
-      180deg,
-      color-mix(in oklab, var(--card) 72%, transparent),
-      color-mix(in oklab, var(--background) 84%, transparent)
-    );
-  }
-  .mobile-player {
-    box-shadow:
-      inset 0 1px 0 rgb(255 255 255 / 0.1),
-      inset 0 -1px 0 rgb(255 255 255 / 0.04),
-      0 0 28px rgb(var(--tint) / 0.06);
-  }
-  .mobile-player-art {
-    box-shadow:
-      0 5px 16px rgb(0 0 0 / 0.3),
-      0 0 18px rgb(var(--tint) / 0.22);
-    animation: mobile-art-breathe 3.8s ease-in-out infinite;
-  }
-  @keyframes mobile-art-breathe {
-    0%,
-    100% {
-      box-shadow:
-        0 5px 16px rgb(0 0 0 / 0.3),
-        0 0 14px rgb(var(--tint) / 0.16);
-    }
-    50% {
-      box-shadow:
-        0 7px 20px rgb(0 0 0 / 0.34),
-        0 0 26px rgb(var(--tint) / 0.3);
-    }
-  }
-
-  /* Phone-only island details. The player remains in normal document flow,
-     so these effects can never cover the bottom navigation. */
-  .mobile-island-aura,
-  .mobile-live-cue,
-  .mobile-player-progress {
-    display: none;
-  }
-  @media (max-width: 639px) {
-    .mobile-player {
-      background:
-        radial-gradient(
-          90% 130% at 8% 0%,
-          rgb(var(--tint) / 0.13),
-          transparent 54%
-        ),
-        linear-gradient(145deg, rgb(255 255 255 / 0.075), transparent 42%),
-        color-mix(in oklab, var(--card) 76%, transparent);
-      box-shadow:
-        inset 0 1px 0 rgb(255 255 255 / 0.16),
-        inset 0 -1px 0 rgb(255 255 255 / 0.055),
-        0 14px 34px rgb(0 0 0 / 0.42),
-        0 5px 18px rgb(var(--tint) / 0.1);
-      animation: mobile-island-arrive 420ms cubic-bezier(0.22, 1, 0.36, 1) both;
-      -webkit-backdrop-filter: blur(22px) saturate(1.6);
-      backdrop-filter: blur(22px) saturate(1.6);
-    }
-    .mobile-player:active {
-      transform: scale(0.988);
-    }
-    .mobile-island-aura {
-      display: block;
-      background:
-        linear-gradient(
-          105deg,
-          transparent 20%,
-          rgb(255 255 255 / 0.075) 48%,
-          transparent 72%
-        ),
-        radial-gradient(
-          65% 100% at 100% 100%,
-          rgb(var(--tint) / 0.1),
-          transparent 64%
-        );
-      transform: translateX(-28%);
-      animation: mobile-island-sheen 5.8s ease-in-out infinite;
-    }
-    .mobile-live-cue {
-      display: flex;
-      width: 11px;
-      height: 12px;
-      flex: 0 0 11px;
-      align-items: flex-end;
-      justify-content: center;
-      gap: 1.5px;
-      color: rgb(var(--tint));
-      filter: drop-shadow(0 0 4px rgb(var(--tint) / 0.48));
-    }
-    .mobile-live-cue i {
-      display: block;
-      width: 2px;
-      height: 100%;
-      border-radius: 999px;
-      background: currentColor;
-      transform: scaleY(0.28);
-      transform-origin: bottom;
-      animation: mobile-island-eq 820ms ease-in-out infinite alternate;
-    }
-    .mobile-live-cue i:nth-child(2) {
-      animation-delay: -320ms;
-    }
-    .mobile-live-cue i:nth-child(3) {
-      animation-delay: -570ms;
-    }
-    .mobile-player[data-playing="false"] .mobile-live-cue {
-      opacity: 0.35;
-    }
-    .mobile-player[data-playing="false"] .mobile-live-cue i {
-      animation-play-state: paused;
-    }
-    .mobile-player-progress {
-      position: absolute;
-      z-index: 20;
-      right: 0.9rem;
-      bottom: 0.38rem;
-      left: 0.9rem;
-      display: block;
-      height: 2px;
-      overflow: hidden;
-      border-radius: 999px;
-      background: rgb(255 255 255 / 0.1);
-      pointer-events: none;
-    }
-    .mobile-player-progress span {
-      display: block;
-      width: 100%;
-      height: 100%;
-      border-radius: inherit;
-      background: linear-gradient(
-        90deg,
-        rgb(var(--tint) / 0.72),
-        rgb(var(--tint))
-      );
-      box-shadow: 0 0 8px rgb(var(--tint) / 0.72);
-      transform-origin: left center;
-      transition: transform 220ms linear;
-    }
-    .mobile-expand-button {
-      background: rgb(255 255 255 / 0.055);
-      box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.08);
-    }
-  }
-  @keyframes mobile-island-arrive {
-    from {
-      opacity: 0;
-      transform: translateY(8px) scale(0.97);
-    }
-    to {
-      opacity: 1;
-      transform: translateY(0) scale(1);
-    }
-  }
-  @keyframes mobile-island-sheen {
-    0%,
-    18% {
-      transform: translateX(-28%);
-      opacity: 0.45;
-    }
-    58%,
-    100% {
-      transform: translateX(28%);
-      opacity: 0.9;
-    }
-  }
-  @keyframes mobile-island-eq {
-    from {
-      transform: scaleY(0.24);
-    }
-    to {
-      transform: scaleY(1);
-    }
-  }
-  @media (max-width: 359px) {
-    .mobile-live-cue {
-      display: none;
-    }
-  }
-  /* Mobile bottom navigation — PHONE ONLY.
-     The layout-critical properties live here rather than as inline styles or
-     Tailwind utilities. Inline `display: grid` was previously used to stop the
-     bar collapsing, but an inline style beats every stylesheet rule that isn't
-     `!important`, so it silently overrode the `lg:hidden` utility and the
-     mobile nav stayed visible on desktop next to the real sidebar. Owning the
-     display in CSS (and hiding it in our own media query) keeps the two navs
-     mutually exclusive and keeps the bar independent of utility generation.
-
-     Kept deliberately away from the `.mobile-topbar, .mobile-bottom-nav`
-     box-shadow group: Lightning CSS merges ADJACENT rules that share a
-     selector, and merging dragged `display: grid` onto the top bar too. */
-  .mobile-bottom-nav {
-    display: grid;
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-    position: relative;
-    z-index: 50;
-  }
-  @media (min-width: 1024px) {
-    .mobile-bottom-nav {
-      display: none;
-    }
-  }
-  .mobile-nav-item {
-    /* REQUIRED. The active-pill highlight below is an absolutely positioned
-       ::before. Without a positioned ancestor it resolves against the <nav>
-       (which is `relative` via .liquid-glass), so `inset: 1px 5px 0` made
-       every item's highlight span the ENTIRE bar. All four stacked up, the
-       last one (Profile) won every hit test, and `opacity: 0` never made them
-       non-interactive — so a tap anywhere in the nav navigated to /profile.
-       `position: relative` keeps each highlight inside its own button. */
-    position: relative;
-    isolation: isolate;
-    touch-action: manipulation;
-    -webkit-tap-highlight-color: transparent;
-  }
-  /* Press feedback must NOT move or scale the tap target. On touch devices a
-     target that animates its transform between pointerdown and pointerup loses
-     the click, because the browser re-hit-tests against the moved element. Use
-     a colour change only. */
-  .mobile-nav-item:active {
-    background-color: rgb(255 255 255 / 0.06);
-  }
-  .mobile-nav-item::before {
-    content: "";
-    position: absolute;
-    z-index: -1;
-    /* Also non-interactive on its own, so the highlight can never become a
-       tap target even if the containing block changes. */
-    pointer-events: none;
-    inset: 1px 5px 0;
-    border: 1px solid rgb(var(--tint) / 0.18);
-    border-radius: 0.9rem;
-    background: linear-gradient(
-      145deg,
-      rgb(var(--tint) / 0.18),
-      rgb(255 255 255 / 0.045) 62%,
-      transparent
-    );
-    box-shadow:
-      inset 0 1px 0 rgb(255 255 255 / 0.1),
-      0 0 18px rgb(var(--tint) / 0.08);
-    opacity: 0;
-    /* Entrances start from a visible shape, never from nothing: 0.9 still
-       reads as a pill that grew rather than one that materialised. */
-    transform: scale(0.9) translateY(3px);
-    /* Bottom navigation is tapped dozens of times a day, so this is the
-       fastest tier of the duration scale — present, but never in the way. */
-    transition:
-      opacity var(--duration-press) ease,
-      transform 160ms var(--ease-out);
-  }
-  .mobile-nav-item-active::before {
-    opacity: 1;
-    transform: scale(1) translateY(0);
-  }
-  .mobile-nav-item-active svg {
-    filter: drop-shadow(0 0 7px rgb(var(--tint) / 0.48));
-  }
 
   /* Cursor light is painted behind the UI and follows CSS custom properties,
      so pointer movement never triggers a React re-render.
@@ -1743,18 +1518,10 @@ html.reduce-motion *::after {
     .touch-ripple-layer {
       z-index: 80;
     }
-    .mobile-nav-item::before {
-      backdrop-filter: blur(14px) saturate(1.5);
-      -webkit-backdrop-filter: blur(14px) saturate(1.5);
-    }
   }
 
   @media (prefers-reduced-motion: reduce) {
     .liquid-glass::before,
-    .mobile-player,
-    .mobile-island-aura,
-    .mobile-player-art,
-    .mobile-live-cue i,
     .eq-bar,
     .shimmer {
       animation: none !important;
@@ -1772,9 +1539,6 @@ html.reduce-motion *::after {
       animation: none !important;
       opacity: 0 !important;
     }
-    .mobile-nav-item::before {
-      transition: none !important;
-    }
   }
 
   /* Reduced motion (Settings → Appearance → Animations → Reduced).
@@ -1783,9 +1547,6 @@ html.reduce-motion *::after {
      feedback and the real busy spinner stay, because removing those makes an
      app feel broken rather than calm. */
   html[data-motion="reduced"] .liquid-glass::before,
-  html[data-motion="reduced"] .mobile-island-aura,
-  html[data-motion="reduced"] .mobile-player-art,
-  html[data-motion="reduced"] .mobile-live-cue i,
   html[data-motion="reduced"] .settings-liquid-glass::before,
   html[data-motion="reduced"] .settings-jump-glass::before {
     animation-play-state: paused !important;
@@ -1838,9 +1599,7 @@ html.reduce-motion *::after {
      would just leave it parked as a flat tint, so the layer is removed. */
   html.perf-lite .liquid-glass::before,
   html.perf-lite .settings-liquid-glass::before,
-  html.perf-lite .settings-jump-glass::before,
-  html.perf-lite .mobile-player::before,
-  html.perf-lite .mobile-island-aura::before {
+  html.perf-lite .settings-jump-glass::before {
     content: none !important;
   }
   html.perf-lite .aurora-orb,
@@ -2038,8 +1797,7 @@ html.reduce-motion *::after {
   .glass-card,
   .settings-liquid-glass,
   .settings-jump-glass,
-  .settings-jump-bar,
-  .mobile-bottom-nav {
+  .settings-jump-bar {
     background: var(--card) !important;
     -webkit-backdrop-filter: none !important;
     backdrop-filter: none !important;
@@ -2061,9 +1819,7 @@ html.reduce-motion *::after {
   .glass-card,
   .settings-liquid-glass,
   .settings-jump-glass,
-  .settings-jump-bar,
-  .mobile-bottom-nav,
-  .mobile-player {
+  .settings-jump-bar {
     background: var(--card) !important;
     -webkit-backdrop-filter: none !important;
     backdrop-filter: none !important;
@@ -2188,4 +1944,104 @@ html.reduce-motion *::after {
 }
 .play-pause-morph.playing .morph-path-2 {
   d: path("M 14.8 5.8 L 17.2 5.8 L 17.2 18.2 L 14.8 18.2 Z");
+}
+
+/* ── Landing hero ─────────────────────────────────────────────────────────
+   The entrance ladder and the ambient layers behind the hero. Everything is
+   transform/opacity only, so the whole composition composites on the GPU and
+   never triggers layout while the copy is already on screen. Entrance
+   animations start at opacity 0 through the keyframe itself and hold their
+   final frame with `both`, which is why a failed or disabled animation can
+   never leave content invisible: the reduced-motion block restores opacity
+   explicitly. */
+
+@keyframes fade-up {
+  from {
+    opacity: 0;
+    transform: translateY(30px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes fade-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes scale-in {
+  from {
+    opacity: 0;
+    transform: scale(0.9);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+/* Inter for interface text. `font-sans` is the same stack, but the landing
+   hero reads better with a name that says which face it is asking for. */
+.font-inter {
+  font-family: var(--font-sans);
+}
+
+.animate-fade-up {
+  animation: fade-up 0.9s var(--ease-out) 0s both;
+}
+.animate-fade-up-delay-1 {
+  animation: fade-up 0.9s var(--ease-out) 0.2s both;
+}
+.animate-fade-up-delay-2 {
+  animation: fade-up 0.9s var(--ease-out) 0.4s both;
+}
+.animate-fade-up-delay-3 {
+  animation: fade-up 0.9s var(--ease-out) 0.6s both;
+}
+.animate-fade-up-delay-4 {
+  animation: fade-up 0.9s var(--ease-out) 0.8s both;
+}
+.animate-fade-in {
+  animation: fade-in 1.2s var(--ease-out) 0s both;
+}
+.animate-fade-in-delay {
+  animation: fade-in 1.2s var(--ease-out) 0.6s both;
+}
+.animate-scale-in {
+  animation: scale-in 0.8s var(--ease-out) 0s both;
+}
+
+/* The hero footage. `hero-poster.jpg` is the same first frame and is painted
+   under the video, so switching the video off leaves a still backdrop rather
+   than a hole: low-power mode stops the per-frame decode, and the
+   reduced-motion block below stops the motion. */
+.hero-video {
+  object-position: center;
+}
+html.perf-lite .hero-video {
+  display: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-fade-up,
+  .animate-fade-up-delay-1,
+  .animate-fade-up-delay-2,
+  .animate-fade-up-delay-3,
+  .animate-fade-up-delay-4,
+  .animate-fade-in,
+  .animate-fade-in-delay,
+  .animate-scale-in {
+    animation: none;
+    opacity: 1;
+    transform: none;
+  }
+  .hero-video {
+    display: none;
+  }
 }

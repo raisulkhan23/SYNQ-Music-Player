@@ -126,7 +126,7 @@ export function Shelf({
         <div className="min-w-0">
           <h2
             id={id}
-            className="font-display flex items-center gap-2 text-lg font-bold tracking-tight sm:text-xl"
+            className="font-display flex items-center gap-2 text-base font-semibold tracking-[-0.015em] sm:text-lg"
           >
             {icon}
             {title}

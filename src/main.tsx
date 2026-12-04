@@ -247,7 +247,7 @@ function RouteErrorCard({
       <button
         type="button"
         onClick={onRetry}
-        className="rounded-full bg-[rgb(var(--tint))] px-5 py-2.5 text-sm font-semibold text-black"
+        className="rounded-full bg-[rgb(var(--tint-fill))] px-5 py-2.5 text-sm font-semibold text-black"
       >
         Try again
       </button>
@@ -322,7 +322,7 @@ class RootErrorBoundary extends React.Component<
             <button
               type="button"
               onClick={() => window.location.reload()}
-              className="mt-5 rounded-full bg-[rgb(var(--tint))] px-5 py-2.5 text-sm font-semibold text-black"
+              className="mt-5 rounded-full bg-[rgb(var(--tint-fill))] px-5 py-2.5 text-sm font-semibold text-black"
             >
               Reload SYNQ
             </button>

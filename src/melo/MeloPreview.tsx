@@ -56,7 +56,10 @@ import {
 import { useAuthGate } from "@/store/authGate";
 import type { Playable } from "@/lib/playable";
 import { useShellStore } from "@/lib/shell";
+import { accentTint } from "@/lib/accentColors";
+import { useMeloUiPrefs } from "@/lib/meloUiPrefs";
 import { useTrackLyrics } from "@/components/player/useTrackLyrics";
+import { VisualizerCanvas } from "@/components/player/VisualizerCanvas";
 import { wordFill } from "@/lib/yrcParse";
 import {
   formatOffset,
@@ -542,20 +545,6 @@ function buildTrackMenuItems(args: {
   ];
 }
 
-/** The shell paints itself from `--m-accent`; these are the tints SYNQ's
- * accent setting already offers, expressed as the space-separated RGB triples
- * the token expects. "auto" falls back to the shell's brass until a track
- * palette arrives. */
-const ACCENT_RGB: Record<string, string> = {
-  auto: "214 197 160",
-  lime: "203 244 143",
-  violet: "167 139 250",
-  blue: "96 165 250",
-  rose: "251 113 133",
-  amber: "251 191 36",
-  teal: "45 212 191",
-  orange: "251 146 60",
-};
 
 function clampPref(raw: string | null, fallback: number, min: number, max: number) {
   if (raw === null) return fallback;
@@ -620,6 +609,7 @@ export default function MeloPreview() {
   const setLyricsSource = usePlayerStore((s) => s.setLyricsSource);
   const setSearchSource = useShellStore((s) => s.setSearchSource);
   const accentTheme = usePlayerStore((s) => s.accentTheme);
+  const meloUi = useMeloUiPrefs();
   const wallpaper = usePlayerStore((s) => s.wallpaper);
   const wallpaperRef = usePlayerStore((s) => s.wallpaperRef);
   const wallpaperType = usePlayerStore((s) => s.wallpaperType);
@@ -1158,7 +1148,13 @@ export default function MeloPreview() {
   const searchCount =
     searchMatches.tracks.length +
     searchMatches.albums.length +
-    searchMatches.artists.length;
+    (meloUi.showArtistsInSearch ? searchMatches.artists.length : 0);
+
+  const navItems = NAV.filter(
+    ({ id }) =>
+      (id !== "local" || meloUi.showMyFiles) &&
+      (id !== "albums" || meloUi.showAlbums),
+  );
 
   /* ---------------- navigation ---------------- */
 
@@ -1767,9 +1763,18 @@ export default function MeloPreview() {
       className="melo-app"
       data-wallpaper={wallpaper ? "on" : undefined}
       data-mini={miniOpen ? "on" : undefined}
+      data-engine-buttons={meloUi.engineButtons}
+      data-searchbar={meloUi.searchbarPosition}
+      data-no-hand={meloUi.noHandCursor ? "on" : undefined}
+      data-highlight-buttons={meloUi.highlightButtons ? "on" : undefined}
+      data-progress-knob={meloUi.progressKnob ? "on" : "off"}
+      data-progress-bg={meloUi.progressBackground ? "on" : "off"}
       style={
         {
-          "--m-accent": ACCENT_RGB[accentTheme] ?? ACCENT_RGB.auto,
+          // CSS zoom scales layout, not just paint, so the shell keeps filling
+          // the window at every step and text stays crisp.
+          zoom: meloUi.uiScale,
+          "--m-accent": accentTint(accentTheme),
           ...(wallpaper
             ? {
                 "--melo-wallpaper": `url("${wallpaper}")`,
@@ -1870,29 +1875,35 @@ export default function MeloPreview() {
           )}
         </div>
 
-        <div className="melo-platform" role="group" aria-label="Music source">
-          {PLATFORMS.map((p) => (
-            <button
-              key={p.id}
-              type="button"
-              className={platform === p.id ? "active" : ""}
-              aria-pressed={platform === p.id}
-              onClick={() => setPlatform(p.id)}
-            >
-              <span style={{ fontSize: 11, fontWeight: 700 }}>
-                {p.id === "soundcloud" ? "SC" : p.id === "youtube" ? "YT" : "YTM"}
-              </span>
-              <span>{p.label}</span>
-            </button>
-          ))}
-        </div>
+        {meloUi.engineButtons !== "hidden" && (
+          <div
+            className="melo-platform"
+            role="group"
+            aria-label="Music source"
+          >
+            {PLATFORMS.map((p) => (
+              <button
+                key={p.id}
+                type="button"
+                className={platform === p.id ? "active" : ""}
+                aria-pressed={platform === p.id}
+                onClick={() => setPlatform(p.id)}
+              >
+                <span style={{ fontSize: 11, fontWeight: 700 }}>
+                  {p.id === "soundcloud" ? "SC" : p.id === "youtube" ? "YT" : "YTM"}
+                </span>
+                <span>{p.label}</span>
+              </button>
+            ))}
+          </div>
+        )}
       </div>
 
       {/* ---------- workspace ---------- */}
       <div className={`melo-workspace${panelOpen ? "" : " panel-closed"}`}>
         <div className="melo-rail-wrap">
         <nav className="melo-rail" aria-label="Primary">
-          {NAV.map(({ id, label, icon: Icon }) => {
+          {navItems.map(({ id, label, icon: Icon }) => {
             const count =
               id === "favorites"
                 ? favorites.length
@@ -2270,7 +2281,7 @@ export default function MeloPreview() {
                   </MeloEmpty>
                 ) : (
                   <>
-                    {searchMatches.artists.length > 0 && (
+                    {meloUi.showArtistsInSearch && searchMatches.artists.length > 0 && (
                       <section className="melo-section">
                         <div className="melo-section-head">
                           <Music2 size={16} />
@@ -3170,6 +3181,15 @@ export default function MeloPreview() {
             />
             <span>{fmt(duration)}</span>
           </div>
+          {/* The canvas already renders nothing when the visualizer is off
+              or performance mode is on, so it is not gated again here. */}
+          <VisualizerCanvas
+            className="melo-playbar-wave"
+            active={isPlaying}
+            opacity={meloUi.playbarVisualizerOpacity / 100}
+            sensitivity={meloUi.playbarVisualizerSensitivity}
+            smoothness={meloUi.playbarVisualizerSmoothness}
+          />
         </div>
 
         <div className="melo-playbar-right">

@@ -9,11 +9,9 @@ import {
   Activity,
   ArrowRight,
   AudioWaveform,
-  Check,
   Download,
   Headphones,
   Heart,
-  Keyboard,
   Layers3,
   ListMusic,
   Music2,
@@ -25,7 +23,6 @@ import {
   SkipBack,
   SkipForward,
   Sparkles,
-  TimerReset,
   Volume2,
   Waves,
   Zap,
@@ -195,15 +192,10 @@ function ListeningExperience() {
   const current = modeContent[mode];
 
   return (
-    <div className="relative overflow-hidden rounded-[2rem] border border-white/10 bg-[#0a0b10]/80 px-4 py-8 shadow-[0_30px_100px_rgba(0,0,0,0.42)] sm:px-8 sm:py-12">
-      <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(65%_75%_at_50%_38%,rgba(203,244,143,0.11),transparent_70%)]" />
-      <div className="pointer-events-none absolute inset-0 opacity-40 [background-image:linear-gradient(rgba(255,255,255,0.045)_1px,transparent_1px),linear-gradient(90deg,rgba(255,255,255,0.045)_1px,transparent_1px)] [background-size:42px_42px] [mask-image:linear-gradient(to_bottom,transparent,black_28%,black_72%,transparent)]" />
+    <div className="relative overflow-hidden rounded-[2rem] border border-white/10 bg-[#0a0b10]/80 px-4 py-8 sm:px-8 sm:py-12">
       <div className="relative mx-auto max-w-5xl">
         <div className="mx-auto max-w-2xl text-center">
-          <span className="inline-flex items-center gap-2 rounded-full border border-brand/20 bg-brand/8 px-3 py-1 text-[10px] font-semibold tracking-[0.22em] text-brand uppercase">
-            <Sparkles className="size-3.5" /> One continuous atmosphere
-          </span>
-          <h2 className="mt-4 font-display text-3xl font-bold tracking-tight sm:text-5xl">
+          <h2 className="font-display text-3xl font-semibold tracking-[-0.03em] sm:text-5xl">
             Your queue, in motion.
           </h2>
           <p className="mt-3 text-sm leading-6 text-muted-foreground sm:text-base">
@@ -288,7 +280,7 @@ function ListeningExperience() {
             }}
             className="liquid-glass absolute bottom-[4%] left-[4%] z-20 w-[190px] rounded-2xl border border-white/10 p-3 shadow-[0_18px_45px_rgba(0,0,0,0.4)] sm:bottom-[5%] sm:left-[12%] sm:w-[220px]"
           >
-            <div className="flex items-center gap-2 text-[10px] font-semibold tracking-[0.12em] text-muted-foreground uppercase">
+            <div className="flex items-center gap-2 text-xs font-medium text-muted-foreground">
               <Waves className="size-3.5 text-cyan-300" /> Queue synced
             </div>
             <div className="mt-3 flex h-6 items-end gap-1">
@@ -333,22 +325,6 @@ function ListeningExperience() {
           </motion.div>
         </div>
 
-        <div className="relative mx-auto grid max-w-3xl grid-cols-3 gap-2 border-t border-white/[0.07] pt-5 text-center sm:gap-4">
-          {[
-            ["∞", "endless discovery"],
-            ["0", "interruptions"],
-            ["1", "continuous mix"],
-          ].map(([value, label]) => (
-            <div key={label}>
-              <p className="font-display text-xl font-bold text-brand sm:text-2xl">
-                {value}
-              </p>
-              <p className="mt-0.5 text-[10px] text-muted-foreground sm:text-xs">
-                {label}
-              </p>
-            </div>
-          ))}
-        </div>
       </div>
     </div>
   );
@@ -366,10 +342,7 @@ function PlayerPreview() {
         <div className="flex items-center gap-4">
           <CoverArt />
           <div className="min-w-0">
-            <p className="mb-1 text-[9px] font-bold tracking-[0.22em] text-brand uppercase">
-              Now playing
-            </p>
-            <p className="font-display text-[15px] font-bold tracking-tight">
+            <p className="font-display text-[15px] font-semibold tracking-[-0.01em]">
               Show Me Love
             </p>
             <p className="text-xs text-muted-foreground">WizTheMc</p>
@@ -421,7 +394,7 @@ function PlayerPreview() {
         transition={{ duration: 6, repeat: Infinity, ease: "easeInOut" }}
         className="absolute -top-5 -right-3 hidden rounded-2xl border border-white/10 bg-[#12141b]/90 px-4 py-3 shadow-xl backdrop-blur-xl sm:block"
       >
-        <p className="text-[11px] font-semibold text-muted-foreground uppercase">
+        <p className="text-[11px] font-medium text-muted-foreground">
           Full-screen mode
         </p>
         <div className="mt-1.5 flex h-4 items-end gap-[3px]">
@@ -511,12 +484,6 @@ const WINDOWS_INSTALLER_URL =
 export default function Landing() {
   return (
     <div className="relative min-h-dvh overflow-x-hidden bg-background pt-[env(safe-area-inset-top)] text-foreground">
-      <div className="pointer-events-none absolute inset-x-0 top-0 h-[720px]">
-        <div className="absolute left-1/2 top-[-240px] h-[600px] w-[900px] -translate-x-1/2 rounded-full bg-brand/15 blur-3xl" />
-        <div className="absolute top-[300px] right-[-140px] h-[360px] w-[360px] rounded-full bg-violet-500/10 blur-3xl" />
-        <div className="absolute top-[400px] left-[-160px] h-[320px] w-[320px] rounded-full bg-cyan-500/10 blur-3xl" />
-      </div>
-
       <header className="relative z-20 mx-auto flex h-20 w-full max-w-6xl items-center justify-between px-4 sm:px-6">
         <Logo />
         <nav className="hidden items-center gap-7 text-sm font-medium text-muted-foreground md:flex">
@@ -548,7 +515,7 @@ export default function Landing() {
           </Link>
           <Link
             to="/home"
-            className="rounded-full bg-brand px-4 py-2 text-sm font-semibold text-brand-foreground shadow-[0_6px_24px_rgb(203_244_143/0.35)] transition-transform [@media(hover:hover)]:hover:scale-105"
+            className="rounded-full bg-brand px-4 py-2 text-sm font-semibold text-brand-foreground transition-[filter] hover:brightness-105"
           >
             Start listening
           </Link>
@@ -557,20 +524,11 @@ export default function Landing() {
 
       <section className="relative z-10 mx-auto grid w-full max-w-6xl items-center gap-14 px-4 pt-12 pb-24 sm:px-6 lg:grid-cols-2 lg:gap-8 lg:pt-20 lg:pb-32">
         <div>
-          <motion.div
-            initial={{ opacity: 0, y: 16 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.5 }}
-            className="inline-flex items-center gap-2 rounded-full border border-white/10 bg-white/[0.04] px-3.5 py-1.5 text-xs font-medium text-muted-foreground"
-          >
-            <span className="size-1.5 rounded-full bg-brand" /> Music-only
-            discovery · no ads · no noise
-          </motion.div>
           <motion.h1
             initial={{ opacity: 0, y: 20 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.55, delay: 0.08 }}
-            className="mt-6 max-w-xl font-display text-5xl leading-[0.98] font-bold tracking-tight sm:text-7xl"
+            className="max-w-xl font-display text-5xl leading-[0.94] font-semibold tracking-[-0.045em] sm:text-7xl"
           >
             Your music,
             <br />
@@ -594,10 +552,9 @@ export default function Landing() {
           >
             <Link
               to="/home"
-              className="group flex items-center gap-2 rounded-full bg-brand px-6 py-3 text-sm font-semibold text-brand-foreground shadow-[0_10px_36px_rgb(203_244_143/0.4)] transition-transform [@media(hover:hover)]:hover:scale-105"
+              className="flex items-center gap-2 rounded-full bg-brand px-6 py-3 text-sm font-semibold text-brand-foreground transition-[filter] hover:brightness-105"
             >
-              Start listening free{" "}
-              <ArrowRight className="size-4 transition-transform [@media(hover:hover)]:group-hover:translate-x-1" />
+              Start listening free
             </Link>
             <a
               href="#downloads"
@@ -612,25 +569,6 @@ export default function Landing() {
             >
               See how it flows
             </a>
-          </motion.div>
-          <motion.div
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            transition={{ duration: 0.6, delay: 0.4 }}
-            className="mt-10 flex flex-wrap gap-x-8 gap-y-3 text-sm text-muted-foreground"
-          >
-            {[
-              ["0", "ads"],
-              ["∞", "moods"],
-              ["1", "continuous mix"],
-            ].map(([value, label]) => (
-              <div key={label}>
-                <p className="font-display text-xl font-bold text-foreground">
-                  {value}
-                </p>
-                <p className="text-xs">{label}</p>
-              </div>
-            ))}
           </motion.div>
         </div>
         <PlayerPreview />
@@ -648,10 +586,7 @@ export default function Landing() {
         className="relative z-10 mx-auto w-full max-w-6xl px-4 py-20 sm:px-6 sm:py-28"
       >
         <motion.div {...fadeUp} className="mx-auto max-w-2xl text-center">
-          <span className="text-[10px] font-bold tracking-[0.24em] text-brand uppercase">
-            Made for the long listen
-          </span>
-          <h2 className="mt-4 font-display text-3xl font-bold tracking-tight sm:text-5xl">
+          <h2 className="font-display text-3xl font-semibold tracking-[-0.03em] sm:text-5xl">
             A player that feels alive.
           </h2>
           <p className="mt-4 text-base leading-7 text-muted-foreground">
@@ -660,25 +595,19 @@ export default function Landing() {
           </p>
         </motion.div>
         <div className="mt-12 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-          {featureCards.map(({ icon: Icon, title, body }, index) => (
+          {featureCards.map(({ title, body }, index) => (
             <motion.div
               key={title}
               {...fadeUp}
               transition={{ ...fadeUp.transition, delay: index * 0.07 }}
-              className="group rounded-2xl border border-white/[0.07] bg-white/[0.03] p-5 transition-ui [@media(hover:hover)]:hover:-translate-y-1 hover:border-brand/30 hover:bg-white/[0.05]"
+              className="rounded-2xl border border-white/[0.07] p-5 transition-colors hover:border-white/[0.14]"
             >
-              <span className="flex size-10 items-center justify-center rounded-xl bg-brand/12 text-brand ring-1 ring-brand/20 transition-transform [@media(hover:hover)]:group-hover:scale-110">
-                <Icon className="size-5" />
-              </span>
-              <h3 className="mt-4 font-display text-base font-semibold">
+              <h3 className="font-display text-base font-semibold tracking-[-0.01em]">
                 {title}
               </h3>
-              <p className="mt-1.5 text-sm leading-6 text-muted-foreground">
+              <p className="mt-2 text-sm leading-6 text-muted-foreground">
                 {body}
               </p>
-              <span className="mt-5 flex items-center gap-1 text-[10px] font-semibold tracking-wider text-brand uppercase">
-                Built in <Check className="size-3" />
-              </span>
             </motion.div>
           ))}
         </div>
@@ -690,10 +619,7 @@ export default function Landing() {
           className="grid gap-8 lg:grid-cols-[0.85fr_1.15fr] lg:items-end"
         >
           <div>
-            <span className="text-[10px] font-bold tracking-[0.24em] text-brand uppercase">
-              The SYNQ flow
-            </span>
-            <h2 className="mt-4 font-display text-3xl font-bold tracking-tight sm:text-5xl">
+            <h2 className="font-display text-3xl font-semibold tracking-[-0.03em] sm:text-5xl">
               From first note
               <br />
               to next obsession.
@@ -706,26 +632,19 @@ export default function Landing() {
           </p>
         </motion.div>
         <div className="mt-12 grid gap-4 lg:grid-cols-3">
-          {flowSteps.map(({ number, icon: Icon, title, body }, index) => (
+          {flowSteps.map(({ title, body }, index) => (
             <motion.div
-              key={number}
+              key={title}
               {...fadeUp}
               transition={{ ...fadeUp.transition, delay: index * 0.1 }}
-              className="relative overflow-hidden rounded-2xl border border-white/[0.08] bg-white/[0.03] p-6"
+              className="rounded-2xl border border-white/[0.07] p-6"
             >
-              <span className="font-display text-5xl font-bold text-white/[0.06]">
-                {number}
-              </span>
-              <span className="relative mt-8 flex size-11 items-center justify-center rounded-xl border border-brand/20 bg-brand/10 text-brand">
-                <Icon className="size-5" />
-              </span>
-              <h3 className="relative mt-5 font-display text-lg font-semibold">
+              <h3 className="font-display text-lg font-semibold tracking-[-0.015em]">
                 {title}
               </h3>
-              <p className="relative mt-2 text-sm leading-6 text-muted-foreground">
+              <p className="mt-2 text-sm leading-6 text-muted-foreground">
                 {body}
               </p>
-              <div className="relative mt-6 h-px bg-gradient-to-r from-brand/50 to-transparent" />
             </motion.div>
           ))}
         </div>
@@ -743,10 +662,7 @@ export default function Landing() {
           <div className="relative p-7 sm:p-12">
             <div className="absolute inset-0 bg-[radial-gradient(80%_100%_at_0%_0%,rgba(203,244,143,0.14),transparent_70%)]" />
             <div className="relative">
-              <span className="inline-flex items-center gap-2 rounded-full border border-brand/20 bg-brand/8 px-3 py-1 text-[10px] font-bold tracking-[0.2em] text-brand uppercase">
-                <Keyboard className="size-3.5" /> Your shortcuts
-              </span>
-              <h2 className="mt-5 max-w-md font-display text-3xl font-bold tracking-tight sm:text-4xl">
+              <h2 className="max-w-md font-display text-3xl font-semibold tracking-[-0.03em] sm:text-4xl">
                 Keep your hands on the music.
               </h2>
               <p className="mt-3 max-w-md text-sm leading-6 text-muted-foreground">
@@ -821,10 +737,7 @@ export default function Landing() {
         className="relative z-10 mx-auto w-full max-w-6xl px-4 py-20 sm:px-6 sm:py-28"
       >
         <motion.div {...fadeUp} className="mx-auto max-w-2xl text-center">
-          <span className="inline-flex items-center gap-2 text-[10px] font-bold tracking-[0.24em] text-brand uppercase">
-            <Sparkles className="size-3.5" /> Just landed
-          </span>
-          <h2 className="mt-4 font-display text-3xl font-bold tracking-tight sm:text-5xl">
+          <h2 className="font-display text-3xl font-semibold tracking-[-0.03em] sm:text-5xl">
             New in this build.
           </h2>
           <p className="mt-4 text-base leading-7 text-muted-foreground">
@@ -837,17 +750,14 @@ export default function Landing() {
           </p>
         </motion.div>
         <div className="mt-12 flex flex-col gap-2.5">
-          {whatsNewCards.map(({ icon: Icon, title, body }, index) => (
+          {whatsNewCards.map(({ title, body }, index) => (
             <motion.div
               key={title}
               {...fadeUp}
               transition={{ ...fadeUp.transition, delay: index * 0.08 }}
-              className="group flex items-center gap-4 rounded-2xl border border-white/[0.07] bg-white/[0.03] px-5 py-4 transition-colors hover:border-brand/30 hover:bg-white/[0.05]"
+              className="flex items-center gap-4 rounded-2xl border border-white/[0.07] px-5 py-4 transition-colors hover:border-white/[0.14]"
             >
-              <span className="flex size-10 items-center justify-center rounded-xl bg-brand/12 text-brand ring-1 ring-brand/20 transition-transform [@media(hover:hover)]:group-hover:scale-110">
-                <Icon className="size-5" />
-              </span>
-              <h3 className="max-w-full shrink-0 truncate font-display text-base font-semibold sm:text-lg">
+              <h3 className="max-w-full shrink-0 truncate font-display text-base font-semibold tracking-[-0.01em] sm:text-lg">
                 {title}
               </h3>
               <span
@@ -867,13 +777,8 @@ export default function Landing() {
           {...fadeUp}
           className="relative overflow-hidden rounded-3xl border border-white/10 px-6 py-16 text-center sm:px-12"
         >
-          <div className="absolute inset-0 bg-gradient-to-br from-brand/18 via-transparent to-violet-500/12" />
-          <div className="absolute inset-0 bg-[radial-gradient(60%_120%_at_50%_0%,rgb(203_244_143/0.12),transparent_70%)]" />
           <div className="relative">
-            <span className="inline-flex items-center gap-2 text-[10px] font-bold tracking-[0.22em] text-brand uppercase">
-              <TimerReset className="size-3.5" /> Your next favorite is waiting
-            </span>
-            <h2 className="mt-4 font-display text-3xl font-bold tracking-tight sm:text-5xl">
+            <h2 className="font-display text-3xl font-semibold tracking-[-0.03em] sm:text-5xl">
               Ready when you are.
             </h2>
             <p className="mx-auto mt-4 max-w-md text-base leading-7 text-muted-foreground">
@@ -883,10 +788,9 @@ export default function Landing() {
             <div className="mt-8 flex flex-wrap items-center justify-center gap-3">
               <Link
                 to="/home"
-                className="group flex items-center gap-2 rounded-full bg-brand px-7 py-3 text-sm font-semibold text-brand-foreground shadow-[0_10px_36px_rgb(203_244_143/0.4)] transition-transform [@media(hover:hover)]:hover:scale-105"
+                className="flex items-center gap-2 rounded-full bg-brand px-7 py-3 text-sm font-semibold text-brand-foreground transition-[filter] hover:brightness-105"
               >
-                Start listening{" "}
-                <ArrowRight className="size-4 transition-transform [@media(hover:hover)]:group-hover:translate-x-1" />
+                Start listening
               </Link>
               <a
                 href={WINDOWS_INSTALLER_URL}
@@ -911,10 +815,7 @@ export default function Landing() {
         className="relative z-10 mx-auto w-full max-w-6xl px-4 py-20 sm:px-6 sm:py-28"
       >
         <motion.div {...fadeUp} className="mx-auto max-w-2xl text-center">
-          <span className="text-[10px] font-bold tracking-[0.24em] text-brand uppercase">
-            Get the app
-          </span>
-          <h2 className="mt-4 font-display text-3xl font-bold tracking-tight sm:text-5xl">
+          <h2 className="font-display text-3xl font-semibold tracking-[-0.03em] sm:text-5xl">
             Install SYNQ
             <br />
             your way.

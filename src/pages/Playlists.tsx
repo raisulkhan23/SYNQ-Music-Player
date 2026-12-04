@@ -5,25 +5,21 @@ import { PlaylistDialog } from "@/components/playlists/PlaylistDialog";
 import { LikedSongsCard } from "@/components/playlists/LikedSongsCard";
 import { SmartPlaylists } from "@/components/playlists/SmartPlaylists";
 import { SharedWithMe } from "@/components/playlists/SharedWithMe";
+import {
+  PageHeader,
+  primaryActionClass,
+} from "@/components/shell/PageHeader";
 import { api } from "@/convex/_generated/api";
 import { useQuery } from "convex/react";
 import { useLocation } from "react-router";
-import {
-  BarChart3,
-  ChevronRight,
-  History,
-  ListMusic,
-  Plus,
-  Radio,
-} from "lucide-react";
+import { BarChart3, History, Plus, Radio } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 /**
- * Destinations that live in the `lg:`-only sidebar and have no place in the
- * 4-item phone bottom bar. Without them the Library tab was the one page a
- * mobile listener could land on and still find no way to reach their history,
- * rooms or stats. Liked Songs is deliberately absent — it already has its own
- * pinned card below.
+ * A shortcut row for the destinations a listener is most likely to want next
+ * from the Library page, so history, rooms and stats are one tap away rather
+ * than only reachable from the navigation. Liked Songs is deliberately absent:
+ * it already has its own pinned card below.
  */
 const LIBRARY_SHORTCUTS = [
   {
@@ -53,24 +49,20 @@ export default function Playlists() {
 
   return (
     <div className="flex flex-col gap-8">
-      <header className="flex flex-wrap items-end justify-between gap-4">
-        <div>
-          <h1 className="font-display text-2xl font-bold tracking-tight sm:text-3xl">
-            Playlists
-          </h1>
-          <p className="mt-1 text-sm text-muted-foreground">
-            Your custom collections, built from the demo catalog.
-          </p>
-        </div>
-        <button
-          type="button"
-          onClick={() => setDialogOpen(true)}
-          className="flex items-center gap-1.5 rounded-full bg-[rgb(var(--tint))] px-4 py-2.5 text-sm font-semibold text-black shadow-[0_8px_30px_rgb(var(--tint)/0.35)] transition-transform [@media(hover:hover)]:hover:scale-[1.03]"
-        >
-          <Plus className="size-4" />
-          New playlist
-        </button>
-      </header>
+      <PageHeader
+        title="Playlists"
+        description="Your custom collections, built from the demo catalog."
+        actions={
+          <button
+            type="button"
+            onClick={() => setDialogOpen(true)}
+            className={primaryActionClass}
+          >
+            <Plus className="size-4" />
+            New playlist
+          </button>
+        }
+      />
 
       <nav className="grid grid-cols-1 gap-2 sm:grid-cols-3">
         {LIBRARY_SHORTCUTS.map(({ to, label, detail, icon: Icon }) => {
@@ -80,24 +72,21 @@ export default function Playlists() {
               key={to}
               to={to}
               className={cn(
-                "flex items-center gap-3 rounded-2xl border px-4 py-3 transition-colors",
+                "group flex items-center gap-3 rounded-2xl border px-4 py-3 transition-colors",
                 isActive
-                  ? "border-[rgb(var(--tint)_/_0.3)] bg-[rgb(var(--tint)_/_0.1)]"
-                  : "border-white/[0.07] bg-white/[0.03] hover:border-[rgb(var(--tint)_/_0.35)] hover:bg-white/[0.05]",
+                  ? "border-[rgb(var(--area)_/_0.3)] bg-[rgb(var(--area)_/_0.08)]"
+                  : "border-white/[0.06] hover:border-white/[0.14] hover:bg-white/[0.03]",
               )}
             >
-              <span className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-[rgb(var(--tint)_/_0.14)]">
-                <Icon className="size-4 text-[rgb(var(--tint))]" />
-              </span>
+              <Icon className="size-4 shrink-0 text-muted-foreground transition-colors group-hover:text-[rgb(var(--area))]" />
               <span className="min-w-0">
-                <span className="block truncate text-sm font-semibold">
+                <span className="block truncate text-sm font-medium">
                   {label}
                 </span>
                 <span className="block truncate text-xs text-muted-foreground">
                   {detail}
                 </span>
               </span>
-              <ChevronRight className="ml-auto size-4 shrink-0 text-muted-foreground" />
             </Link>
           );
         })}
@@ -124,10 +113,9 @@ export default function Playlists() {
       </div>
 
       {playlists !== undefined && playlists.length === 0 ? (
-        <div className="flex flex-col items-center gap-3 rounded-3xl border border-white/[0.07] bg-white/[0.02] py-20 text-center">
-          <ListMusic className="size-10 text-muted-foreground/40" />
+        <div className="flex flex-col items-center gap-3 rounded-3xl border border-white/[0.07] py-20 text-center">
           <div>
-            <p className="font-display text-lg font-semibold">
+            <p className="font-display text-lg font-semibold tracking-[-0.01em]">
               No playlists yet
             </p>
             <p className="mt-1 max-w-sm text-sm text-muted-foreground">
@@ -137,7 +125,7 @@ export default function Playlists() {
           <button
             type="button"
             onClick={() => setDialogOpen(true)}
-            className="mt-2 rounded-full bg-[rgb(var(--tint))] px-5 py-2.5 text-sm font-semibold text-black shadow-[0_8px_30px_rgb(var(--tint)/0.35)] transition-transform [@media(hover:hover)]:hover:scale-[1.03]"
+            className={`mt-2 ${primaryActionClass}`}
           >
             Create your first playlist
           </button>

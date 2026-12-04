@@ -5,6 +5,7 @@ import { toast } from "sonner";
 
 import { albumPath } from "@/lib/artistLinks";
 import { usePlayerStore } from "@/store/player";
+import { PageHeader } from "@/components/shell/PageHeader";
 
 /**
  * The Albums page — the reference sidebar's "Albums" section.
@@ -56,20 +57,16 @@ export default function Albums() {
 
   return (
     <div className="flex flex-col gap-8">
-      <header className="flex flex-col gap-1">
-        <h1 className="font-display text-2xl font-bold tracking-tight sm:text-3xl">
-          Albums
-        </h1>
-        <p className="text-sm text-muted-foreground">
-          The releases you've played and saved, gathered from your own
-          listening — not a store catalogue.
-        </p>
-      </header>
+      <PageHeader
+        title="Albums"
+        description="The releases you've played and saved, gathered from your own listening, not a store catalogue."
+      />
 
       {fromHistory.length === 0 && savedButUnplayed.length === 0 ? (
-        <div className="flex flex-col items-center gap-3 rounded-[var(--radius-panel)] border border-white/[0.07] bg-white/[0.02] px-6 py-14 text-center">
-          <Disc3 className="size-10 text-muted-foreground/40" />
-          <p className="font-display text-lg font-bold">No albums yet</p>
+        <div className="flex flex-col items-center gap-3 rounded-[var(--radius-panel)] border border-white/[0.07] px-6 py-14 text-center">
+          <p className="font-display text-lg font-semibold tracking-[-0.01em]">
+            No albums yet
+          </p>
           <p className="max-w-sm text-sm text-muted-foreground">
             Play songs that belong to a release and it will show up here.
           </p>

@@ -164,7 +164,7 @@ export function RightPanel() {
                   {[0, 1, 2].map((i) => (
                     <span
                       key={i}
-                      className="eq-bar w-1 rounded-full bg-[rgb(var(--tint))]"
+                      className="eq-bar w-1 rounded-full bg-[rgb(var(--tint-fill))]"
                       style={{
                         height: `${[45, 75, 55][i]}%`,
                         animationDelay: `${i * 0.18}s`,

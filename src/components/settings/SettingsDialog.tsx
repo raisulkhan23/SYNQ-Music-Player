@@ -15,6 +15,7 @@ import { Input } from "@/components/ui/input";
 import { Separator } from "@/components/ui/separator";
 import { Slider } from "@/components/ui/slider";
 import { isDesktopShell } from "@/lib/pwa";
+import { ACCENT_CHOICES } from "@/lib/accentColors";
 import {
   LYRICS_SOURCES,
   LYRICS_SOURCE_META,
@@ -33,6 +34,7 @@ import {
 import { DEFAULT_CARD_TRANSPARENCY } from "@/lib/cardTransparency";
 import { publicAsset } from "@/lib/publicAsset";
 import { PresetSelector } from "@/components/settings/PresetSelector";
+import { WallpaperStudio } from "@/components/settings/WallpaperStudio";
 import { ANIMATION_LEVEL_META, ANIMATION_LEVELS } from "@/lib/motion";
 import {
   ARTIST_REPETITION_LEVELS,
@@ -154,6 +156,7 @@ const SETTINGS_SECTIONS = [
   ["Playback", "settings-playback", Gauge],
   ["Audio", "settings-audio", Waves],
   ["Appearance", "settings-appearance", Palette],
+  ["Wallpapers", "settings-wallpapers", Film],
   ["Personalize", "settings-personalization", Brush],
   ["Profile", "settings-profile", UserRound],
   ["Shortcuts", "settings-shortcuts", Keyboard],
@@ -725,7 +728,6 @@ export function SettingsDialog({
     if (!pointerEffects) togglePointerEffects();
     if (!visualizerEnabled) toggleVisualizer();
     if (performanceMode) togglePerformanceMode();
-    localStorage.setItem("ss.accentTheme", "auto");
     localStorage.setItem("ss.themeMode", "dark");
     localStorage.setItem("ss.trackPalettes", "1");
     localStorage.setItem("ss.settingsShimmer", "1");
@@ -981,7 +983,7 @@ export function SettingsDialog({
                     className={cn(
                       "size-1.5 rounded-full",
                       isPlaying
-                        ? "animate-pulse bg-[rgb(var(--tint))]"
+                        ? "animate-pulse bg-[rgb(var(--tint-fill))]"
                         : "bg-white/30",
                     )}
                   />
@@ -1012,7 +1014,7 @@ export function SettingsDialog({
                   aria-label={
                     isPlaying ? "Pause current track" : "Play current track"
                   }
-                  className="flex size-9 shrink-0 items-center justify-center rounded-full bg-[rgb(var(--tint))] text-black transition-ui active:scale-95"
+                  className="flex size-9 shrink-0 items-center justify-center rounded-full bg-[rgb(var(--tint-fill))] text-black transition-ui active:scale-95"
                 >
                   {isPlaying ? (
                     <Pause className="size-4 fill-current" />
@@ -1078,7 +1080,7 @@ export function SettingsDialog({
                   className={cn(
                     "flex-1 rounded-md px-2 py-1.5 text-xs font-semibold transition-colors",
                     artistRepetition === level
-                      ? "bg-[rgb(var(--tint))] text-black"
+                      ? "bg-[rgb(var(--tint-fill))] text-black"
                       : "text-muted-foreground hover:bg-white/[0.05] hover:text-foreground",
                   )}
                 >
@@ -1556,7 +1558,7 @@ export function SettingsDialog({
                       className={cn(
                         "flex-1 rounded-md px-2 py-1.5 text-xs font-semibold transition-colors",
                         animationLevel === level
-                          ? "bg-[rgb(var(--tint))] text-black"
+                          ? "bg-[rgb(var(--tint-fill))] text-black"
                           : "text-muted-foreground hover:bg-white/[0.05] hover:text-foreground",
                       )}
                     >
@@ -1708,7 +1710,7 @@ export function SettingsDialog({
                       className={cn(
                         "flex-1 cursor-pointer rounded-md px-2 py-1.5 text-center text-xs font-semibold transition-colors has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-white/40",
                         lyricsSource === id
-                          ? "bg-[rgb(var(--tint))] text-black"
+                          ? "bg-[rgb(var(--tint-fill))] text-black"
                           : "text-muted-foreground hover:bg-white/[0.05] hover:text-foreground",
                       )}
                     >
@@ -1776,22 +1778,7 @@ export function SettingsDialog({
               </div>
             </div>
             <div className="mt-2.5 flex flex-wrap items-center gap-2">
-              {(
-                [
-                  {
-                    id: "auto",
-                    label: "Auto",
-                    swatch: "linear-gradient(135deg,#f472b6,#60a5fa,#a3e635)",
-                  },
-                  { id: "lime", label: "Lime", swatch: "rgb(203 244 143)" },
-                  { id: "violet", label: "Violet", swatch: "rgb(167 139 250)" },
-                  { id: "blue", label: "Blue", swatch: "rgb(96 165 250)" },
-                  { id: "rose", label: "Rose", swatch: "rgb(251 113 133)" },
-                  { id: "amber", label: "Amber", swatch: "rgb(251 191 36)" },
-                  { id: "teal", label: "Teal", swatch: "rgb(45 212 191)" },
-                  { id: "orange", label: "Orange", swatch: "rgb(251 146 60)" },
-                ] as const
-              ).map(({ id, label, swatch }) => (
+              {ACCENT_CHOICES.map(({ id, label, rgb, swatch }) => (
                 <button
                   key={id}
                   type="button"
@@ -1819,7 +1806,7 @@ export function SettingsDialog({
                 >
                   <span
                     className="size-4 rounded-full ring-1 ring-white/20"
-                    style={{ background: swatch }}
+                    style={{ background: swatch ?? `rgb(${rgb})` }}
                   />
                   {label}
                 </button>
@@ -2172,7 +2159,7 @@ export function SettingsDialog({
                             />
                           )}
                           {selected && (
-                            <span className="absolute right-1.5 top-1.5 flex size-5 items-center justify-center rounded-full bg-[rgb(var(--tint))] text-black shadow-lg">
+                            <span className="absolute right-1.5 top-1.5 flex size-5 items-center justify-center rounded-full bg-[rgb(var(--tint-fill))] text-black shadow-lg">
                               <Check className="size-3" />
                             </span>
                           )}
@@ -2210,7 +2197,7 @@ export function SettingsDialog({
                 <button
                   type="button"
                   onClick={revertWallpaper}
-                  className="inline-flex items-center gap-1.5 rounded-full border border-white/10 px-3 py-1.5 text-xs font-semibold text-muted-foreground transition-colors hover:border-[rgb(var(--tint))]/40 hover:bg-[rgb(var(--tint))]/10 hover:text-[rgb(var(--tint))]"
+                  className="inline-flex items-center gap-1.5 rounded-full border border-white/10 px-3 py-1.5 text-xs font-semibold text-muted-foreground transition-colors hover:border-[rgb(var(--tint))]/40 hover:bg-[rgb(var(--tint-fill))]/10 hover:text-[rgb(var(--tint))]"
                 >
                   <RotateCcw className="size-3.5" />
                   Revert to default
@@ -2453,6 +2440,21 @@ export function SettingsDialog({
 
         <Separator className="bg-white/[0.07]" />
 
+        {/* live wallpapers */}
+        <section
+          id="settings-wallpapers"
+          ref={registerSection("settings-wallpapers")}
+          className="scroll-mt-20 flex flex-col gap-2"
+        >
+          <p className="flex items-center gap-1.5 text-[11px] font-semibold tracking-widest text-muted-foreground uppercase">
+            <Film className="size-3.5" />
+            Wallpaper Studio
+          </p>
+          <WallpaperStudio />
+        </section>
+
+        <Separator className="bg-white/[0.07]" />
+
         {/* personalization */}
         <section
           id="settings-personalization"
@@ -2495,7 +2497,7 @@ export function SettingsDialog({
             <button
               type="button"
               onClick={() => avatarInputRef.current?.click()}
-              className="group relative flex size-14 shrink-0 items-center justify-center overflow-hidden rounded-full bg-[rgb(var(--tint))] text-lg font-bold text-black ring-2 ring-white/10 transition-colors hover:ring-white/25"
+              className="group relative flex size-14 shrink-0 items-center justify-center overflow-hidden rounded-full bg-[rgb(var(--tint-fill))] text-lg font-bold text-black ring-2 ring-white/10 transition-colors hover:ring-white/25"
               aria-label="Change profile picture"
             >
               {user?.image ? (
@@ -2798,7 +2800,7 @@ function InstallAppRow() {
           onClick={() => {
             void install();
           }}
-          className="shrink-0 rounded-full bg-[rgb(var(--tint))] px-3 py-1.5 text-xs font-semibold text-black transition-ui active:scale-[0.98]"
+          className="shrink-0 rounded-full bg-[rgb(var(--tint-fill))] px-3 py-1.5 text-xs font-semibold text-black transition-ui active:scale-[0.98]"
         >
           Install
         </button>
@@ -2923,7 +2925,7 @@ function ToggleRow({
       <span
         className={cn(
           "relative h-5 w-9 shrink-0 rounded-full transition-colors",
-          on ? "bg-[rgb(var(--tint))]" : "bg-white/15",
+          on ? "bg-[rgb(var(--tint-fill))]" : "bg-white/15",
         )}
       >
         {/* The knob slides with `translate`, not by swapping `left`. `left` is

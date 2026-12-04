@@ -50,10 +50,7 @@ export function LegalDoc({
         </header>
 
         <div className="border-t border-white/[0.08] pt-10 pb-6">
-          <p className="font-mono text-[11px] tracking-[0.18em] text-muted-foreground/70 uppercase">
-            SYNQ · Legal
-          </p>
-          <h1 className="mt-5 font-display text-4xl leading-[1.05] font-bold tracking-tight sm:text-[2.75rem]">
+          <h1 className="font-display text-4xl leading-[1.05] font-semibold tracking-[-0.035em] sm:text-[2.75rem]">
             {title}
           </h1>
           <dl className="mt-6 flex flex-wrap gap-x-8 gap-y-1.5 font-mono text-[11px] text-muted-foreground">
@@ -76,7 +73,7 @@ export function LegalDoc({
           aria-label="Contents"
           className="border-t border-white/[0.08] py-8"
         >
-          <p className="text-[10px] font-bold tracking-[0.22em] text-muted-foreground uppercase">
+          <p className="text-xs font-medium text-muted-foreground">
             Contents
           </p>
           <ol className="mt-4">
@@ -121,7 +118,7 @@ export function LegalDoc({
                       [&_em]:text-foreground/90
                       [&_li]:relative [&_li]:pl-5
                       [&_li]:before:absolute [&_li]:before:top-[0.85em] [&_li]:before:left-0
-                      [&_li]:before:h-px [&_li]:before:w-2.5 [&_li]:before:bg-[rgb(var(--tint))]/55
+                      [&_li]:before:h-px [&_li]:before:w-2.5 [&_li]:before:bg-[rgb(var(--tint-fill))]/55
                       [&_strong]:font-semibold [&_strong]:text-foreground
                       [&_ul]:space-y-2 [&_ul]:pl-0"
                   >

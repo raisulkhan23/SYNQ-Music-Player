@@ -58,6 +58,7 @@ import {
   type TransitionReason,
 } from "@/lib/transition";
 import type { RGB } from "@/lib/covers";
+import { normaliseAccentId } from "@/lib/accentColors";
 import {
   clampIntroSkip,
   DEFAULT_INTRO_TRIM_OPTIONS,
@@ -773,6 +774,13 @@ interface PlayerStore {
   isPlaying: boolean;
   isBuffering: boolean;
   currentTime: number;
+  /**
+   * Increments on every seek. Position ticks arrive several times a second, so
+   * surfaces that only care about a deliberate jump watch this instead of
+   * `currentTime`. Discord presence needs it because it derives its clock from
+   * the position.
+   */
+  seekCount: number;
   duration: number;
   bufferedEnd: number;
   errorNonce: number;
@@ -1396,7 +1404,14 @@ const initialAutoplay = readBool("ss.autoplay", true);
 // (`ss.video`) so a listener who wants the picture can keep it, and one whose
 // browser extension blocks embeds can keep it hidden. `toggleVideo` writes it.
 const initialVideoEnabled = readBool("ss.video", false);
-const initialAccentTheme = localStorage.getItem("ss.accentTheme") ?? "auto";
+const storedAccentTheme = localStorage.getItem("ss.accentTheme") ?? "auto";
+const initialAccentTheme = normaliseAccentId(storedAccentTheme);
+// A renamed or retired id is rewritten once, on load, so the migration is
+// one-way: nothing reads a stale accent again, even if the alias table is
+// trimmed later.
+if (storedAccentTheme !== initialAccentTheme) {
+  writeSetting("ss.accentTheme", initialAccentTheme);
+}
 const initialCompact = readBool("ss.compact", false);
 const initialGlow = readBool("ss.ambientGlow", true);
 const initialVisualizer = readBool("ss.visualizer", true);
@@ -4849,7 +4864,7 @@ export const usePlayerStore = create<PlayerStore>()((set, get) => {
     } else {
       getAudio().currentTime = t;
     }
-    set({ currentTime: t });
+    set({ currentTime: t, seekCount: s.seekCount + 1 });
   };
 
   const setVolume = (volume: number) => {
@@ -5710,6 +5725,7 @@ export const usePlayerStore = create<PlayerStore>()((set, get) => {
     isPlaying: false,
     isBuffering: false,
     currentTime: 0,
+    seekCount: 0,
     duration: 0,
     bufferedEnd: 0,
     errorNonce: 0,
@@ -5803,8 +5819,9 @@ export const usePlayerStore = create<PlayerStore>()((set, get) => {
     accentTheme: initialAccentTheme,
     setAccentTheme: (id) =>
       set(() => {
-        writeSetting("ss.accentTheme", id);
-        return { accentTheme: id };
+        const accentTheme = normaliseAccentId(id);
+        writeSetting("ss.accentTheme", accentTheme);
+        return { accentTheme };
       }),
     compactMode: initialCompact,
     toggleCompactMode: () =>

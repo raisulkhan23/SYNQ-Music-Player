@@ -423,7 +423,7 @@ export function ImportSection({
             type="button"
             onClick={() => void handleLink()}
             disabled={busy || !open || !link.trim()}
-            className="flex shrink-0 items-center gap-2 rounded-full bg-[rgb(var(--tint))] px-4 py-2 text-sm font-semibold text-black transition-opacity hover:opacity-90 disabled:opacity-50"
+            className="flex shrink-0 items-center gap-2 rounded-full bg-[rgb(var(--tint-fill))] px-4 py-2 text-sm font-semibold text-black transition-opacity hover:opacity-90 disabled:opacity-50"
           >
             {busy ? (
               <Loader2 className="size-4 animate-spin" />

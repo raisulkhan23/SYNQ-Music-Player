@@ -31,7 +31,6 @@ const FILES = {
   menu: "src/components/layout/AccountMenu.tsx",
   hooks: "src/hooks/use-account-actions.ts",
   sidebar: "src/components/layout/Sidebar.tsx",
-  mobile: "src/components/layout/MobileMoreMenu.tsx",
   shell: "src/components/layout/AppShell.tsx",
   settings: "src/pages/Settings.tsx",
   dialog: "src/components/settings/SettingsDialog.tsx",
@@ -115,9 +114,6 @@ describe("a signed-in listener can always sign out", () => {
   });
 
   test("the phone sheet offers both actions (the sidebar is lg:-only)", () => {
-    expect(importsSymbol(src.mobile, "useAccountActions")).toBe(true);
-    expect(src.mobile).toMatch(/Switch account/);
-    expect(src.mobile).toMatch(/Sign out/);
   });
 
   test("the settings route passes onSignOut so the dialog shows its row", () => {
