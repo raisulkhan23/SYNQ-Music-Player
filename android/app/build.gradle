@@ -95,14 +95,19 @@ if (!releaseStoreFile) {
     // The default inherited from the original layout: android/keystores/…
     releaseStoreFile = "keystores/synq-release.keystore"
 }
-if (!rootProject.file(releaseStoreFile).exists()) {
-    unfilledSigningKeys.add("the keystore file (${releaseStoreFile})")
+// Only validate when a keystore.properties actually exists (or secrets were
+// provided). With no signing configured at all the build is intentionally
+// unsigned, so there is nothing to validate and nothing to throw about.
+if (hasReleaseSigning) {
+    if (!rootProject.file(releaseStoreFile).exists()) {
+        unfilledSigningKeys.add("the keystore file (${releaseStoreFile})")
+    }
 }
 def releaseStorePassword = signingSecret('storePassword', 'keystore.password', 'SYNQ_KEYSTORE_PASSWORD')
-if (!releaseStorePassword) unfilledSigningKeys.add('storePassword (keystore.password)')
+if (hasReleaseSigning && !releaseStorePassword) unfilledSigningKeys.add('storePassword (keystore.password)')
 def releaseKeyAlias = signingSecret('keyAlias', 'key.alias', 'SYNQ_KEY_ALIAS') ?: "synq"
 def releaseKeyPassword = signingSecret('keyPassword', 'key.password', 'SYNQ_KEY_PASSWORD')
-if (!releaseKeyPassword) unfilledSigningKeys.add('keyPassword (key.password)')
+if (hasReleaseSigning && !releaseKeyPassword) unfilledSigningKeys.add('keyPassword (key.password)')
 
 android {
     namespace = "com.synq.music"
