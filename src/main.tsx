@@ -21,6 +21,7 @@ import {
   applyCardTransparency,
   readCardTransparency,
 } from "@/lib/cardTransparency";
+import { applyGlassBlur, readGlassBlur } from "@/lib/glassBlur";
 import {
   applyInterfacePrefs,
   readInterfacePrefs,
@@ -55,6 +56,8 @@ applyAnimationLevel(readAnimationLevel());
 // Restore the saved card transparency before paint so glass panels never flash
 // at the default opacity first.
 applyCardTransparency(readCardTransparency());
+// Restore the saved glass blur intensity before paint for the same reason.
+applyGlassBlur(readGlassBlur());
 // Interface personalization (floating-panel corner + root type size), restored
 // before paint for the same reason: a saved radius must never flash the default
 // for one frame on the way in.

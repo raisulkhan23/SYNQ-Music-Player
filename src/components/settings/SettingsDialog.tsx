@@ -1,5 +1,6 @@
 import { Button } from "@/components/ui/button";
 import { CardTransparencySection } from "@/components/settings/CardTransparencySection";
+import { GlassBlurSection } from "@/components/settings/GlassBlurSection";
 import { ExplorationSection } from "@/components/settings/ExplorationSection";
 import { ImportSection } from "@/components/settings/ImportSection";
 import { ResolverSection } from "@/components/settings/ResolverSection";
@@ -32,6 +33,7 @@ import {
   MIN_TEXT_OPACITY,
 } from "@/lib/interfacePrefs";
 import { DEFAULT_CARD_TRANSPARENCY } from "@/lib/cardTransparency";
+import { applyGlassBlur, DEFAULT_GLASS_BLUR } from "@/lib/glassBlur";
 import { publicAsset } from "@/lib/publicAsset";
 import { PresetSelector } from "@/components/settings/PresetSelector";
 import { WallpaperStudio } from "@/components/settings/WallpaperStudio";
@@ -297,6 +299,9 @@ export function SettingsDialog({
   );
   const [settingsDepth, setSettingsDepth] = useState(
     () => localStorage.getItem("ss.settingsDepth") !== "0",
+  );
+  const [brightWallpaperAdapt, setBrightWallpaperAdapt] = useState(
+    () => localStorage.getItem("ss.brightWallpaperAdapt") !== "0",
   );
   const [focusLayout, setFocusLayout] = useState<FocusLayout>(() => {
     const saved = localStorage.getItem("ss.focusLayout");
@@ -724,6 +729,13 @@ export function SettingsDialog({
     ) {
       usePlayerStore.getState().setCardTransparency(DEFAULT_CARD_TRANSPARENCY);
     }
+    applyGlassBlur(DEFAULT_GLASS_BLUR);
+    localStorage.setItem("ss.glassBlur", String(DEFAULT_GLASS_BLUR));
+    setBrightWallpaperAdapt(true);
+    localStorage.setItem("ss.brightWallpaperAdapt", "1");
+    window.dispatchEvent(
+      new CustomEvent("ss:bright-wallpaper-adapt-change", { detail: true }),
+    );
     if (!ambientGlow) toggleAmbientGlow();
     if (!pointerEffects) togglePointerEffects();
     if (!visualizerEnabled) toggleVisualizer();
@@ -2288,6 +2300,7 @@ export function SettingsDialog({
           </div>
 
           <CardTransparencySection />
+          <GlassBlurSection />
 
           {/* Recommendations. Sits with the other listening controls rather
               than buried under playback, because it changes what the app
@@ -2410,6 +2423,29 @@ export function SettingsDialog({
             onToggle={() => {
               toggleLiquidGlass();
               toast(liquidGlass ? "Liquid glass off" : "Liquid glass on");
+            }}
+          />
+          <ToggleRow
+            label="Adapt glass to bright wallpapers"
+            description="Densify glass surfaces on bright personal wallpapers so text stays legible"
+            on={brightWallpaperAdapt}
+            onToggle={() => {
+              const next = !brightWallpaperAdapt;
+              setBrightWallpaperAdapt(next);
+              localStorage.setItem(
+                "ss.brightWallpaperAdapt",
+                next ? "1" : "0",
+              );
+              window.dispatchEvent(
+                new CustomEvent("ss:bright-wallpaper-adapt-change", {
+                  detail: next,
+                }),
+              );
+              toast(
+                next
+                  ? "Bright-wallpaper adaptation on"
+                  : "Bright-wallpaper adaptation off",
+              );
             }}
           />
           <ToggleRow
