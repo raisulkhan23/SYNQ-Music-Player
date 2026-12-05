@@ -45,7 +45,7 @@ jobs:
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
-          java-version: 17
+          java-version: 21
       # `android/local.properties` is machine-specific and not committed, so a
       # clean runner has no SDK at all and Gradle dies with "SDK location not
       # found". Install the exact platform this project compiles against.
