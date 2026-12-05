@@ -20,7 +20,9 @@ const sources = [
   // Largest first: Windows picks the best match per context (taskbar, Alt+Tab,
   // Explorer). 256 is the shell's practical maximum; 512 is kept for the
   // installer and for high-DPI taskbars.
-  path.join(root, "public/icons/icon-512.png"),
+  // The 512px plain icon was retired in favour of the single supplied mark;
+  // `logo.png` is that mark at 512 and is what the tray already loads.
+  path.join(root, "public/logo.png"),
   path.join(root, "public/icons/icon-192.png"),
 ];
 

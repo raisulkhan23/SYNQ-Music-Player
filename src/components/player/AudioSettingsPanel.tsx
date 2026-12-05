@@ -693,7 +693,7 @@ export function AudioSettingsPanel({
         role="dialog"
         aria-label="Audio settings"
         data-testid="audio-settings-panel"
-        className="fixed bottom-24 left-4 right-4 z-50 flex max-h-[min(72vh,560px)] flex-col overflow-hidden rounded-2xl border border-white/[0.09] bg-black/75 shadow-[0_24px_80px_rgba(0,0,0,0.55)] backdrop-blur-2xl sm:left-auto sm:w-[min(92vw,620px)] lg:bottom-28"
+        className="glass-liquid glass-dense fixed bottom-24 left-4 right-4 z-50 flex max-h-[min(72vh,560px)] flex-col overflow-hidden rounded-2xl sm:left-auto sm:w-[min(92vw,620px)] lg:bottom-28"
         onClick={(e) => e.stopPropagation()}
       >
         {/* header */}
@@ -739,9 +739,9 @@ export function AudioSettingsPanel({
                 aria-pressed={section === id}
                 className={cn(
                   "flex items-center gap-2 rounded-full px-3 py-2 text-xs font-semibold whitespace-nowrap transition-colors",
-                  section === id
-                    ? "bg-white text-black"
-                    : "text-muted-foreground hover:bg-white/[0.06] hover:text-foreground",
+                                      section === id
+                      ? "bg-[color-mix(in_oklab,var(--primary)_16%,transparent)] text-primary"
+                      : "text-muted-foreground hover:bg-white/[0.06] hover:text-foreground",
                 )}
               >
                 <Icon className="size-3.5" aria-hidden="true" />

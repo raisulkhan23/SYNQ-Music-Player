@@ -62,9 +62,11 @@ const itemCls = (active: boolean) =>
     // 44px rows on a phone: a 20px line plus 12px of padding top and bottom.
     // The docked rail tightens back to 32px, where a pointer is doing the aiming.
     "group relative flex items-center gap-3 rounded-xl px-3 py-3 text-sm font-medium transition-colors lg:py-2",
+    // The selected row is lime-tinted glass rather than a plain grey fill, so
+    // the rail's active state belongs to the same material as its surface.
     active
-      ? "bg-white/[0.07] text-foreground"
-      : "text-muted-foreground hover:bg-white/[0.04] hover:text-foreground",
+      ? "bg-[color-mix(in_oklab,var(--primary)_14%,transparent)] text-foreground shadow-[inset_0_1px_0_rgb(255_255_255_/_0.08)]"
+      : "text-muted-foreground hover:bg-white/[0.045] hover:text-foreground",
   );
 
 function Indicator({ active }: { active: boolean }) {
@@ -166,7 +168,7 @@ export function Sidebar() {
       // `overflow-y-auto` + `min-h-0`: on a short window the nav is taller than
       // the rail, and without this it painted through the player bar.
       className={cn(
-        "flex min-h-0 flex-col gap-0.5 overflow-x-hidden overflow-y-auto border-r border-white/[0.06] bg-[var(--surface-low)] py-4",
+        "app-sidebar flex min-h-0 flex-col gap-0.5 overflow-x-hidden overflow-y-auto py-4",
         // Phone: the docked rail, off-canvas. 248px holds the longest label
         // and the account block without truncating.
         "fixed inset-y-0 left-0 z-50 w-[248px] px-3 pt-[calc(1rem+env(safe-area-inset-top))] pb-[calc(1rem+env(safe-area-inset-bottom))] transition-transform duration-300 ease-drawer focus:outline-none",

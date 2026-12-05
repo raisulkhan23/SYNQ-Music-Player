@@ -58,6 +58,12 @@ function readHistory(): string[] {
 }
 
 export function TopBar() {
+  // Below lg the source pills share the search row, so the field can be only
+  // ~100px wide. The placeholder follows the field's real width instead of a
+  // viewport breakpoint, so it cannot be left long after a layout change.
+  const [compactSearch, setCompactSearch] = useState(
+    () => typeof window !== "undefined" && window.innerWidth < 480,
+  );
   const navigate = useNavigate();
   const location = useLocation();
   const searchSource = useShellStore((s) => s.searchSource);
@@ -145,6 +151,19 @@ export function TopBar() {
     document.addEventListener("pointerdown", onPointerDown);
     return () => document.removeEventListener("pointerdown", onPointerDown);
   }, [open]);
+
+  // The field's own width decides the placeholder: at narrow widths the source
+  // pills sit beside it and the long prompt would be clipped. A ResizeObserver
+  // follows the layout, so no separate viewport event can leave it stale.
+  useEffect(() => {
+    const el = formRef.current;
+    if (!el) return;
+    const observer = new ResizeObserver(([entry]) => {
+      setCompactSearch(entry.contentRect.width < 260);
+    });
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, []);
 
   // Ctrl/⌘+K focuses search — the shortcut Spotify and the reference app use.
   // It is ignored while the user is typing in some other field, so it can never
@@ -245,7 +264,7 @@ export function TopBar() {
       spans half the window is the thing that squeezed the source pills into a
       single cycling button. Both pills now always fit, side by side.
     */
-    <div className="grid shrink-0 grid-cols-[auto_minmax(0,1fr)] items-center gap-2 px-3 pt-[max(0.5rem,env(safe-area-inset-top))] pb-2 lg:grid-cols-[minmax(0,1fr)_minmax(0,26rem)_minmax(0,1fr)] lg:gap-3 lg:px-6 lg:py-2">
+    <div className="grid shrink-0 grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-2 px-3 pt-[max(0.5rem,env(safe-area-inset-top))] pb-2 lg:grid-cols-[minmax(0,1fr)_minmax(0,26rem)_minmax(0,1fr)] lg:gap-3 lg:px-6 lg:py-2">
       {/* Below lg the sidebar is a drawer, so this is its handle. Same nav, same
           labels, same account block: the drawer IS the desktop rail. */}
       <button
@@ -288,8 +307,8 @@ export function TopBar() {
           submit();
         }}
       >
-        <Search
-          className="pointer-events-none absolute top-1/2 left-3 size-3.5 -translate-y-1/2 text-muted-foreground"
+                  <Search
+          className="pointer-events-none absolute top-1/2 left-2 size-3.5 -translate-y-1/2 text-muted-foreground sm:left-3"
           aria-hidden="true"
         />
         {/* The pill stays `h-8` so the top bar keeps its height; the label's
@@ -305,7 +324,7 @@ export function TopBar() {
             aria-controls="synq-global-search-suggestions"
             aria-autocomplete="list"
             aria-label="Search songs, artists, or albums"
-            placeholder="What do you want to play?"
+            placeholder={compactSearch ? "Search" : "What do you want to play?"}
             onChange={(event) => {
               setQuery(event.target.value);
               setActive(-1);
@@ -318,7 +337,7 @@ export function TopBar() {
               setOpen(true);
             }}
             onKeyDown={onKeyDown}
-            className="h-8 w-full rounded-full border border-white/[0.08] bg-[var(--surface-container)] pr-16 pl-8 text-[13px] text-foreground outline-none transition-colors placeholder:text-muted-foreground focus:border-[rgb(var(--tint)_/_0.5)] [&::-webkit-search-cancel-button]:hidden"
+            className="shell-search h-8 w-full rounded-full pr-7 pl-6 text-[13px] text-foreground outline-none placeholder:text-muted-foreground sm:pr-16 sm:pl-8 [&::-webkit-search-cancel-button]:hidden"
           />
         </label>
         <div className="absolute top-1/2 right-2.5 flex -translate-y-1/2 items-center gap-1">
@@ -333,7 +352,7 @@ export function TopBar() {
               type="button"
               aria-label="Clear search"
               title="Clear search"
-              className="text-muted-foreground transition-colors hover:text-foreground"
+              className="tap-target text-muted-foreground transition-colors hover:text-foreground"
               onClick={clear}
             >
               <X className="size-3.5" />
@@ -346,7 +365,7 @@ export function TopBar() {
             id="synq-global-search-suggestions"
             role="listbox"
             aria-label="Search suggestions"
-            className="absolute top-full right-0 left-0 z-50 mt-1.5 isolate max-h-[min(60vh,22rem)] overflow-y-auto rounded-xl border border-white/10 bg-popover py-1 shadow-2xl shadow-black/50 ring-1 ring-black/20"
+            className="glass-frosted absolute top-full right-0 left-0 z-50 mt-1.5 isolate max-h-[min(60vh,22rem)] overflow-y-auto rounded-xl py-1"
           >
             {suggestions.map((suggestion, index) => (
               <li
@@ -378,7 +397,7 @@ export function TopBar() {
       </form>
 
       {/* Right controls group: lyrics panel toggle + source selector */}
-      <div className="col-span-2 flex shrink-0 items-center justify-self-end gap-2 lg:col-span-1">
+      <div className="flex shrink-0 items-center justify-self-end gap-2">
         {/* Lyrics panel toggle — on the RIGHT side, near the right panel it controls */}
         <button
           type="button"
@@ -397,7 +416,7 @@ export function TopBar() {
         {/* Source selector — two pills, always side by side. The active one
             writes the shell store; the search page reads the same value. */}
         <div
-          className="flex shrink-0 items-center gap-1 rounded-full border border-white/[0.08] p-0.5"
+          className="glass-subtle flex shrink-0 items-center gap-1 rounded-full p-0.5"
           role="group"
           aria-label="Music source"
         >
@@ -417,9 +436,9 @@ export function TopBar() {
                   goToSearch(query);
                 }}
                 className={cn(
-                  "rounded-full px-2.5 py-1 text-[11px] font-semibold whitespace-nowrap transition-colors",
+                  "tap-target rounded-full px-1.5 py-1 text-[11px] font-semibold whitespace-nowrap transition-colors sm:px-2.5",
                   isActive
-                    ? "bg-white text-black"
+                    ? "bg-[color-mix(in_oklab,var(--primary)_16%,transparent)] text-primary"
                     : "text-muted-foreground hover:text-foreground",
                 )}
               >

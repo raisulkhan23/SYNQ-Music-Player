@@ -56,7 +56,7 @@ export function RightPanel() {
   return (
     <aside
       aria-label="Lyrics and now playing"
-      className="hidden min-h-0 w-[280px] shrink-0 flex-col gap-4 rounded-[var(--radius-panel)] border border-white/[0.06] bg-[var(--surface-low)] p-4 lg:flex xl:w-[320px]"
+      className="glass-frosted hidden min-h-0 w-[280px] shrink-0 flex-col gap-4 rounded-[var(--radius-panel)] p-4 lg:flex xl:w-[320px]"
     >
       {/* header controls: word/line mode + collapse */}
       <div className="flex items-center justify-between gap-2">

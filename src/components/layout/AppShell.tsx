@@ -48,6 +48,11 @@ import {
 } from "@/lib/wallpaperStorage";
 
 import { usePreferencesSync } from "@/hooks/usePreferencesSync";
+import { isRenderableWallpaper } from "@/lib/wallpaperPreference";
+import {
+  applyWallpaperLuminance,
+  measureWallpaperLuminance,
+} from "@/lib/wallpaperLuminance";
 import { accentTint, lightThemeTint } from "@/lib/accentColors";
 import { LiveWallpaperHost } from "@/components/wallpaper/LiveWallpaperCanvas";
 import { useLiveWallpaper } from "@/lib/liveWallpapers";
@@ -401,6 +406,29 @@ export function AppShell() {
   // video behind it stops decoding, because the studio animates that effect.
   const wallpaperStill = location.pathname === "/settings";
   const wallpaperType = usePlayerStore((s) => s.wallpaperType);
+
+  // A bright personal wallpaper gets denser glass (see the bright-wallpaper
+  // block in glass.css) so muted copy stays legible on top of it. Measured once
+  // per wallpaper change, never per frame; a failed read leaves the tiers as
+  // they are.
+  useEffect(() => {
+    if (
+      !wallpaperEnabled ||
+      liveWallpaper ||
+      !wallpaper ||
+      !isRenderableWallpaper(wallpaper)
+    ) {
+      applyWallpaperLuminance(null);
+      return;
+    }
+    let cancelled = false;
+    void measureWallpaperLuminance(wallpaper, wallpaperType).then((luma) => {
+      if (!cancelled) applyWallpaperLuminance(luma);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [wallpaper, wallpaperType, wallpaperEnabled, liveWallpaper]);
   const fullscreen = usePlayerStore((s) => s.fullscreen);
   const isBuffering = usePlayerStore((s) => s.isBuffering);
   const pointerEffects = usePlayerStore((s) => s.pointerEffects);
@@ -902,7 +930,7 @@ export function AppShell() {
                 }}
               />
             )}
-            <div className="absolute inset-0 bg-background/45" />
+            <div className="app-wallpaper-scrim absolute inset-0 bg-background/45" />
             <div className="absolute inset-0 bg-gradient-to-b from-background/20 via-background/10 to-background/55" />
           </div>
         )}
@@ -913,7 +941,7 @@ export function AppShell() {
           the app — the search page no longer renders its own — so hiding it on
           the phone layout would leave nothing to type in. Below `lg` it stacks
           into two rows (field, then source pills) instead of three columns. */}
-      <div className="shrink-0">
+      <div className="app-topbar shrink-0">
         <TopBar />
       </div>
 

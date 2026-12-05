@@ -92,7 +92,7 @@ export function SeekBar({ className }: { className?: string }) {
       </div>
       {hoverPos !== null && duration > 0 && (
         <div
-          className="pointer-events-none absolute -top-7 z-10 -translate-x-1/2 rounded-md bg-white px-1.5 py-0.5 text-[10px] font-semibold tracking-tight text-black shadow-lg"
+          className="melo-seek-tip pointer-events-none absolute -top-7 z-10 -translate-x-1/2 rounded-md bg-white px-1.5 py-0.5 text-[10px] font-semibold tracking-tight text-black shadow-lg"
           style={{ left: `${hoverPos * 100}%` }}
         >
           {formatTime(hoverPos * duration)}

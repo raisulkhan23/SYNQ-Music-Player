@@ -120,7 +120,7 @@ function SleepTimerButton() {
           // the mobile now-playing view. The mobile header has room for it: the
           // album-name block on the left of this cluster is sm-only.
           className={cn(
-            "relative rounded-full p-2 transition-colors hover:bg-white/[0.06]",
+            "glass-subtle glass-pill relative rounded-full p-2 transition-colors",
             active
               ? "text-[rgb(var(--tint))]"
               : "text-muted-foreground hover:text-foreground",
@@ -241,7 +241,7 @@ function LyricsPanel({
       animate={{ opacity: 1, x: 0 }}
       exit={{ opacity: 0, x: 24 }}
       transition={{ duration: 0.22 }}
-      className="fixed inset-y-0 right-0 z-20 flex w-full max-w-md flex-col border-l border-white/[0.07] bg-[#0b0c11]/95 pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)] backdrop-blur-xl"
+      className="glass-frosted fixed inset-y-0 right-0 z-20 flex w-full max-w-md flex-col pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)]"
     >
       {/* Header carries the song it belongs to. Without it the panel was a
           column of words with no anchor, and on a queue with a dozen tracks
@@ -450,7 +450,7 @@ function IntroTrimControl() {
 
   if (skipped !== null) {
     return (
-      <div className="flex items-center gap-1.5 rounded-full border border-[rgb(var(--tint)_/_0.5)] bg-[rgb(var(--tint)_/_0.1)] py-1 pr-1 pl-2.5 text-[11px] font-semibold text-[rgb(var(--tint))]">
+      <div className="glass-frosted glass-pill glass-active flex items-center gap-1.5 rounded-full py-1 pr-1 pl-2.5 text-[11px] font-semibold text-[rgb(var(--tint))]">
         <Scissors className="size-3.5" />
         Trimmed {formatSkipped(skipped)}
         <button
@@ -489,10 +489,10 @@ function IntroTrimControl() {
           : "Turn on smart intro trimming"
       }
       className={cn(
-        "flex items-center gap-1.5 rounded-full border py-1 pr-2.5 pl-2.5 text-[11px] font-semibold transition-colors",
+        "glass-frosted glass-pill flex items-center gap-1.5 rounded-full py-1 pr-2.5 pl-2.5 text-[11px] font-semibold transition-colors",
         enabled
-          ? "border-white/10 bg-white/[0.05] text-foreground hover:bg-white/[0.1]"
-          : "border-white/10 bg-white/[0.05] text-muted-foreground hover:bg-white/[0.1] hover:text-foreground",
+          ? "text-foreground"
+          : "text-muted-foreground hover:text-foreground",
       )}
     >
       <Scissors className="size-3.5" />
@@ -511,8 +511,8 @@ function AbRepeatControls() {
   return (
     <div
       className={cn(
-        "flex items-center gap-1.5 rounded-full border border-white/10 bg-white/[0.04] px-2 py-1",
-        (abA !== null || abB !== null) && "border-[rgb(var(--tint)_/_0.5)]",
+        "glass-frosted glass-pill flex items-center gap-1.5 rounded-full px-2 py-1",
+        (abA !== null || abB !== null) && "glass-active",
       )}
     >
       <span className="flex items-center gap-1 pl-1 text-[11px] font-semibold tracking-wide text-muted-foreground uppercase">
@@ -729,6 +729,32 @@ export function FullscreenPlayer() {
     window.addEventListener("resize", invalidate);
     return () => window.removeEventListener("resize", invalidate);
   }, [fullscreen]);
+  // Closing the overlay used to drop focus to <body>, which stranded keyboard
+  // users at the top of the page. Remember the control that opened it and hand
+  // focus back once the overlay is gone.
+  const fullscreenOpenerRef = useRef<HTMLElement | null>(null);
+  useEffect(() => {
+    if (!fullscreen) return;
+    const active = document.activeElement;
+    fullscreenOpenerRef.current =
+      active instanceof HTMLElement && active !== document.body ? active : null;
+    return () => {
+      const opener = fullscreenOpenerRef.current;
+      fullscreenOpenerRef.current = null;
+      // This cleanup still runs with the overlay mounted, so wait for the closed
+      // render before moving focus. If the opener is gone (a track change can
+      // remount the bar) fall back to the artwork button, which opens the
+      // player from every layout. Safari never focuses a clicked button, so that
+      // path needs the fallback too.
+      window.setTimeout(() => {
+        const fallback = Array.from(
+          document.querySelectorAll<HTMLElement>("[data-fullscreen-trigger]"),
+        ).find((el) => el.offsetParent !== null);
+        const target = opener?.isConnected ? opener : fallback;
+        target?.focus({ preventScroll: true });
+      }, 0);
+    };
+  }, [fullscreen]);
   /** Mirror of videoReady for the retry loop (state updates are async). */
   const videoReadyRef = useRef(false);
   /** Latest playback position, read inside the async retry loop. */
@@ -937,7 +963,7 @@ export function FullscreenPlayer() {
                   className={`perf-wallpaper-blur size-full scale-110 object-cover ${wallpaperBlur ? "blur-3xl" : ""}`}
                 />
               )}
-              <div className="absolute inset-0 bg-[#09090b]/45" />
+              <div className="fs-wallpaper-scrim absolute inset-0 bg-[#09090b]/45" />
               <div className="absolute inset-0 bg-gradient-to-b from-[#090a0f]/20 via-transparent to-[#090a0f]/70" />
             </div>
           )}
@@ -1003,7 +1029,7 @@ export function FullscreenPlayer() {
               type="button"
               aria-label="Exit full-screen player"
               onClick={() => setFullscreen(false)}
-              className="flex shrink-0 items-center gap-1.5 rounded-full px-3 py-2 text-sm font-medium text-muted-foreground transition-colors hover:bg-white/[0.06] hover:text-foreground"
+              className="glass-subtle glass-pill flex shrink-0 items-center gap-1.5 rounded-full px-3 py-2 text-sm font-medium text-muted-foreground transition-colors hover:text-foreground"
             >
               <ChevronDown className="size-5" />
               <span className="hidden sm:inline">Minimize</span>
@@ -1033,7 +1059,7 @@ export function FullscreenPlayer() {
                     : "Add to liked songs"
                 }
                 onClick={() => toggleLike(current.id)}
-                className="rounded-full p-2 transition-ui [@media(hover:hover)]:hover:scale-110 sm:hidden"
+                className="glass-subtle glass-pill rounded-full p-2 transition-ui [@media(hover:hover)]:hover:scale-110 sm:hidden"
               >
                 <Heart
                   className={cn(
@@ -1054,7 +1080,7 @@ export function FullscreenPlayer() {
                 }
                 onClick={() => toggleLike(current.id)}
                 className={cn(
-                  "hidden rounded-full p-2.5 transition-ui [@media(hover:hover)]:hover:scale-110 sm:block",
+                  "glass-subtle glass-pill hidden rounded-full p-2.5 transition-ui [@media(hover:hover)]:hover:scale-110 sm:block",
                   liked[current.id]
                     ? "text-[rgb(var(--tint))]"
                     : "text-muted-foreground hover:text-foreground",
@@ -1070,7 +1096,7 @@ export function FullscreenPlayer() {
                 onClick={() => {
                   setQueueOpen(true);
                 }}
-                className="mpb-pill"
+                className="glass-subtle glass-pill mpb-pill"
               >
                 <ListMusic className="size-5" />
               </button>
@@ -1104,7 +1130,7 @@ export function FullscreenPlayer() {
                     else toast.error("Couldn't copy the link");
                   });
                 }}
-                className="mpb-pill"
+                className="glass-subtle glass-pill mpb-pill"
               >
                 <Share2 className="size-5" />
               </button>
@@ -1409,9 +1435,9 @@ export function FullscreenPlayer() {
                       rate !== 1 ? `Playback speed ${rate}×` : "Playback speed"
                     }
                     className={cn(
-                      "flex items-center gap-1.5 rounded-full border border-white/10 bg-white/[0.04] px-3 py-1.5 text-[11px] font-semibold tabular-nums transition-colors hover:bg-white/[0.08]",
+                      "glass-frosted glass-pill flex items-center gap-1.5 rounded-full px-3 py-1.5 text-[11px] font-semibold tabular-nums transition-colors",
                       rate !== 1
-                        ? "border-[rgb(var(--tint)_/_0.5)] text-[rgb(var(--tint))]"
+                        ? "glass-active text-[rgb(var(--tint))]"
                         : "text-muted-foreground",
                     )}
                   >
@@ -1450,9 +1476,9 @@ export function FullscreenPlayer() {
                         : "Audio effects"
                     }
                     className={cn(
-                      "flex items-center gap-1.5 rounded-full border border-white/10 bg-white/[0.04] px-3 py-1.5 text-[11px] font-semibold transition-colors hover:bg-white/[0.08]",
+                      "glass-frosted glass-pill flex items-center gap-1.5 rounded-full px-3 py-1.5 text-[11px] font-semibold transition-colors",
                       audioFilter !== "off"
-                        ? "border-[rgb(var(--tint)_/_0.5)] text-[rgb(var(--tint))]"
+                        ? "glass-active text-[rgb(var(--tint))]"
                         : "text-muted-foreground",
                     )}
                   >
@@ -1503,9 +1529,9 @@ export function FullscreenPlayer() {
                 aria-expanded={audioSettingsOpen}
                 onClick={() => setAudioSettingsOpen((v) => !v)}
                 className={cn(
-                  "flex items-center gap-1.5 rounded-full border border-white/10 bg-white/[0.04] px-2.5 py-1.5 text-[11px] font-semibold transition-colors hover:bg-white/[0.08] sm:px-3 sm:py-1 sm:tracking-wide sm:uppercase",
+                  "glass-frosted glass-pill flex items-center gap-1.5 rounded-full px-2.5 py-1.5 text-[11px] font-semibold transition-colors sm:px-3 sm:py-1 sm:tracking-wide sm:uppercase",
                   audioSettingsOpen
-                    ? "border-[rgb(var(--tint)_/_0.5)] text-[rgb(var(--tint))]"
+                    ? "glass-active text-[rgb(var(--tint))]"
                     : "text-muted-foreground",
                 )}
               >
@@ -1519,9 +1545,9 @@ export function FullscreenPlayer() {
                 title="Lyrics"
                 onClick={() => setLyricsOpen((v) => !v)}
                 className={cn(
-                  "flex items-center gap-1.5 rounded-full border border-white/10 bg-white/[0.04] px-2.5 py-1.5 text-[11px] font-semibold transition-colors hover:bg-white/[0.08] sm:px-3 sm:py-1 sm:tracking-wide sm:uppercase",
+                  "glass-frosted glass-pill flex items-center gap-1.5 rounded-full px-2.5 py-1.5 text-[11px] font-semibold transition-colors sm:px-3 sm:py-1 sm:tracking-wide sm:uppercase",
                   lyricsOpen
-                    ? "border-[rgb(var(--tint)_/_0.5)] text-[rgb(var(--tint))]"
+                    ? "glass-active text-[rgb(var(--tint))]"
                     : "text-muted-foreground",
                 )}
               >
@@ -1541,9 +1567,9 @@ export function FullscreenPlayer() {
                   title={videoVisible ? "Hide video" : "Show video"}
                   onClick={() => toggleVideoVisible()}
                   className={cn(
-                    "inline-flex items-center justify-center gap-1.5 rounded-full border border-white/10 bg-white/[0.04] px-2.5 py-1.5 text-[11px] font-semibold transition-colors hover:bg-white/[0.08] focus-visible:ring-2 focus-visible:ring-[rgb(var(--tint)_/_0.6)] focus-visible:outline-none sm:px-3 sm:py-1 sm:tracking-wide sm:uppercase",
+                    "glass-frosted glass-pill inline-flex items-center justify-center gap-1.5 rounded-full px-2.5 py-1.5 text-[11px] font-semibold transition-colors focus-visible:ring-2 focus-visible:ring-[rgb(var(--tint)_/_0.6)] focus-visible:outline-none sm:px-3 sm:py-1 sm:tracking-wide sm:uppercase",
                     videoVisible
-                      ? "border-[rgb(var(--tint)_/_0.5)] text-[rgb(var(--tint))]"
+                      ? "glass-active text-[rgb(var(--tint))]"
                       : "text-muted-foreground",
                   )}
                 >
@@ -1676,7 +1702,7 @@ function DownloadCurrentButton() {
           await refresh();
         })();
       }}
-      className="mpb-pill relative"
+      className="glass-subtle glass-pill mpb-pill relative"
     >
       <Download className="size-5" />
       {downloading && (

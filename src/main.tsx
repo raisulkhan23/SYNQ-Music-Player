@@ -32,6 +32,9 @@ import { isNativeShell } from "@/lib/nativeShell";
 import { isDesktopShell } from "@/lib/pwa";
 import { isFileProtocol, routerBasename } from "@/lib/publicAsset";
 import "./index.css";
+// The glass material scale reads the theme tokens above and must win over the
+// generic surface utilities, so it loads last.
+import "./glass.css";
 
 // SYNQ defaults to dark; restore the user's theme mode before first paint.
 document.documentElement.classList.add("dark");

@@ -3507,6 +3507,8 @@
   backdrop-filter: blur(30px) saturate(160%);
   overflow: hidden;
   animation: melo-mini-in 200ms var(--m-ease);
+  /* Anywhere without its own control opens the maximized player. */
+  cursor: pointer;
 }
 
 .melo-mini[data-lyrics="on"] {
@@ -3639,13 +3641,18 @@
 .melo-mini-transport {
   display: flex;
   align-items: center;
-  gap: 4px;
+  gap: 2px;
   justify-self: end;
 }
 
+.melo-mini button,
+.melo-mini input {
+  cursor: pointer;
+}
+
 .melo-mini-control {
-  width: 32px;
-  height: 32px;
+  width: 26px;
+  height: 26px;
   display: grid;
   place-items: center;
   border-radius: 999px;
@@ -3671,8 +3678,8 @@
 }
 
 .melo-app .melo-mini-play {
-  width: 40px;
-  height: 40px;
+  width: 32px;
+  height: 32px;
   display: grid;
   place-items: center;
   border-radius: 999px;

@@ -119,7 +119,7 @@ function QueueReorderRow({
       /* melo lifts the row under the pointer (scale 1.02) so it reads as the
          one being carried, not the list reflowing underneath it. */
       whileDrag={{ scale: 1.02, zIndex: 30 }}
-      className="group relative flex items-center gap-2 rounded-lg px-1 py-1.5 transition-colors hover:bg-white/[0.05]"
+      className="group relative flex items-center gap-1.5 rounded-lg px-1 py-1.5 transition-colors hover:bg-white/[0.05] sm:gap-2"
     >
       <button
         type="button"
@@ -133,7 +133,10 @@ function QueueReorderRow({
           controls.start(event);
         }}
         onClick={(event) => event.stopPropagation()}
-        className="flex size-6 shrink-0 touch-none cursor-grab items-center justify-center rounded text-muted-foreground/50 active:cursor-grabbing hover:text-muted-foreground"
+        // The grip is a pointer affordance; below sm the move buttons are the
+        // reorder path (drag is unreliable on touch), and its 32px is better
+        // spent on the title.
+        className="hidden size-6 shrink-0 touch-none cursor-grab items-center justify-center rounded text-muted-foreground/50 active:cursor-grabbing hover:text-muted-foreground sm:flex"
       >
         <GripVertical className="size-4" />
       </button>
@@ -162,7 +165,11 @@ function QueueReorderRow({
           one tap and are keyboard reachable. Grouped into one pill with a
           divider so they read as a single control rather than two loose
           chevrons squashed against the remove button. */}
-      <span className="flex shrink-0 flex-col divide-y divide-white/[0.08] overflow-hidden rounded-md border border-white/10 bg-white/[0.03]">
+      {/* Phones show the three controls in a row at a 44px pitch, so each
+          gets a full invisible 44px target (`.tap-target`) without touching
+          the next; the row is already taller than that. From sm up the
+          pointer is precise enough for the original stacked pill. */}
+      <span className="flex shrink-0 flex-row items-center gap-4 sm:flex-col sm:gap-0 sm:divide-y sm:divide-white/[0.08] sm:overflow-hidden sm:rounded-md sm:border sm:border-white/10 sm:bg-white/[0.03]">
         <button
           type="button"
           aria-label={`Move ${track.title} up`}
@@ -172,7 +179,7 @@ function QueueReorderRow({
             event.stopPropagation();
             onMove(rowIndex, rowIndex - 1);
           }}
-          className="flex size-7 touch-manipulation items-center justify-center text-muted-foreground/70 transition-colors hover:bg-white/10 hover:text-foreground active:bg-white/15 disabled:pointer-events-none disabled:opacity-25"
+          className="tap-target flex size-7 touch-manipulation items-center justify-center text-muted-foreground/70 transition-colors hover:bg-white/10 hover:text-foreground active:bg-white/15 disabled:pointer-events-none disabled:opacity-25"
         >
           <ChevronUp className="size-4" />
         </button>
@@ -185,7 +192,7 @@ function QueueReorderRow({
             event.stopPropagation();
             onMove(rowIndex, rowIndex + 1);
           }}
-          className="flex size-7 touch-manipulation items-center justify-center text-muted-foreground/70 transition-colors hover:bg-white/10 hover:text-foreground active:bg-white/15 disabled:pointer-events-none disabled:opacity-25"
+          className="tap-target flex size-7 touch-manipulation items-center justify-center text-muted-foreground/70 transition-colors hover:bg-white/10 hover:text-foreground active:bg-white/15 disabled:pointer-events-none disabled:opacity-25"
         >
           <ChevronDown className="size-4" />
         </button>
@@ -202,7 +209,7 @@ function QueueReorderRow({
             },
           });
         }}
-        className="shrink-0 rounded-full p-1.5 text-muted-foreground/60 transition-colors hover:bg-white/10 hover:text-foreground"
+        className="tap-target ml-[11px] shrink-0 rounded-full p-1.5 text-muted-foreground/60 transition-colors hover:bg-white/10 hover:text-foreground sm:ml-0"
       >
         <X className="size-3.5" />
       </button>
@@ -366,9 +373,9 @@ export function QueuePanel() {
         /* The sheet is `fixed inset-y-0`, so on a notched phone the "Queue"
            header sat under the status bar and the bottom controls under the
            home indicator. */
-        className="w-full border-l border-white/[0.08] bg-[#0e0f15]/95 p-0 pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)] backdrop-blur-2xl sm:max-w-md"
+        className="glass-frosted w-full p-0 pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)] sm:max-w-md"
       >
-        <SheetHeader className="flex flex-row flex-wrap items-center justify-between gap-y-2 border-b border-white/[0.06] py-3 pr-12 pl-4 sm:py-4 sm:pl-5">
+        <SheetHeader className="flex flex-row flex-wrap items-center justify-between gap-y-2 border-b border-white/[0.06] py-3 pr-14 pl-4 sm:py-4 sm:pr-12 sm:pl-5">
           <SheetTitle className="flex items-center gap-2 font-display text-base">
             <ListMusic className="size-4 text-[rgb(var(--tint))]" />
             Queue
@@ -607,7 +614,7 @@ export function QueuePanel() {
                 values={upcomingKeys}
                 onReorder={handleReorder}
                 layoutScroll
-                className="max-h-[42vh] space-y-1 overflow-y-auto overscroll-contain pr-1"
+                className="max-h-[42vh] space-y-1 overflow-y-auto overscroll-contain pr-2"
               >
                 {upcoming.map((track, rowIndex) => (
                   <QueueReorderRow

@@ -89,6 +89,9 @@ export function MeloMiniPlayer({
 
   const lyricsRef = useRef<HTMLDivElement>(null);
   const activeLineRef = useRef<HTMLButtonElement>(null);
+  // Where the last press started. A press that moved is a drag (text
+  // selection or scrolling the lyric list), not a request to expand.
+  const pressRef = useRef<{ x: number; y: number } | null>(null);
 
   // Melo centres the active mini lyric line on every change:
   // `targetY = activeEl.offsetTop - container.clientHeight / 2 + activeEl.clientHeight / 2`.
@@ -115,6 +118,21 @@ export function MeloMiniPlayer({
       role="region"
       aria-label="Mini player"
       data-lyrics={lyricsOn ? "on" : undefined}
+      onPointerDown={(e) => {
+        pressRef.current = { x: e.clientX, y: e.clientY };
+      }}
+      onClick={(e) => {
+        const press = pressRef.current;
+        pressRef.current = null;
+        if (press && Math.hypot(e.clientX - press.x, e.clientY - press.y) > 6) {
+          return;
+        }
+        // Controls keep their own job; everything else is the card's empty
+        // space and opens the maximized player.
+        const target = e.target as Element | null;
+        if (target?.closest("button, input, a, select, textarea")) return;
+        onExpand();
+      }}
       onKeyDown={(e) => {
         // The card floats over the shell, so Escape dismisses it the way the
         // shell's own overlays dismiss — but only while focus is inside it.
@@ -236,7 +254,7 @@ export function MeloMiniPlayer({
               disabled={!track}
               onClick={prev}
             >
-              <SkipBack size={16} />
+              <SkipBack size={14} />
             </button>
             <button
               type="button"
@@ -252,9 +270,9 @@ export function MeloMiniPlayer({
               {starting ? (
                 <span className="melo-spinner" aria-hidden="true" />
               ) : isPlaying ? (
-                <Pause size={18} />
+                <Pause size={16} />
               ) : (
-                <Play size={18} />
+                <Play size={16} />
               )}
             </button>
             <button
@@ -265,7 +283,7 @@ export function MeloMiniPlayer({
               disabled={!track}
               onClick={next}
             >
-              <SkipForward size={16} />
+              <SkipForward size={14} />
             </button>
           </div>
         </div>

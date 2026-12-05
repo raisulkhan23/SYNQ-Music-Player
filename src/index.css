@@ -2045,3 +2045,24 @@ html.perf-lite .hero-video {
     display: none;
   }
 }
+
+/* A 44x44 pointer target for controls that stay visually smaller than that.
+   The ::after is invisible and absolutely positioned, so the control's box,
+   the bar's height and every neighbour keep their exact layout. */
+.tap-target {
+  position: relative;
+}
+
+.tap-target::after {
+  content: "";
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: max(100%, 44px);
+  height: max(100%, 44px);
+  transform: translate(-50%, -50%);
+}
+
+/* The top bar is one row at every width now, so the old below-lg split of its
+   44px targets (upper half for search, lower half for sources) no longer
+   applies: every target centres on its own control. */

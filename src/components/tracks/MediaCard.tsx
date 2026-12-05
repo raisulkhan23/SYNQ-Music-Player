@@ -170,8 +170,11 @@ export function MediaCard({
                 )}
               </button>
             ) : null}
+            {/* Solid, not blurred: a 20px chip gets no visible benefit from its
+                own backdrop read-back, and a shelf of cards was paying for
+                dozens of them. */}
             {item.duration > 0 && variant === "song" ? (
-              <span className="pointer-events-none absolute top-2 left-2 rounded-md bg-black/55 px-1.5 py-0.5 text-[10px] font-semibold text-white/90 backdrop-blur-sm">
+              <span className="pointer-events-none absolute top-2 left-2 rounded-md bg-black/70 px-1.5 py-0.5 text-[10px] font-semibold text-white/90">
                 {Math.floor(item.duration / 60)}:
                 {String(item.duration % 60).padStart(2, "0")}
               </span>
@@ -220,7 +223,7 @@ export function MediaCard({
         >
           <TrackActionsMenu
             item={item}
-            triggerClassName="flex size-8 items-center justify-center rounded-full bg-black/55 text-white/85 backdrop-blur-sm transition-colors hover:bg-black/75 hover:text-white"
+            triggerClassName="flex size-8 items-center justify-center rounded-full bg-black/70 text-white/85 transition-colors hover:bg-black/80 hover:text-white"
             extraItems={menuItems}
           />
         </div>

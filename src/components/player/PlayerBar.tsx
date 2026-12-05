@@ -716,6 +716,7 @@ export function PlayerBar({ compact = false }: { compact?: boolean }) {
               type="button"
               aria-label="Open full-screen player"
               onClick={() => setFullscreen(true)}
+              data-fullscreen-trigger
               className="melo-bar-art relative touch-manipulation"
             >
               <img src={currentCover} alt="" />
@@ -761,6 +762,7 @@ export function PlayerBar({ compact = false }: { compact?: boolean }) {
               aria-label="Open full-screen player"
               title="Full screen"
               onClick={() => setFullscreen(true)}
+              data-fullscreen-trigger
               className="ml-auto grid size-11 shrink-0 place-items-center rounded-full text-muted-foreground transition-colors hover:text-foreground md:hidden"
             >
               <Maximize2 className="size-4" />
@@ -820,6 +822,7 @@ export function PlayerBar({ compact = false }: { compact?: boolean }) {
               aria-label="Open full-screen player"
               title="Full screen"
               onClick={() => setFullscreen(true)}
+              data-fullscreen-trigger
               className="mpb-pill"
             >
               <Maximize2 className="size-[18px]" />
