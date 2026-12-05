@@ -56,6 +56,7 @@ jobs:
           gradle-version: '8.14.3'
       - uses: android-actions/setup-android@v3
         with:
+          acceptAndroidSdkLicenses: true
           packages: 'platform-tools platforms;android-36 build-tools;36.0.0'
       - run: npm ci
       # Optional signed release build. If the keystore secrets are present we
