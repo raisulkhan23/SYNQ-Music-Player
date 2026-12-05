@@ -52,6 +52,8 @@ export const SYNCED_PREF_KEYS = [
   "visualizerEnabled",
   "performanceMode",
   "cardTransparency",
+  "glassBlur",
+  "brightWallpaperAdapt",
   "sidebarCollapsed",
   "hideSidebarEmail",
   "introTrim",

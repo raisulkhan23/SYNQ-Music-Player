@@ -888,11 +888,13 @@ describe("the What's New section tells the truth", () => {
     expect(landing).toMatch(/Melo, rebuilt/);
     expect(landing).toMatch(/Plays on when the screen goes dark/);
     expect(landing).toMatch(/Downloads that are actually downloadable/);
+    expect(landing).toMatch(/Glass you can tune/);
+    expect(landing).toMatch(/Glass that reads the room/);
     const cards = landing.slice(
       landing.indexOf("const whatsNewCards = ["),
       landing.indexOf("const fadeUp = {"),
     );
-    expect(cards.match(/\n    icon: /g) ?? []).toHaveLength(9);
+    expect(cards.match(/\n    icon: /g) ?? []).toHaveLength(11);
   });
 
   test("it sells features, not bug fixes", () => {

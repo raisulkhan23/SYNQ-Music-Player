@@ -3,14 +3,13 @@ import {
   DEFAULT_GLASS_BLUR,
   MAX_GLASS_BLUR,
   MIN_GLASS_BLUR,
-  applyGlassBlur,
-  readGlassBlur,
 } from "@/lib/glassBlur";
-import { useState } from "react";
+import { usePlayerStore } from "@/store/player";
 import { Blend } from "lucide-react";
 
 export function GlassBlurSection() {
-  const [value, setValue] = useState(() => readGlassBlur());
+  const glassBlur = usePlayerStore((s) => s.glassBlur);
+  const setGlassBlur = usePlayerStore((s) => s.setGlassBlur);
 
   return (
     <div className="rounded-xl border border-white/[0.07] bg-white/[0.03] px-3 py-2.5">
@@ -23,21 +22,17 @@ export function GlassBlurSection() {
         </div>
         <div className="flex shrink-0 items-center gap-1.5">
           <span className="text-xs tabular-nums text-muted-foreground">
-            {value}%
+            {glassBlur}%
           </span>
           <Blend className="size-4 text-[rgb(var(--tint))]" />
         </div>
       </div>
       <Slider
-        value={[value]}
+        value={[glassBlur]}
         min={MIN_GLASS_BLUR}
         max={MAX_GLASS_BLUR}
         step={5}
-        onValueChange={([v]) => {
-          const next = applyGlassBlur(v ?? DEFAULT_GLASS_BLUR);
-          setValue(next);
-          localStorage.setItem("ss.glassBlur", String(next));
-        }}
+        onValueChange={([v]) => setGlassBlur(v ?? DEFAULT_GLASS_BLUR)}
         className="mt-2"
         aria-label="Glass blur intensity"
       />

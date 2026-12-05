@@ -131,6 +131,26 @@ const whatsNewCards = [
       "Report what is genuinely offline, and say plainly when a provider only licenses streaming",
     ],
   },
+  {
+    icon: Sparkles,
+    title: "Glass you can tune",
+    body: "Every frosted surface, one slider.",
+    points: [
+      "Settings → Appearance scales the blur on every glass panel",
+      "Sharp to soft, applied live without a reload",
+      "The setting comes back on the next launch and on your other devices",
+    ],
+  },
+  {
+    icon: Layers3,
+    title: "Glass that reads the room",
+    body: "Bright wallpapers get denser glass, automatically.",
+    points: [
+      "The wallpaper is sampled once, not per frame",
+      "Muted copy stays legible over a bright photo",
+      "A toggle in Settings leaves the photo untouched when you prefer it",
+    ],
+  },
 ] as const;
 
 const fadeUp = {
@@ -742,11 +762,11 @@ export default function Landing() {
           </h2>
           <p className="mt-4 text-base leading-7 text-muted-foreground">
             A playbar that holds its shape, one audio editor for every sound
-            control, search that finds the song you actually meant, and lookups
-            that come back fast.
+            control, glass that adapts to the photo behind it, search that
+            finds the song you actually meant, and lookups that come back fast.
           </p>
           <p className="mt-2 text-sm leading-6 text-muted-foreground/80">
-            Nine things that changed how SYNQ feels day to day.
+            Eleven things that changed how SYNQ feels day to day.
           </p>
         </motion.div>
         <div className="mt-12 flex flex-col gap-2.5">
@@ -847,7 +867,7 @@ export default function Landing() {
             </span>
           </a>
           <a
-            href={publicAsset("installers/synq-android.apk")}
+            href={publicAsset("installers/synq-android-1.0.3.apk")}
             target="_blank"
             rel="noopener noreferrer"
             className="group flex flex-col gap-4 rounded-2xl border border-white/[0.07] bg-white/[0.03] p-6 transition-ui hover:-translate-y-1 hover:border-brand/30 hover:bg-white/[0.05]"
