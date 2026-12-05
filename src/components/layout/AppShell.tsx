@@ -207,20 +207,9 @@ export function AppShell() {
   const [wallpaperEnabled, setWallpaperEnabled] = useState(
     () => localStorage.getItem("ss.wallpaperEnabled") !== "0",
   );
-  const [brightWallpaperAdapt, setBrightWallpaperAdapt] = useState(
-    () => localStorage.getItem("ss.brightWallpaperAdapt") !== "0",
+  const brightWallpaperAdapt = usePlayerStore(
+    (s) => s.brightWallpaperAdapt,
   );
-  useEffect(() => {
-    const handler = (event: Event) => {
-      const next =
-        (event as CustomEvent<boolean>).detail ??
-        localStorage.getItem("ss.brightWallpaperAdapt") !== "0";
-      setBrightWallpaperAdapt(next);
-    };
-    window.addEventListener("ss:bright-wallpaper-adapt-change", handler);
-    return () =>
-      window.removeEventListener("ss:bright-wallpaper-adapt-change", handler);
-  }, []);
   const [wallpaperBlurAmount, setWallpaperBlurAmount] = useState(() => {
     const storedAmount = Number(localStorage.getItem("ss.wallpaperBlurAmount"));
     if (Number.isFinite(storedAmount) && storedAmount > 0) {

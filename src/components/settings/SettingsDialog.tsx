@@ -33,7 +33,7 @@ import {
   MIN_TEXT_OPACITY,
 } from "@/lib/interfacePrefs";
 import { DEFAULT_CARD_TRANSPARENCY } from "@/lib/cardTransparency";
-import { applyGlassBlur, DEFAULT_GLASS_BLUR } from "@/lib/glassBlur";
+import { DEFAULT_GLASS_BLUR } from "@/lib/glassBlur";
 import { publicAsset } from "@/lib/publicAsset";
 import { PresetSelector } from "@/components/settings/PresetSelector";
 import { WallpaperStudio } from "@/components/settings/WallpaperStudio";
@@ -300,8 +300,11 @@ export function SettingsDialog({
   const [settingsDepth, setSettingsDepth] = useState(
     () => localStorage.getItem("ss.settingsDepth") !== "0",
   );
-  const [brightWallpaperAdapt, setBrightWallpaperAdapt] = useState(
-    () => localStorage.getItem("ss.brightWallpaperAdapt") !== "0",
+  const brightWallpaperAdapt = usePlayerStore(
+    (s) => s.brightWallpaperAdapt,
+  );
+  const setBrightWallpaperAdapt = usePlayerStore(
+    (s) => s.setBrightWallpaperAdapt,
   );
   const [focusLayout, setFocusLayout] = useState<FocusLayout>(() => {
     const saved = localStorage.getItem("ss.focusLayout");
@@ -729,13 +732,8 @@ export function SettingsDialog({
     ) {
       usePlayerStore.getState().setCardTransparency(DEFAULT_CARD_TRANSPARENCY);
     }
-    applyGlassBlur(DEFAULT_GLASS_BLUR);
-    localStorage.setItem("ss.glassBlur", String(DEFAULT_GLASS_BLUR));
+    usePlayerStore.getState().setGlassBlur(DEFAULT_GLASS_BLUR);
     setBrightWallpaperAdapt(true);
-    localStorage.setItem("ss.brightWallpaperAdapt", "1");
-    window.dispatchEvent(
-      new CustomEvent("ss:bright-wallpaper-adapt-change", { detail: true }),
-    );
     if (!ambientGlow) toggleAmbientGlow();
     if (!pointerEffects) togglePointerEffects();
     if (!visualizerEnabled) toggleVisualizer();
@@ -2432,15 +2430,6 @@ export function SettingsDialog({
             onToggle={() => {
               const next = !brightWallpaperAdapt;
               setBrightWallpaperAdapt(next);
-              localStorage.setItem(
-                "ss.brightWallpaperAdapt",
-                next ? "1" : "0",
-              );
-              window.dispatchEvent(
-                new CustomEvent("ss:bright-wallpaper-adapt-change", {
-                  detail: next,
-                }),
-              );
               toast(
                 next
                   ? "Bright-wallpaper adaptation on"
