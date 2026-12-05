@@ -1,8 +1,16 @@
 import { useAction } from "convex/react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { usePlayerStore } from "@/store/player";
+import {
+  cacheLyrics,
+  readCachedLyrics,
+  type CachedWordLine,
+} from "@/lib/lyricsCache";
 import { api } from "@/convex/_generated/api";
 import type { WordLyricLine } from "@/lib/yrcParse";
+import { applyLineOffsets, lyricClock, useLyricSync } from "@/lib/lyricSync";
+import { centreActiveLine } from "@/lib/scrollWithin";
+import { useLyricOverrides } from "@/lib/meloLyricsOverride";
 
 /** One line of lyrics. `blank` marks a section break, not a word. */
 export interface TrackLyricLine {
@@ -32,6 +40,12 @@ export interface UseTrackLyrics {
   wordLines: WordLyricLine[] | null;
   /** Attach to the scrolling panel so the active line can follow along. */
   containerRef: React.RefObject<HTMLDivElement | null>;
+  /**
+   * Playback time for lyric rendering, already shifted by the global lyric
+   * offset. Word fill must use this (not the raw store time) so the karaoke
+   * layer and the highlight agree about where the song is.
+   */
+  time: number;
 }
 
 /**
@@ -42,7 +56,7 @@ export interface UseTrackLyrics {
  * providers key on the song name, and "Song Name (Official Video)" misses
  * where "Song Name" hits.
  */
-function cleanLyricsQuery(raw: string | null | undefined): string {
+export function cleanLyricsQuery(raw: string | null | undefined): string {
   return (raw ?? "")
     .replace(/\s*[-–]\s*(Topic|VEVO|Official)\s*$/i, "")
     .replace(
@@ -89,8 +103,20 @@ export function useTrackLyrics(
 ): UseTrackLyrics {
   const current = usePlayerStore((s) => s.current);
   const currentTime = usePlayerStore((s) => s.currentTime);
+  // Which pipeline the listener chose. "lrclib" means NetEase is never
+  // contacted; "netease" fetches word timings even before the panel opens.
+  const lyricsSource = usePlayerStore((s) => s.lyricsSource);
   const fetchLyrics = useAction(api.lyrics.fetchLyrics);
   const fetchWordLyrics = useAction(api.wordLyrics.fetchWordLyrics);
+  const offsetMs = useLyricSync((s) => s.offsetMs);
+  const lineOffsets = useLyricSync((s) =>
+    current ? s.lineOffsets[current.id] : undefined,
+  );
+  // A track with a custom or tap-synced lyric set uses it instead of whatever
+  // the providers returned — see `meloLyricsOverride`.
+  const override = useLyricOverrides((s) =>
+    current ? s.byTrack[current.id] : undefined,
+  );
 
   const [lines, setLines] = useState<TrackLyricLine[] | null>(null);
   const [synced, setSynced] = useState(true);
@@ -124,29 +150,76 @@ export function useTrackLyrics(
     setLoading(true);
   }, [enabled, key]);
 
-  // Word lyrics reset when the track changes, whatever the panel is doing.
+  // Word lyrics are per-track AND per-source, so one effect owns both resets.
+  //
+  // It also has to clear `wordTriedRef`: that marker means "this track's
+  // NetEase lookup already ran". Switching to LRCLIB cleared the lines but left
+  // the marker behind, so switching back to Automatic for the same song found
+  // `wordTriedRef === key`, skipped the fetch, and left karaoke off until the
+  // next track.
   useEffect(() => {
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- reset when a new track loads
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- track or source changed
     setWordLines(null);
-  }, [key]);
+    wordTriedRef.current = "";
+  }, [key, lyricsSource]);
 
   useEffect(() => {
     if (!enabled || !current) return;
+    const trackId = current.id;
     let cancelled = false;
+
+    // Offline (or no network): never hit Convex; serve whatever we cached for
+    // this track, which exists for downloaded tracks and for anything played
+    // online before. A miss leaves the lines null and stops loading.
+    if (typeof navigator !== "undefined" && navigator.onLine === false) {
+      void readCachedLyrics(trackId).then((cached) => {
+        if (cancelled) return;
+        if (cached) {
+          setLines(cached.lines as TrackLyricLine[] | null);
+          setSynced(cached.synced);
+          if (cached.wordLines) {
+            setWordLines(cached.wordLines as unknown as WordLyricLine[]);
+          }
+        } else {
+          setLines(null);
+        }
+        setLoading(false);
+      });
+      return () => {
+        cancelled = true;
+      };
+    }
+
     fetchLyrics({
       title: cleanLyricsQuery(current.title),
       artist: cleanLyricsQuery(current.artistName),
       album: current.albumName ? cleanLyricsQuery(current.albumName) : undefined,
       duration: current.duration,
     })
-      .then((res) => {
+      .then(async (res) => {
         if (cancelled) return;
         // A cached miss comes back empty rather than null.
-        setLines(res && res.lines.length > 0 ? res.lines : null);
-        setSynced(res?.synced ?? true);
+        const newLines = res && res.lines.length > 0 ? res.lines : null;
+        const newSynced = res?.synced ?? true;
+        setLines(newLines);
+        setSynced(newSynced);
+        // Only our half of the record. The cache merges it atomically, so the
+        // word-lyrics effect writing at the same time cannot be wiped out.
+        await cacheLyrics(trackId, { lines: newLines, synced: newSynced });
       })
-      .catch(() => {
-        if (!cancelled) setLines(null);
+      .catch(async () => {
+        if (cancelled) return;
+        // Network dropped mid-request: fall back to the cache, if any.
+        const cached = await readCachedLyrics(trackId);
+        if (cached) {
+          setLines(cached.lines as TrackLyricLine[] | null);
+          setSynced(cached.synced);
+          if (cached.wordLines) {
+            setWordLines(cached.wordLines as unknown as WordLyricLine[]);
+          }
+        } else {
+          setLines(null);
+        }
       })
       .finally(() => {
         if (!cancelled) setLoading(false);
@@ -165,7 +238,12 @@ export function useTrackLyrics(
   // karaoke layer is the sole consumer). A null result is final for this
   // track — the per-line lyrics stay, karaoke simply never lights up.
   useEffect(() => {
-    if (!enabled || !panelOpen || !current) return;
+    if (!enabled || !current) return;
+    // LRCLIB-only: never contact NetEase.
+    if (lyricsSource === "lrclib") return;
+    // Otherwise the karaoke layer is only worth its request when it will be
+    // used — unless the listener explicitly asked NetEase to lead.
+    if (!panelOpen && lyricsSource !== "netease") return;
     if (wordLines !== null || wordTriedRef.current === key) return;
     wordTriedRef.current = key;
     let cancelled = false;
@@ -174,10 +252,14 @@ export function useTrackLyrics(
       artist: cleanLyricsQuery(current.artistName),
       duration: current.duration > 0 ? current.duration * 1000 : undefined,
     })
-      .then((res) => {
-        if (!cancelled && res?.words && res.words.length > 0) {
-          setWordLines(res.words);
-        }
+      .then(async (res) => {
+        if (cancelled || !res?.words || res.words.length === 0) return;
+        setWordLines(res.words);
+        // Only our half of the record; the cache merges it atomically so a
+        // concurrent line-lyrics write keeps its lines.
+        await cacheLyrics(current.id, {
+          wordLines: res.words as unknown as CachedWordLine[],
+        });
       })
       .catch(() => {
         /* per-line lyrics remain; karaoke stays off */
@@ -186,20 +268,50 @@ export function useTrackLyrics(
       cancelled = true;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [enabled, panelOpen, key, fetchWordLyrics]);
+  }, [enabled, panelOpen, key, lyricsSource, fetchWordLyrics]);
 
   // Word-timed lines REPLACE per-line lyrics when present: one consistent
   // line set for every consumer (the karaoke fill, the active-line search and
   // the prev/next stack all read the same rows).
+  //
+  // Per-line nudges are applied here, once, so every surface sees the same
+  // corrected timings and a mid-song correction shifts the highlight rather
+  // than only the row's label.
   const effectiveLines = useMemo<TrackLyricLine[] | null>(() => {
-    if (wordLines && wordLines.length > 0) {
-      return wordLines.map((line) => ({
-        t: line.t,
-        text: line.text,
-      }));
-    }
-    return lines;
-  }, [wordLines, lines]);
+    const base = override
+      ? override.lines
+      : wordLines && wordLines.length > 0
+        ? wordLines.map((line) => ({ t: line.t, text: line.text }))
+        : lines;
+    if (!base) return null;
+    return applyLineOffsets(base, lineOffsets);
+  }, [override, wordLines, lines, lineOffsets]);
+
+  // Word timings need the same per-line correction, or a nudged karaoke line
+  // would fill in the old place while the highlight moved.
+  const effectiveWordLines = useMemo<WordLyricLine[] | null>(() => {
+    // A custom set has no word timings, and mixing the two would show the
+    // provider's words over the listener's lines.
+    if (override) return null;
+    if (!wordLines || wordLines.length === 0) return null;
+    if (!lineOffsets || Object.keys(lineOffsets).length === 0) return wordLines;
+    return wordLines.map((line, index) => {
+      const shift = lineOffsets[index];
+      if (!shift) return line;
+      return {
+        ...line,
+        t: line.t + shift,
+        end: line.end + shift,
+        words: line.words.map((word) => ({
+          ...word,
+          t0: word.t0 + shift,
+          t1: word.t1 + shift,
+        })),
+      };
+    });
+  }, [override, wordLines, lineOffsets]);
+
+  const lyricTime = lyricClock(currentTime, offsetMs);
 
   const activeIndex = useMemo(() => {
     if (!effectiveLines) return -1;
@@ -208,11 +320,11 @@ export function useTrackLyrics(
       // A section break is not a lyric. Highlighting it would flash an empty
       // gap between two words.
       if (effectiveLines[i].blank) continue;
-      if (effectiveLines[i].t <= currentTime + 0.2) idx = i;
+      if (effectiveLines[i].t <= lyricTime + 0.2) idx = i;
       else break;
     }
     return idx;
-  }, [effectiveLines, currentTime]);
+  }, [effectiveLines, lyricTime]);
 
   const activeLine =
     activeIndex >= 0 && effectiveLines
@@ -250,31 +362,24 @@ export function useTrackLyrics(
       return;
     }
     if (!enabled || !synced) return;
-    const el = containerRef.current?.querySelector<HTMLElement>(
-      "[data-active='true']",
-    );
-    if (!el) return;
     const first = !hasCentredRef.current;
     hasCentredRef.current = true;
-    if (first) {
-      el.scrollIntoView({ block: "center", behavior: "auto" });
-      return;
-    }
-    const smooth =
-      typeof window === "undefined" ||
-      !window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    el.scrollIntoView({ block: "center", behavior: smooth ? "smooth" : "auto" });
+    // Only the lyrics box scrolls: `scrollIntoView` also moved every scrollable
+    // ancestor, which is what shifted the whole app (player bar included) when
+    // a new line became active.
+    centreActiveLine(containerRef.current, !first);
   }, [enabled, panelOpen, activeIndex, synced]);
 
   return {
     lines: effectiveLines,
-    synced,
-    loading,
+    synced: override ? override.synced : synced,
+    loading: override ? false : loading,
     activeIndex,
     activeLine,
     prevLine,
     nextLine,
-    wordLines: wordLines && wordLines.length > 0 ? wordLines : null,
+    wordLines: effectiveWordLines,
     containerRef,
+    time: lyricTime,
   };
 }

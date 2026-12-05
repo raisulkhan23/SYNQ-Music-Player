@@ -13,7 +13,7 @@ import { Link } from "react-router";
 
 import { formatTime } from "@/lib/format";
 import { useQuery } from "convex/react";
-import { BarChart3, Flame, Hourglass, Music2, Trophy } from "lucide-react";
+import { Flame, Hourglass, Music2, Trophy } from "lucide-react";
 
 // Recharts lives behind this page's lazy() route — it never loads until the
 // user opens Stats, keeping the initial bundle small.
@@ -28,15 +28,13 @@ function StatCard({
   value: string | number;
 }) {
   return (
-    <div className="rounded-2xl border border-white/[0.07] bg-white/[0.03] p-4">
-      <div className="flex items-center gap-2 text-muted-foreground">
-        <Icon className="size-4 text-[rgb(var(--tint))]" />
-        <p className="text-xs font-semibold tracking-widest uppercase">
-          {label}
-        </p>
-      </div>
-      <p className="mt-2 font-display text-2xl font-bold tracking-tight">
+    <div className="rounded-2xl border border-white/[0.07] p-4">
+      <p className="font-display text-[26px] leading-none font-semibold tracking-[-0.02em] tabular-nums">
         {value}
+      </p>
+      <p className="mt-2 flex items-center gap-1.5 text-xs text-muted-foreground">
+        <Icon className="size-3.5 shrink-0" />
+        {label}
       </p>
     </div>
   );
@@ -68,31 +66,30 @@ export default function Stats() {
     <div className="flex flex-col gap-8">
       <header className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h1 className="font-display text-2xl font-bold tracking-tight sm:text-3xl">
+          <h1 className="font-display text-[26px] leading-[1.08] font-semibold tracking-[-0.025em] sm:text-[32px]">
             Your listening stats
           </h1>
-          <p className="mt-1 text-sm text-muted-foreground">
+          <p className="mt-2 max-w-[58ch] text-sm leading-6 text-muted-foreground">
             Everything you've played through SYNQ, visualized.
           </p>
         </div>
         <Link
           to="/recap"
-          className="rounded-full border border-[rgb(var(--tint)_/_0.35)] bg-[rgb(var(--tint)_/_0.1)] px-4 py-2 text-sm font-semibold text-[rgb(var(--tint))] transition-colors hover:bg-[rgb(var(--tint)_/_0.18)]"
+          className="rounded-full border border-white/10 px-4 py-2 text-sm font-medium text-muted-foreground transition-colors hover:border-white/20 hover:text-foreground"
         >
           Open your Recap
         </Link>
       </header>
 
       {isEmpty ? (
-        <div className="flex flex-col items-center gap-3 rounded-3xl border border-dashed border-white/10 py-16 text-center">
-          <BarChart3 className="size-10 text-muted-foreground/40" />
+        <div className="flex flex-col items-center gap-3 rounded-3xl border border-white/[0.07] py-16 text-center">
           <p className="max-w-sm text-sm text-muted-foreground">
             Play some music and your stats will appear here — top tracks,
             listening streaks, monthly history and more.
           </p>
           <Link
             to="/home"
-            className="mt-1 rounded-full bg-[rgb(var(--tint))] px-5 py-2.5 text-sm font-semibold text-black"
+            className="mt-1 rounded-full bg-[rgb(var(--area))] px-5 py-2.5 text-sm font-semibold text-[rgb(var(--area-ink))]"
           >
             Start listening
           </Link>
@@ -132,9 +129,8 @@ export default function Stats() {
                 <XAxis
                   dataKey="label"
                   tick={{
-                    fill: "rgb(var(--tint))",
+                    fill: "rgba(255,255,255,0.4)",
                     fontSize: 10,
-                    opacity: 0.6,
                   }}
                   interval={4}
                   stroke="rgba(255,255,255,0.1)"
@@ -156,7 +152,7 @@ export default function Stats() {
                 <Line
                   type="monotone"
                   dataKey="plays"
-                  stroke="rgb(var(--tint))"
+                  stroke="rgb(var(--area))"
                   strokeWidth={2.5}
                   dot={false}
                   activeDot={{ r: 4 }}
@@ -196,7 +192,7 @@ export default function Stats() {
                 />
                 <Bar
                   dataKey="plays"
-                  fill="rgb(var(--tint))"
+                  fill="rgb(var(--area))"
                   radius={[6, 6, 0, 0]}
                   maxBarSize={36}
                 />
@@ -237,7 +233,7 @@ export default function Stats() {
                         {t.artistName}
                       </p>
                     </div>
-                    <span className="text-sm tabular-nums text-[rgb(var(--tint))]">
+                    <span className="text-sm tabular-nums text-[rgb(var(--area))]">
                       {t.playCount}×
                     </span>
                   </div>
@@ -284,7 +280,7 @@ export default function Stats() {
                   />
                   <Bar
                     dataKey="plays"
-                    fill="rgb(var(--tint))"
+                    fill="rgb(var(--area))"
                     radius={[4, 4, 0, 0]}
                   />
                 </BarChart>

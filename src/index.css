@@ -8,22 +8,22 @@
 @property --primary {
   syntax: "<color>";
   inherits: true;
-  initial-value: oklch(0.872 0.21 127);
+  initial-value: oklch(0.8 0.115 82);
 }
 @property --ring {
   syntax: "<color>";
   inherits: true;
-  initial-value: oklch(0.872 0.21 127 / 60%);
+  initial-value: oklch(0.8 0.115 82 / 55%);
 }
 @property --brand {
   syntax: "<color>";
   inherits: true;
-  initial-value: oklch(0.872 0.21 127);
+  initial-value: oklch(0.8 0.115 82);
 }
 @property --sidebar-primary {
   syntax: "<color>";
   inherits: true;
-  initial-value: oklch(0.872 0.21 127);
+  initial-value: oklch(0.8 0.115 82);
 }
 
 /* DO NOT CHANGE */
@@ -72,51 +72,111 @@
     "Space Grotesk", "Inter", ui-sans-serif, system-ui, sans-serif;
   /* Give shared UI controls a softer, more deliberate response than the
      Tailwind default while explicit duration utilities still win. */
-  --default-transition-duration: 240ms;
-  --default-transition-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+  --default-transition-duration: 200ms;
+  --default-transition-timing-function: var(--ease-out);
 }
 
 /* CHANGE VALUES FOR THEME */
 :root {
   --radius: 0.75rem;
-  --background: oklch(0.135 0.012 262);
-  --foreground: oklch(0.965 0.004 262);
-  --card: oklch(0.175 0.013 262);
-  --card-foreground: oklch(0.965 0.004 262);
-  --popover: oklch(0.19 0.014 262);
-  --popover-foreground: oklch(0.965 0.004 262);
-  --primary: oklch(0.872 0.21 127);
-  --primary-foreground: oklch(0.16 0.02 262);
-  --secondary: oklch(0.24 0.014 262);
-  --secondary-foreground: oklch(0.96 0.004 262);
-  --muted: oklch(0.22 0.012 262);
-  --muted-foreground: oklch(0.68 0.01 262);
-  --accent: oklch(0.25 0.014 262);
-  --accent-foreground: oklch(0.96 0.004 262);
+
+  /* Motion vocabulary — one set of curves and durations the whole app reads,
+     so no component invents its own. Entering/exiting UI uses `--ease-out`
+     (starts fast, so the first frame already moves); on-screen movement uses
+     `--ease-in-out`; sheets and drawers use `--ease-drawer`. Built-in CSS
+     easings are too weak to read as intentional. */
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
+  --ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
+  --duration-press: 120ms;
+  --duration-ui: 200ms;
+  --duration-panel: 280ms;
+  /* The reference desktop palette: near-black and charcoal, NEUTRAL grey
+     (no warm cast), hairline borders, and the SYNQ lime reserved for
+     selected states and important controls. Everything else stays quiet. */
+  --background: oklch(0.148 0 0);
+  --foreground: oklch(0.955 0 0);
+  --card: oklch(0.168 0.002 270);
+  --card-foreground: oklch(0.955 0 0);
+  --popover: oklch(0.185 0.003 270);
+  --popover-foreground: oklch(0.955 0 0);
+  /* SYNQ lime (#CBF48F) — selected states and primary controls only. It
+     carries the whole accent system, which is why it appears once here and
+     everywhere else reads it indirectly. */
+  --primary: oklch(0.91 0.125 118);
+  --primary-foreground: oklch(0.2 0.04 118);
+  --secondary: oklch(0.23 0.002 270);
+  --secondary-foreground: oklch(0.955 0 0);
+  --muted: oklch(0.215 0.002 270);
+  /* Alpha is a variable so Settings → Interface can dim SECONDARY text only:
+     titles keep full contrast while durations, counts and hints fade back. */
+  --muted-foreground: oklch(0.665 0.005 275 / var(--ui-text-alpha, 1));
+  --accent: oklch(0.24 0.003 270);
+  --accent-foreground: oklch(0.955 0 0);
   --destructive: oklch(0.7 0.19 22);
   --border: oklch(1 0 0 / 9%);
   --input: oklch(1 0 0 / 12%);
-  --ring: oklch(0.872 0.21 127 / 60%);
-  --chart-1: oklch(0.646 0.222 41.116);
-  --chart-2: oklch(0.6 0.118 184.704);
-  --chart-3: oklch(0.398 0.07 227.392);
-  --chart-4: oklch(0.828 0.189 84.429);
-  --chart-5: oklch(0.769 0.188 70.08);
-  --sidebar: oklch(0.155 0.012 262);
-  --sidebar-foreground: oklch(0.9 0.005 262);
-  --sidebar-primary: oklch(0.872 0.21 127);
-  --sidebar-primary-foreground: oklch(0.16 0.02 262);
-  --sidebar-accent: oklch(0.24 0.014 262);
-  --sidebar-accent-foreground: oklch(0.96 0.004 262);
+  --ring: oklch(0.91 0.125 118 / 55%);
+  /* A chart ramp, not a rainbow: lime → mint → teal → sand → dusty violet. */
+  --chart-1: oklch(0.91 0.125 118);
+  --chart-2: oklch(0.78 0.1 150);
+  --chart-3: oklch(0.72 0.08 190);
+  --chart-4: oklch(0.8 0.07 90);
+  --chart-5: oklch(0.66 0.07 300);
+  --sidebar: oklch(0.175 0.002 270);
+  --sidebar-foreground: oklch(0.94 0 0);
+  --sidebar-primary: oklch(0.91 0.125 118);
+  --sidebar-primary-foreground: oklch(0.2 0.04 118);
+  --sidebar-accent: oklch(0.24 0.003 270);
+  --sidebar-accent-foreground: oklch(0.955 0 0);
   --sidebar-border: oklch(1 0 0 / 8%);
-  --sidebar-ring: oklch(0.872 0.21 127 / 50%);
+  --sidebar-ring: oklch(0.91 0.125 118 / 50%);
 
-  /* SYNQ brand accent (the "signal lime") */
-  --brand: oklch(0.872 0.21 127);
-  --brand-foreground: oklch(0.16 0.02 262);
+  /* SYNQ brand accent (the lime) */
+  --brand: oklch(0.91 0.125 118);
+  --brand-foreground: oklch(0.2 0.04 118);
 
-  /* dynamic album-art tint (overridden by the player); default = brand lime */
+  /* ── Section accents ────────────────────────────────────────────────────
+     Every screen owns one accent, drawn from the same bright-at-400 family so
+     the app reads as one system rather than a colour wheel. The player's
+     `--tint` follows the album art and belongs to the transport; this is the
+     page's colour and is used for one thing only on that page: its primary
+     action, active state, or headline figure. `--area-ink` is the text colour
+     that sits on a solid fill of it. */
+  --area: 203 244 143;
+  --area-ink: 10 14 10;
+
+  /* dynamic album-art tint (overridden by the player); default = the lime */
   --tint: 203 244 143;
+  /* Solid fills keep the raw accent in every theme and mode; `--tint` is the
+     text and line role, which AppShell darkens on paper. */
+  --tint-fill: var(--tint);
+
+  /* ── Surface container scale (ported from the melo reference) ─────────────
+     melo builds its floating-panel composition from five elevation steps and
+     times its motion on one emphasized curve. Neutral charcoal to match the
+     reference desktop palette. Components should pick the step that matches
+     their nesting depth instead of inventing alpha whites. */
+  --surface-lowest: oklch(0.125 0 0);
+  --surface-low: oklch(0.163 0.002 270);
+  --surface-container: oklch(0.19 0.002 270);
+  --surface-high: oklch(0.225 0.003 270);
+  --surface-highest: oklch(0.26 0.003 270);
+  /* Corner of the big floating panels (content card, playbar). melo's 28px
+     corner is the signature of its desktop composition. */
+  --radius-panel: 1.75rem;
+  --radius-card: 1rem;
+  --radius-cover: 0.875rem;
+  /* M3 emphasized: the single curve melo times everything on. SYNQ's
+     --ease-out stays the default for enter/exit; this is for large surfaces
+     (panels, players, drawers) where the flatter start reads as calmer. */
+  --ease-emphasized: cubic-bezier(0.2, 0, 0, 1);
+  --duration-panel-m3: 350ms;
+  /* Hover responses land in ~70ms so rows and cards feel instant, then ease
+     out slower — melo's hover-in/out pair. */
+  --ease-hover-in: cubic-bezier(0.1, 0.9, 0.2, 1);
+  --duration-hover-in: 70ms;
+  --duration-hover-out: 100ms;
 
   /* Glass opacities, driven by the card transparency slider in
      Settings → Appearance (see src/lib/cardTransparency.ts). Higher = more
@@ -129,38 +189,41 @@
 /* AMOLED mode: true-black variant of dark (set alongside .dark) */
 html.amoled.dark {
   --background: oklch(0 0 0);
-  --card: oklch(0.09 0.005 262);
-  --popover: oklch(0.1 0.005 262);
-  --sidebar: oklch(0.06 0.004 262);
-  --secondary: oklch(0.17 0.01 262);
-  --accent: oklch(0.18 0.01 262);
-  --muted: oklch(0.15 0.008 262);
+  --card: oklch(0.095 0 0);
+  --popover: oklch(0.105 0 0);
+  --sidebar: oklch(0.07 0 0);
+  --secondary: oklch(0.18 0 0);
+  --accent: oklch(0.19 0 0);
+  --muted: oklch(0.16 0 0);
   --border: oklch(1 0 0 / 7%);
 }
 
 /* Light mode (opts out of the default dark class tokens) */
 html.light {
-  --background: oklch(0.975 0.004 106);
-  --foreground: oklch(0.18 0.02 262);
+  /* Warm paper rather than the blue-tinted white it used to be. */
+  --background: oklch(0.977 0.006 88);
+  --foreground: oklch(0.22 0.012 72);
   --card: oklch(1 0 0);
-  --card-foreground: oklch(0.18 0.02 262);
+  --card-foreground: oklch(0.22 0.012 72);
   --popover: oklch(1 0 0);
-  --popover-foreground: oklch(0.18 0.02 262);
-  --primary: oklch(0.55 0.2 130);
-  --primary-foreground: oklch(0.98 0.01 106);
-  --secondary: oklch(0.93 0.008 106);
-  --secondary-foreground: oklch(0.25 0.02 262);
-  --muted: oklch(0.94 0.006 106);
-  --muted-foreground: oklch(0.45 0.015 262);
-  --accent: oklch(0.92 0.01 106);
-  --accent-foreground: oklch(0.25 0.02 262);
-  --border: oklch(0.2 0.02 262 / 12%);
-  --input: oklch(0.2 0.02 262 / 15%);
-  --ring: oklch(0.55 0.2 130 / 50%);
-  --sidebar: oklch(0.965 0.005 106);
-  --sidebar-foreground: oklch(0.2 0.02 262);
-  --sidebar-border: oklch(0.2 0.02 262 / 8%);
-  --tint: 76 143 43;
+  --popover-foreground: oklch(0.22 0.012 72);
+  /* Bronze, the light-mode counterpart of the brass accent: same hue, dropped
+     in lightness so it holds contrast on paper. */
+  --primary: oklch(0.55 0.1 72);
+  --primary-foreground: oklch(0.985 0.01 88);
+  --secondary: oklch(0.94 0.007 85);
+  --secondary-foreground: oklch(0.28 0.012 72);
+  --muted: oklch(0.945 0.006 85);
+  --muted-foreground: oklch(0.46 0.012 72 / var(--ui-text-alpha, 1));
+  --accent: oklch(0.925 0.01 85);
+  --accent-foreground: oklch(0.25 0.012 72);
+  --border: oklch(0.25 0.02 72 / 12%);
+  --input: oklch(0.25 0.02 72 / 15%);
+  --ring: oklch(0.55 0.1 72 / 50%);
+  --sidebar: oklch(0.965 0.006 85);
+  --sidebar-foreground: oklch(0.22 0.012 72);
+  --sidebar-border: oklch(0.25 0.02 72 / 8%);
+  --tint: 149 103 37;
 }
 
 /* In light mode, panels built with white-on-dark assumptions flip. */
@@ -172,39 +235,41 @@ html.light img {
 }
 
 .dark {
-  --background: oklch(0.135 0.012 262);
-  --foreground: oklch(0.965 0.004 262);
-  --card: oklch(0.175 0.013 262);
-  --card-foreground: oklch(0.965 0.004 262);
-  --popover: oklch(0.19 0.014 262);
-  --popover-foreground: oklch(0.965 0.004 262);
-  --primary: oklch(0.872 0.21 127);
-  --primary-foreground: oklch(0.16 0.02 262);
-  --secondary: oklch(0.24 0.014 262);
-  --secondary-foreground: oklch(0.96 0.004 262);
-  --muted: oklch(0.22 0.012 262);
-  --muted-foreground: oklch(0.68 0.01 262);
-  --accent: oklch(0.25 0.014 262);
-  --accent-foreground: oklch(0.96 0.004 262);
+  --background: oklch(0.148 0 0);
+  --foreground: oklch(0.955 0 0);
+  --card: oklch(0.168 0.002 270);
+  --card-foreground: oklch(0.955 0 0);
+  --popover: oklch(0.185 0.003 270);
+  --popover-foreground: oklch(0.955 0 0);
+  --primary: oklch(0.91 0.125 118);
+  --primary-foreground: oklch(0.2 0.04 118);
+  --secondary: oklch(0.23 0.002 270);
+  --secondary-foreground: oklch(0.955 0 0);
+  --muted: oklch(0.215 0.002 270);
+  /* Alpha is a variable so Settings → Interface can dim SECONDARY text only:
+     titles keep full contrast while durations, counts and hints fade back. */
+  --muted-foreground: oklch(0.665 0.005 275 / var(--ui-text-alpha, 1));
+  --accent: oklch(0.24 0.003 270);
+  --accent-foreground: oklch(0.955 0 0);
   --destructive: oklch(0.7 0.19 22);
   --border: oklch(1 0 0 / 9%);
   --input: oklch(1 0 0 / 12%);
-  --ring: oklch(0.872 0.21 127 / 60%);
-  --chart-1: oklch(0.488 0.243 264.376);
-  --chart-2: oklch(0.696 0.17 162.48);
-  --chart-3: oklch(0.769 0.188 70.08);
-  --chart-4: oklch(0.627 0.265 303.9);
-  --chart-5: oklch(0.645 0.246 16.439);
-  --sidebar: oklch(0.155 0.012 262);
-  --sidebar-foreground: oklch(0.9 0.005 262);
-  --sidebar-primary: oklch(0.872 0.21 127);
-  --sidebar-primary-foreground: oklch(0.16 0.02 262);
-  --sidebar-accent: oklch(0.24 0.014 262);
-  --sidebar-accent-foreground: oklch(0.96 0.004 262);
+  --ring: oklch(0.91 0.125 118 / 55%);
+  --chart-1: oklch(0.91 0.125 118);
+  --chart-2: oklch(0.78 0.1 150);
+  --chart-3: oklch(0.72 0.08 190);
+  --chart-4: oklch(0.8 0.07 90);
+  --chart-5: oklch(0.66 0.07 300);
+  --sidebar: oklch(0.175 0.002 270);
+  --sidebar-foreground: oklch(0.94 0 0);
+  --sidebar-primary: oklch(0.91 0.125 118);
+  --sidebar-primary-foreground: oklch(0.2 0.04 118);
+  --sidebar-accent: oklch(0.24 0.003 270);
+  --sidebar-accent-foreground: oklch(0.955 0 0);
   --sidebar-border: oklch(1 0 0 / 8%);
-  --sidebar-ring: oklch(0.872 0.21 127 / 50%);
-  --brand: oklch(0.872 0.21 127);
-  --brand-foreground: oklch(0.16 0.02 262);
+  --sidebar-ring: oklch(0.91 0.125 118 / 50%);
+  --brand: oklch(0.91 0.125 118);
+  --brand-foreground: oklch(0.2 0.04 118);
   --tint: 203 244 143;
 }
 
@@ -215,14 +280,17 @@ html.light img {
    system, the sidebar ring, and the `--tint` the rest of the UI already
    reads. */
 html[data-scene="studio"] {
-  --primary: oklch(0.83 0.19 127);
-  --primary-foreground: oklch(0.16 0.02 262);
-  --ring: oklch(0.83 0.19 127 / 58%);
-  --chart-1: oklch(0.8 0.2 127);
-  --sidebar-primary: oklch(0.83 0.19 127);
-  --sidebar-ring: oklch(0.83 0.19 127 / 48%);
-  --brand: oklch(0.83 0.19 127);
-  --brand-foreground: oklch(0.16 0.02 262);
+  /* The DEFAULT scene = the reference desktop palette: neutral charcoal with
+     the SYNQ lime accent. Kept identical to the .dark base so "studio" is
+     the shipped look rather than a re-theme. */
+  --primary: oklch(0.91 0.125 118);
+  --primary-foreground: oklch(0.2 0.04 118);
+  --ring: oklch(0.91 0.125 118 / 55%);
+  --chart-1: oklch(0.91 0.125 118);
+  --sidebar-primary: oklch(0.91 0.125 118);
+  --sidebar-ring: oklch(0.91 0.125 118 / 48%);
+  --brand: oklch(0.91 0.125 118);
+  --brand-foreground: oklch(0.2 0.04 118);
   --tint: 203 244 143;
 }
 
@@ -550,6 +618,48 @@ html[data-scene="ocean"] {
   --tint: 55 185 205;
 }
 
+/* One accent per route, set from `data-area` on the app shell. These are
+   independent of the scene blocks above: a scene re-themes the transport, an
+   area re-themes the page it sits on, and neither overwrites the other. */
+html[data-area="home"] {
+  --area: 203 244 143;
+}
+html[data-area="discover"] {
+  --area: 167 139 250;
+}
+html[data-area="search"] {
+  --area: 96 165 250;
+}
+html[data-area="liked"] {
+  --area: 251 113 133;
+}
+html[data-area="albums"] {
+  --area: 125 211 252;
+}
+html[data-area="recent"] {
+  --area: 94 234 212;
+}
+html[data-area="playlists"] {
+  --area: 252 211 77;
+}
+html[data-area="stats"] {
+  --area: 251 146 60;
+}
+html[data-area="social"] {
+  --area: 244 114 182;
+}
+html[data-area="profile"] {
+  --area: 110 231 183;
+}
+html[data-area="settings"] {
+  --area: 148 163 184;
+}
+html[data-area="admin"] {
+  --area: 248 113 113;
+}
+
+/* Scene and artwork changes are a rare, system-level state change rather than
+   an interaction, so this is the one place a long cross-fade is justified. */
 html,
 .theme-surface,
 .bg-background,
@@ -558,13 +668,13 @@ html,
 .liquid-glass,
 .glass {
   transition:
-    --primary 700ms cubic-bezier(0.22, 1, 0.36, 1),
-    --ring 700ms cubic-bezier(0.22, 1, 0.36, 1),
-    --brand 700ms cubic-bezier(0.22, 1, 0.36, 1),
-    --sidebar-primary 700ms cubic-bezier(0.22, 1, 0.36, 1),
-    background-color 700ms cubic-bezier(0.22, 1, 0.36, 1),
+    --primary 700ms var(--ease-out),
+    --ring 700ms var(--ease-out),
+    --brand 700ms var(--ease-out),
+    --sidebar-primary 700ms var(--ease-out),
+    background-color 700ms var(--ease-out),
     border-color 500ms ease,
-    box-shadow 700ms cubic-bezier(0.22, 1, 0.36, 1);
+    box-shadow 700ms var(--ease-out);
 }
 
 .focus-session-bar {
@@ -605,14 +715,6 @@ html,
 .compact-shell main > div > section {
   margin-bottom: 1rem;
 }
-.compact-shell .mobile-player {
-  max-width: 42rem !important;
-}
-@media (min-width: 1024px) {
-  .compact-shell .mobile-player {
-    max-width: 46rem !important;
-  }
-}
 
 /* Work sessions trade visual breathing room for a denser, desktop-first
    listening canvas while keeping the sidebar, search, and queue reachable. */
@@ -630,16 +732,13 @@ html,
   padding-top: 0.375rem;
   padding-bottom: 0.375rem;
 }
-.focus-work .mobile-player {
-  max-width: 46rem !important;
-}
 
 .focus-sleep {
   --background: oklch(0.105 0.014 275);
   --card: oklch(0.14 0.016 275);
   --popover: oklch(0.15 0.016 275);
   --sidebar: oklch(0.12 0.014 275);
-  --muted-foreground: oklch(0.58 0.014 275);
+  --muted-foreground: oklch(0.58 0.014 275 / var(--ui-text-alpha, 1));
   background:
     radial-gradient(
       80% 65% at 50% 0%,
@@ -682,6 +781,30 @@ html.reduce-motion *::after {
   .glass {
     transition-duration: 0.01ms !important;
   }
+}
+
+/* One explicit transition set for interactive surfaces, replacing
+   `transition-all`.
+
+   Why the property list is not just `transform, opacity`: Tailwind v4 compiles
+   `-translate-y-*` / `scale-*` / `rotate-*` to the independent CSS properties
+   (`translate`, `scale`, `rotate`), not to `transform`. Transitioning only
+   `transform` would silently stop those hover lifts from animating at all, so
+   both spellings are listed.
+
+   Nothing layout-affecting (`width`, `height`, `margin`, `padding`, `top`,
+   `left`) belongs here: those force layout, paint and composite on every
+   frame instead of running on the compositor. */
+@utility ease-drawer {
+  transition-timing-function: var(--ease-drawer);
+}
+
+@utility transition-ui {
+  transition-property:
+    translate, scale, rotate, transform, opacity, background-color,
+    border-color, color, box-shadow, outline-color, filter;
+  transition-duration: var(--default-transition-duration);
+  transition-timing-function: var(--default-transition-timing-function);
 }
 
 @layer base {
@@ -936,12 +1059,14 @@ html.reduce-motion *::after {
       inset 0 1px 0 rgb(255 255 255 / 0.08),
       0 12px 30px rgb(0 0 0 / 0.18);
   }
-  .settings-jump-bar:hover {
-    border-color: rgb(var(--tint) / 0.28);
-    box-shadow:
-      inset 0 1px 0 rgb(255 255 255 / 0.1),
-      0 16px 38px rgb(0 0 0 / 0.22),
-      0 0 28px rgb(var(--tint) / 0.06);
+  @media (hover: hover) and (pointer: fine) {
+    .settings-jump-bar:hover {
+      border-color: rgb(var(--tint) / 0.28);
+      box-shadow:
+        inset 0 1px 0 rgb(255 255 255 / 0.1),
+        0 16px 38px rgb(0 0 0 / 0.22),
+        0 0 28px rgb(var(--tint) / 0.06);
+    }
   }
   /* Settings page: category tabs down the left, like the Freebuff desktop
      settings. Implemented as grid placement rather than by wrapping the
@@ -1156,43 +1281,6 @@ html.reduce-motion *::after {
   html.no-glass .liquid-glass::after {
     content: none !important;
   }
-  .aurora-orb {
-    background: radial-gradient(
-      circle,
-      rgb(var(--tint) / 0.13),
-      transparent 68%
-    );
-    filter: blur(58px);
-    opacity: 0.55;
-    will-change: transform;
-  }
-  .aurora-orb-one {
-    animation: aurora-drift-one 18s ease-in-out infinite alternate;
-  }
-  .aurora-orb-two {
-    background: radial-gradient(
-      circle,
-      rgb(120 160 255 / 0.1),
-      transparent 68%
-    );
-    animation: aurora-drift-two 22s ease-in-out infinite alternate;
-  }
-  @keyframes aurora-drift-one {
-    from {
-      transform: translate3d(-2%, -2%, 0) scale(0.92);
-    }
-    to {
-      transform: translate3d(14%, 10%, 0) scale(1.08);
-    }
-  }
-  @keyframes aurora-drift-two {
-    from {
-      transform: translate3d(4%, 8%, 0) scale(1.05);
-    }
-    to {
-      transform: translate3d(-12%, -6%, 0) scale(0.9);
-    }
-  }
 
   /* Smaller glass surfaces used for cards, navigation and profile surfaces. */
   .glass-card {
@@ -1228,16 +1316,20 @@ html.reduce-motion *::after {
     opacity: 0.75;
     transition: opacity 220ms ease;
   }
-  .glass-card:hover {
-    transform: translateY(-2px);
-    border-color: rgb(var(--tint) / 0.28);
-    box-shadow:
-      inset 0 1px 0 rgb(255 255 255 / 0.1),
-      0 16px 38px rgb(0 0 0 / 0.2),
-      0 0 28px rgb(var(--tint) / 0.06);
-  }
-  .glass-card:hover::before {
-    opacity: 1;
+  /* Hover is gated on a real pointer. A touch tap fires `:hover` and, with no
+     pointer to leave, the lift would stay stuck after the finger lifts. */
+  @media (hover: hover) and (pointer: fine) {
+    .glass-card:hover {
+      transform: translateY(-2px);
+      border-color: rgb(var(--tint) / 0.28);
+      box-shadow:
+        inset 0 1px 0 rgb(255 255 255 / 0.1),
+        0 16px 38px rgb(0 0 0 / 0.2),
+        0 0 28px rgb(var(--tint) / 0.06);
+    }
+    .glass-card:hover::before {
+      opacity: 1;
+    }
   }
 
   /* A quiet atmospheric grid keeps empty areas from feeling flat. */
@@ -1267,277 +1359,16 @@ html.reduce-motion *::after {
       0 18px 60px rgb(0 0 0 / 0.38),
       0 0 32px rgb(var(--tint) / 0.06);
   }
-  .dynamic-island:hover {
-    border-color: rgb(var(--tint) / 0.28);
-    box-shadow:
-      inset 0 1px 0 rgb(255 255 255 / 0.14),
-      0 22px 70px rgb(0 0 0 / 0.44),
-      0 0 38px rgb(var(--tint) / 0.1);
-  }
-
-  /* Touch adaptations: keep the same depth and tint language, but replace
-     hover/cursor treatment with persistent, touch-friendly surfaces. */
-  .mobile-topbar,
-  .mobile-bottom-nav {
-    box-shadow:
-      inset 0 1px 0 rgb(255 255 255 / 0.08),
-      0 10px 32px rgb(0 0 0 / 0.18),
-      0 0 28px rgb(var(--tint) / 0.045);
-  }
-  .mobile-bottom-nav {
-    background: linear-gradient(
-      180deg,
-      color-mix(in oklab, var(--card) 72%, transparent),
-      color-mix(in oklab, var(--background) 84%, transparent)
-    );
-  }
-  .mobile-player {
-    box-shadow:
-      inset 0 1px 0 rgb(255 255 255 / 0.1),
-      inset 0 -1px 0 rgb(255 255 255 / 0.04),
-      0 0 28px rgb(var(--tint) / 0.06);
-  }
-  .mobile-player-art {
-    box-shadow:
-      0 5px 16px rgb(0 0 0 / 0.3),
-      0 0 18px rgb(var(--tint) / 0.22);
-    animation: mobile-art-breathe 3.8s ease-in-out infinite;
-  }
-  @keyframes mobile-art-breathe {
-    0%,
-    100% {
+  @media (hover: hover) and (pointer: fine) {
+    .dynamic-island:hover {
+      border-color: rgb(var(--tint) / 0.28);
       box-shadow:
-        0 5px 16px rgb(0 0 0 / 0.3),
-        0 0 14px rgb(var(--tint) / 0.16);
-    }
-    50% {
-      box-shadow:
-        0 7px 20px rgb(0 0 0 / 0.34),
-        0 0 26px rgb(var(--tint) / 0.3);
+        inset 0 1px 0 rgb(255 255 255 / 0.14),
+        0 22px 70px rgb(0 0 0 / 0.44),
+        0 0 38px rgb(var(--tint) / 0.1);
     }
   }
 
-  /* Phone-only island details. The player remains in normal document flow,
-     so these effects can never cover the bottom navigation. */
-  .mobile-island-aura,
-  .mobile-live-cue,
-  .mobile-player-progress {
-    display: none;
-  }
-  @media (max-width: 639px) {
-    .mobile-player {
-      background:
-        radial-gradient(
-          90% 130% at 8% 0%,
-          rgb(var(--tint) / 0.13),
-          transparent 54%
-        ),
-        linear-gradient(145deg, rgb(255 255 255 / 0.075), transparent 42%),
-        color-mix(in oklab, var(--card) 76%, transparent);
-      box-shadow:
-        inset 0 1px 0 rgb(255 255 255 / 0.16),
-        inset 0 -1px 0 rgb(255 255 255 / 0.055),
-        0 14px 34px rgb(0 0 0 / 0.42),
-        0 5px 18px rgb(var(--tint) / 0.1);
-      animation: mobile-island-arrive 420ms cubic-bezier(0.22, 1, 0.36, 1) both;
-      -webkit-backdrop-filter: blur(22px) saturate(1.6);
-      backdrop-filter: blur(22px) saturate(1.6);
-    }
-    .mobile-player:active {
-      transform: scale(0.988);
-    }
-    .mobile-island-aura {
-      display: block;
-      background:
-        linear-gradient(
-          105deg,
-          transparent 20%,
-          rgb(255 255 255 / 0.075) 48%,
-          transparent 72%
-        ),
-        radial-gradient(
-          65% 100% at 100% 100%,
-          rgb(var(--tint) / 0.1),
-          transparent 64%
-        );
-      transform: translateX(-28%);
-      animation: mobile-island-sheen 5.8s ease-in-out infinite;
-    }
-    .mobile-live-cue {
-      display: flex;
-      width: 11px;
-      height: 12px;
-      flex: 0 0 11px;
-      align-items: flex-end;
-      justify-content: center;
-      gap: 1.5px;
-      color: rgb(var(--tint));
-      filter: drop-shadow(0 0 4px rgb(var(--tint) / 0.48));
-    }
-    .mobile-live-cue i {
-      display: block;
-      width: 2px;
-      height: 100%;
-      border-radius: 999px;
-      background: currentColor;
-      transform: scaleY(0.28);
-      transform-origin: bottom;
-      animation: mobile-island-eq 820ms ease-in-out infinite alternate;
-    }
-    .mobile-live-cue i:nth-child(2) {
-      animation-delay: -320ms;
-    }
-    .mobile-live-cue i:nth-child(3) {
-      animation-delay: -570ms;
-    }
-    .mobile-player[data-playing="false"] .mobile-live-cue {
-      opacity: 0.35;
-    }
-    .mobile-player[data-playing="false"] .mobile-live-cue i {
-      animation-play-state: paused;
-    }
-    .mobile-player-progress {
-      position: absolute;
-      z-index: 20;
-      right: 0.9rem;
-      bottom: 0.38rem;
-      left: 0.9rem;
-      display: block;
-      height: 2px;
-      overflow: hidden;
-      border-radius: 999px;
-      background: rgb(255 255 255 / 0.1);
-      pointer-events: none;
-    }
-    .mobile-player-progress span {
-      display: block;
-      width: 100%;
-      height: 100%;
-      border-radius: inherit;
-      background: linear-gradient(
-        90deg,
-        rgb(var(--tint) / 0.72),
-        rgb(var(--tint))
-      );
-      box-shadow: 0 0 8px rgb(var(--tint) / 0.72);
-      transform-origin: left center;
-      transition: transform 220ms linear;
-    }
-    .mobile-expand-button {
-      background: rgb(255 255 255 / 0.055);
-      box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.08);
-    }
-  }
-  @keyframes mobile-island-arrive {
-    from {
-      opacity: 0;
-      transform: translateY(8px) scale(0.97);
-    }
-    to {
-      opacity: 1;
-      transform: translateY(0) scale(1);
-    }
-  }
-  @keyframes mobile-island-sheen {
-    0%,
-    18% {
-      transform: translateX(-28%);
-      opacity: 0.45;
-    }
-    58%,
-    100% {
-      transform: translateX(28%);
-      opacity: 0.9;
-    }
-  }
-  @keyframes mobile-island-eq {
-    from {
-      transform: scaleY(0.24);
-    }
-    to {
-      transform: scaleY(1);
-    }
-  }
-  @media (max-width: 359px) {
-    .mobile-live-cue {
-      display: none;
-    }
-  }
-  /* Mobile bottom navigation — PHONE ONLY.
-     The layout-critical properties live here rather than as inline styles or
-     Tailwind utilities. Inline `display: grid` was previously used to stop the
-     bar collapsing, but an inline style beats every stylesheet rule that isn't
-     `!important`, so it silently overrode the `lg:hidden` utility and the
-     mobile nav stayed visible on desktop next to the real sidebar. Owning the
-     display in CSS (and hiding it in our own media query) keeps the two navs
-     mutually exclusive and keeps the bar independent of utility generation.
-
-     Kept deliberately away from the `.mobile-topbar, .mobile-bottom-nav`
-     box-shadow group: Lightning CSS merges ADJACENT rules that share a
-     selector, and merging dragged `display: grid` onto the top bar too. */
-  .mobile-bottom-nav {
-    display: grid;
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-    position: relative;
-    z-index: 50;
-  }
-  @media (min-width: 1024px) {
-    .mobile-bottom-nav {
-      display: none;
-    }
-  }
-  .mobile-nav-item {
-    /* REQUIRED. The active-pill highlight below is an absolutely positioned
-       ::before. Without a positioned ancestor it resolves against the <nav>
-       (which is `relative` via .liquid-glass), so `inset: 1px 5px 0` made
-       every item's highlight span the ENTIRE bar. All four stacked up, the
-       last one (Profile) won every hit test, and `opacity: 0` never made them
-       non-interactive — so a tap anywhere in the nav navigated to /profile.
-       `position: relative` keeps each highlight inside its own button. */
-    position: relative;
-    isolation: isolate;
-    touch-action: manipulation;
-    -webkit-tap-highlight-color: transparent;
-  }
-  /* Press feedback must NOT move or scale the tap target. On touch devices a
-     target that animates its transform between pointerdown and pointerup loses
-     the click, because the browser re-hit-tests against the moved element. Use
-     a colour change only. */
-  .mobile-nav-item:active {
-    background-color: rgb(255 255 255 / 0.06);
-  }
-  .mobile-nav-item::before {
-    content: "";
-    position: absolute;
-    z-index: -1;
-    /* Also non-interactive on its own, so the highlight can never become a
-       tap target even if the containing block changes. */
-    pointer-events: none;
-    inset: 1px 5px 0;
-    border: 1px solid rgb(var(--tint) / 0.18);
-    border-radius: 0.9rem;
-    background: linear-gradient(
-      145deg,
-      rgb(var(--tint) / 0.18),
-      rgb(255 255 255 / 0.045) 62%,
-      transparent
-    );
-    box-shadow:
-      inset 0 1px 0 rgb(255 255 255 / 0.1),
-      0 0 18px rgb(var(--tint) / 0.08);
-    opacity: 0;
-    transform: scale(0.76) translateY(3px);
-    transition:
-      opacity 220ms ease,
-      transform 320ms cubic-bezier(0.22, 1, 0.36, 1);
-  }
-  .mobile-nav-item-active::before {
-    opacity: 1;
-    transform: scale(1) translateY(0);
-  }
-  .mobile-nav-item-active svg {
-    filter: drop-shadow(0 0 7px rgb(var(--tint) / 0.48));
-  }
 
   /* Cursor light is painted behind the UI and follows CSS custom properties,
      so pointer movement never triggers a React re-render.
@@ -1655,7 +1486,7 @@ html.reduce-motion *::after {
     box-shadow: 0 0 22px rgb(var(--tint) / 0.16);
     pointer-events: none;
     transform: translate(-50%, -50%) scale(0.35);
-    animation: click-ripple-expand 700ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    animation: click-ripple-expand 400ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
   }
   @keyframes click-ripple-expand {
     0% {
@@ -1687,19 +1518,12 @@ html.reduce-motion *::after {
     .touch-ripple-layer {
       z-index: 80;
     }
-    .mobile-nav-item::before {
-      backdrop-filter: blur(14px) saturate(1.5);
-      -webkit-backdrop-filter: blur(14px) saturate(1.5);
-    }
   }
 
   @media (prefers-reduced-motion: reduce) {
-    .aurora-orb,
     .liquid-glass::before,
-    .mobile-player,
-    .mobile-island-aura,
-    .mobile-player-art,
-    .mobile-live-cue i {
+    .eq-bar,
+    .shimmer {
       animation: none !important;
     }
     .glass-card,
@@ -1715,9 +1539,6 @@ html.reduce-motion *::after {
       animation: none !important;
       opacity: 0 !important;
     }
-    .mobile-nav-item::before {
-      transition: none !important;
-    }
   }
 
   /* Reduced motion (Settings → Appearance → Animations → Reduced).
@@ -1725,11 +1546,7 @@ html.reduce-motion *::after {
      decorations are paused and long transitions are shortened, but short
      feedback and the real busy spinner stay, because removing those makes an
      app feel broken rather than calm. */
-  html[data-motion="reduced"] .aurora-orb,
   html[data-motion="reduced"] .liquid-glass::before,
-  html[data-motion="reduced"] .mobile-island-aura,
-  html[data-motion="reduced"] .mobile-player-art,
-  html[data-motion="reduced"] .mobile-live-cue i,
   html[data-motion="reduced"] .settings-liquid-glass::before,
   html[data-motion="reduced"] .settings-jump-glass::before {
     animation-play-state: paused !important;
@@ -1782,9 +1599,7 @@ html.reduce-motion *::after {
      would just leave it parked as a flat tint, so the layer is removed. */
   html.perf-lite .liquid-glass::before,
   html.perf-lite .settings-liquid-glass::before,
-  html.perf-lite .settings-jump-glass::before,
-  html.perf-lite .mobile-player::before,
-  html.perf-lite .mobile-island-aura::before {
+  html.perf-lite .settings-jump-glass::before {
     content: none !important;
   }
   html.perf-lite .aurora-orb,
@@ -1908,19 +1723,6 @@ html.reduce-motion *::after {
       transform: rotate(360deg);
     }
   }
-  /* soft breathing glow for accent-lit elements */
-  .glow-pulse {
-    animation: glow-pulse 3.2s ease-in-out infinite;
-  }
-  @keyframes glow-pulse {
-    0%,
-    100% {
-      opacity: 0.55;
-    }
-    50% {
-      opacity: 1;
-    }
-  }
   /* gentle fade+rise entrance for page content */
   .fade-rise {
     animation: fade-rise 0.45s cubic-bezier(0.22, 1, 0.36, 1) both;
@@ -1980,3 +1782,287 @@ html.reduce-motion *::after {
     }
   }
 }
+
+/* ── Additional capability preferences ────────────────────────────────────
+   Reduced motion is only one of three independent signals a material-heavy
+   interface has to answer. These two are the other two.
+
+   `prefers-reduced-transparency` means the frosted panels actually cost the
+   user legibility, so they become solid: opacity up, blur gone.
+   `prefers-contrast: more` means the soft translucent edges are not readable
+   separation, so surfaces go near-solid and gain a defined border. */
+@media (prefers-reduced-transparency: reduce) {
+  .liquid-glass,
+  .glass,
+  .glass-card,
+  .settings-liquid-glass,
+  .settings-jump-glass,
+  .settings-jump-bar {
+    background: var(--card) !important;
+    -webkit-backdrop-filter: none !important;
+    backdrop-filter: none !important;
+  }
+  .liquid-glass::before,
+  .liquid-glass::after,
+  .glass-card::before,
+  .settings-liquid-glass::before,
+  .settings-liquid-glass::after,
+  .settings-jump-glass::before,
+  .settings-jump-glass::after {
+    content: none !important;
+  }
+}
+
+@media (prefers-contrast: more) {
+  .liquid-glass,
+  .glass,
+  .glass-card,
+  .settings-liquid-glass,
+  .settings-jump-glass,
+  .settings-jump-bar {
+    background: var(--card) !important;
+    -webkit-backdrop-filter: none !important;
+    backdrop-filter: none !important;
+    border-color: rgb(255 255 255 / 0.4) !important;
+  }
+  .liquid-glass::before,
+  .glass-card::before {
+    content: none !important;
+  }
+}
+
+/* ── melo-derived motion utilities ──────────────────────────────────────────
+   The staggered entrance and the press response are the two melo signatures
+   that make lists feel hand-set rather than printed. Delays run 30ms per row
+   up to eight rows (melo's exact ladder); past that every later row lands
+   together, so a 200-row list does not take a second to finish entering. */
+
+@keyframes fade-up-in {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.stagger-in > * {
+  animation: fade-up-in var(--duration-panel-m3) var(--ease-emphasized)
+    backwards;
+}
+.stagger-in > *:nth-child(2) { animation-delay: 30ms; }
+.stagger-in > *:nth-child(3) { animation-delay: 60ms; }
+.stagger-in > *:nth-child(4) { animation-delay: 90ms; }
+.stagger-in > *:nth-child(5) { animation-delay: 120ms; }
+.stagger-in > *:nth-child(6) { animation-delay: 150ms; }
+.stagger-in > *:nth-child(7) { animation-delay: 180ms; }
+.stagger-in > *:nth-child(8) { animation-delay: 210ms; }
+
+/* Press response for rows and cards: a quick compress on activation, the
+   same 0.98 melo uses. transform-only, so it composites on the GPU. */
+.press-98 {
+  transition: transform 0.12s cubic-bezier(0.2, 0, 0, 1);
+}
+.press-98:active {
+  transform: scale(0.98);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .stagger-in > * {
+    animation: none;
+  }
+  .press-98:active {
+    transform: none;
+  }
+}
+
+/* ── melo's playbar title marquee ───────────────────────────────────────────
+   Runs only when the title overflows (the component measures and sets
+   --marquee-shift). The travel rests at both ends, and the right edge fades
+   under a 24px mask — the same treatment melo gives its playbar titles. */
+@keyframes title-marquee {
+  0%,
+  12% {
+    transform: translateX(0);
+  }
+  88%,
+  100% {
+    transform: translateX(calc(-1 * var(--marquee-shift, 0px)));
+  }
+}
+
+/* The fade belongs to a title that is actually travelling. Applied to every
+   title it dimmed the last glyph of one that fits — a name ending in ")"
+   had its bracket half-erased. MarqueeText adds the class only when the text
+   overflows its box. */
+.title-marquee-outer.title-marquee-scrolling {
+  -webkit-mask-image: linear-gradient(
+    to right,
+    #000 0%,
+    #000 calc(100% - 24px),
+    transparent 100%
+  );
+  mask-image: linear-gradient(
+    to right,
+    #000 0%,
+    #000 calc(100% - 24px),
+    transparent 100%
+  );
+}
+
+.title-marquee-run {
+  animation: title-marquee 11s var(--ease-emphasized) infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .title-marquee-run {
+    animation: none;
+  }
+}
+
+/* ── melo's morphing play/pause glyph ───────────────────────────────────────
+   One SVG, two paths whose `d` attribute transitions between the play
+   triangle and the two pause bars. Chromium and Firefox animate the `d`
+   property; Safari falls back to an instant swap, which is still correct —
+   the same graceful degrade melo ships. The `.playing` class (set by the
+   transport) selects the bar shapes. */
+.play-pause-morph path {
+  fill: currentColor;
+  stroke-linecap: round;
+  transition: d 400ms var(--ease-emphasized);
+}
+.play-pause-morph .morph-path-1 {
+  d: path("M 8.8 5.8 L 13.5 8.8 L 13.5 15.2 L 8.8 18.2 Z");
+}
+.play-pause-morph .morph-path-2 {
+  d: path("M 13.5 8.8 L 18 12 L 18 12 L 13.5 15.2 Z");
+}
+.play-pause-morph.playing .morph-path-1 {
+  d: path("M 6.8 5.8 L 9.2 5.8 L 9.2 18.2 L 6.8 18.2 Z");
+}
+.play-pause-morph.playing .morph-path-2 {
+  d: path("M 14.8 5.8 L 17.2 5.8 L 17.2 18.2 L 14.8 18.2 Z");
+}
+
+/* ── Landing hero ─────────────────────────────────────────────────────────
+   The entrance ladder and the ambient layers behind the hero. Everything is
+   transform/opacity only, so the whole composition composites on the GPU and
+   never triggers layout while the copy is already on screen. Entrance
+   animations start at opacity 0 through the keyframe itself and hold their
+   final frame with `both`, which is why a failed or disabled animation can
+   never leave content invisible: the reduced-motion block restores opacity
+   explicitly. */
+
+@keyframes fade-up {
+  from {
+    opacity: 0;
+    transform: translateY(30px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes fade-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes scale-in {
+  from {
+    opacity: 0;
+    transform: scale(0.9);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+/* Inter for interface text. `font-sans` is the same stack, but the landing
+   hero reads better with a name that says which face it is asking for. */
+.font-inter {
+  font-family: var(--font-sans);
+}
+
+.animate-fade-up {
+  animation: fade-up 0.9s var(--ease-out) 0s both;
+}
+.animate-fade-up-delay-1 {
+  animation: fade-up 0.9s var(--ease-out) 0.2s both;
+}
+.animate-fade-up-delay-2 {
+  animation: fade-up 0.9s var(--ease-out) 0.4s both;
+}
+.animate-fade-up-delay-3 {
+  animation: fade-up 0.9s var(--ease-out) 0.6s both;
+}
+.animate-fade-up-delay-4 {
+  animation: fade-up 0.9s var(--ease-out) 0.8s both;
+}
+.animate-fade-in {
+  animation: fade-in 1.2s var(--ease-out) 0s both;
+}
+.animate-fade-in-delay {
+  animation: fade-in 1.2s var(--ease-out) 0.6s both;
+}
+.animate-scale-in {
+  animation: scale-in 0.8s var(--ease-out) 0s both;
+}
+
+/* The hero footage. `hero-poster.jpg` is the same first frame and is painted
+   under the video, so switching the video off leaves a still backdrop rather
+   than a hole: low-power mode stops the per-frame decode, and the
+   reduced-motion block below stops the motion. */
+.hero-video {
+  object-position: center;
+}
+html.perf-lite .hero-video {
+  display: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-fade-up,
+  .animate-fade-up-delay-1,
+  .animate-fade-up-delay-2,
+  .animate-fade-up-delay-3,
+  .animate-fade-up-delay-4,
+  .animate-fade-in,
+  .animate-fade-in-delay,
+  .animate-scale-in {
+    animation: none;
+    opacity: 1;
+    transform: none;
+  }
+  .hero-video {
+    display: none;
+  }
+}
+
+/* A 44x44 pointer target for controls that stay visually smaller than that.
+   The ::after is invisible and absolutely positioned, so the control's box,
+   the bar's height and every neighbour keep their exact layout. */
+.tap-target {
+  position: relative;
+}
+
+.tap-target::after {
+  content: "";
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: max(100%, 44px);
+  height: max(100%, 44px);
+  transform: translate(-50%, -50%);
+}
+
+/* The top bar is one row at every width now, so the old below-lg split of its
+   44px targets (upper half for search, lower half for sources) no longer
+   applies: every target centres on its own control. */

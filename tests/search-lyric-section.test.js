@@ -123,7 +123,7 @@ describe("the lyric and lo-fi search section is still here", () => {
 
 describe("the install button fits on one line", () => {
   const button = pwaCode.slice(
-    pwaCode.indexOf("void install();"),
+    pwaCode.indexOf('navigate("/downloads")'),
     pwaCode.indexOf('aria-label="Dismiss install notice"'),
   );
   expect(button.length).toBeGreaterThan(200);

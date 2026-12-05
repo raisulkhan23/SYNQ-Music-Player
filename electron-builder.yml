@@ -16,9 +16,25 @@ directories:
 files:
   - electron/**
   - dist/**
+  # Web downloads are served from the site, not bundled into the desktop app.
+  - "!dist/installers/**"
+  # electron-builder copies production dependencies by default. The main
+  # process only requires Electron builtins and files from `electron/`, so that
+  # copy added ~1500 deeply nested files (paths past the 244-character limit)
+  # and made the uninstaller fail while renaming the old install during an
+  # upgrade, which aborted updates with "Failed to uninstall old application
+  # files".
+  - "!node_modules/**"
   - package.json
 
 asar: true
+
+# The tray loads its icon from `process.resourcesPath/logo.png`; without this
+# copy the packaged app has no logo in the notification area and silently
+# disables close-to-tray. Keep using the same shipped mark as the web app.
+extraResources:
+  - from: public/logo.png
+    to: logo.png
 
 win:
   target:
@@ -37,14 +53,13 @@ win:
   # installer, Start-menu shortcut and taskbar all use the same artwork.
   icon: build/icon.ico
   artifactName: SYNQ-Setup-${version}.${ext}
-  # Rewriting the exe's resources needs `rcedit`, which electron-builder fetches
-  # from its winCodeSign cache. That archive contains macOS symlinks, and
-  # extracting it requires the Windows "create symbolic link" privilege —
-  # Developer Mode or an elevated shell. This build environment has neither, so
-  # the metadata step is skipped (the app still runs, the installer is still
-  # branded). On a machine with that privilege, delete this line to get the
-  # icon and version info embedded in SYNQ.exe as well.
-  signAndEditExecutable: false
+  # Skip only code signing, not resource editing: `signAndEditExecutable: false`
+  # also skipped rcedit, which left SYNQ.exe with Electron's default icon and
+  # Electron's 33.x version metadata — so the Start-menu/desktop shortcut and
+  # Explorer's file properties showed the wrong mark and the wrong version.
+  # `signExecutable: false` keeps the icon and version info embedded while still
+  # producing an unsigned (as before) executable.
+  signExecutable: false
 
 nsis:
   installerIcon: build/icon.ico
@@ -57,6 +72,9 @@ nsis:
   shortcutName: SYNQ
   # Keeps the app's own user data across upgrades.
   deleteAppDataOnUninstall: false
+  # Overrides the uninstaller's move-into-$PLUGINSDIR step, which fails on deep
+  # paths and blocks upgrades over an existing install. See scripts/installer.nsh.
+  include: scripts/installer.nsh
 
 # Desktop builds are not published from here. Update hosting and code signing
 # are external requirements; see README "Desktop (Windows)".

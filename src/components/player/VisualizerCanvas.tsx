@@ -47,9 +47,18 @@ function trackVibe(): { seed: number; energy: number; pulseHz: number } {
 export function VisualizerCanvas({
   className,
   active = true,
+  opacity = 1,
+  sensitivity = 100,
+  smoothness = 55,
 }: {
   className?: string;
   active?: boolean;
+  /** 0–1 multiplier on every bar's alpha. */
+  opacity?: number;
+  /** 0–200% gain applied before the bar heights are shaped. */
+  sensitivity?: number;
+  /** 0 = snappy bars, 100 = long, slow falls. */
+  smoothness?: number;
 }) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const accent = usePlayerStore((s) => s.accent);
@@ -89,6 +98,7 @@ export function VisualizerCanvas({
     const dpr = 1;
     const freq = new Uint8Array(analyserRef.current?.frequencyBinCount ?? 128);
     const sim = new Float32Array(BAR_COUNT);
+    const real = new Float32Array(BAR_COUNT);
     const values = new Array<number>(BAR_COUNT);
     let raf = 0;
     let last = performance.now();
@@ -138,9 +148,24 @@ export function VisualizerCanvas({
         !audioEl.paused &&
         !audioEl.src.includes("youtu");
 
+      const smooth = smoothness / 100;
+      // At 55% (the default) the simulated path keeps its original response;
+      // lower values make the bars jump faster, higher values slow them down.
+      const simResponse = 1.6 - smooth * 1.15;
+      const gain = Math.max(0, sensitivity) / 100;
+      const alphaScale = Math.max(0, Math.min(1, opacity));
+
       if (usingRealAudio) {
         readFrequencyData(analyserNode, freq);
         sampleBins(freq, BAR_COUNT, values);
+        // 0% = raw FFT, 100% = a slow one-pole fall so the bars drift down
+        // instead of snapping.
+        const rate = 8 + 120 * (1 - smooth);
+        const k = 1 - Math.exp(-dt * rate);
+        for (let i = 0; i < BAR_COUNT; i++) {
+          real[i] += (values[i] - real[i]) * k;
+          values[i] = real[i];
+        }
       } else {
         const { seed, energy, pulseHz } = vibe;
         const playing = usePlayerStore.getState().isPlaying;
@@ -160,7 +185,7 @@ export function VisualizerCanvas({
               (0.35 + 0.65 * beat) *
               (0.4 +
                 0.6 * Math.abs(Math.sin(now / (700 + char * 500) + i * 0.62)));
-          sim[i] += (target - sim[i]) * Math.min(1, dt * (6 + beat * 6));
+          sim[i] += (target - sim[i]) * Math.min(1, dt * (6 + beat * 6) * simResponse);
         }
         for (let i = 0; i < BAR_COUNT; i++) values[i] = sim[i] * 255;
       }
@@ -174,11 +199,12 @@ export function VisualizerCanvas({
       const totalW = BAR_COUNT * bw + (BAR_COUNT - 1) * gap;
 
       for (let i = 0; i < BAR_COUNT; i++) {
-        const norm = values[i] / 255;
+        const norm = Math.min(1, (values[i] / 255) * gain);
         const eased = Math.pow(norm, 1.35);
         const bh = Math.max(3, eased * maxBarH);
         const x = (w - totalW) / 2 + i * (bw + gap);
-        const alpha = 0.12 + eased * 0.55;
+        const alpha = (0.12 + eased * 0.55) * alphaScale;
+        if (alpha <= 0.004) continue;
         ctx.fillStyle = `rgba(${r},${g},${b},${alpha})`;
         ctx.beginPath();
         ctx.roundRect(x, baseline - bh, bw, bh, bw / 2);
@@ -194,7 +220,16 @@ export function VisualizerCanvas({
       ro.disconnect();
       unsubTrack();
     };
-  }, [accent, trackId, visualizerEnabled, active, performanceMode]);
+  }, [
+    accent,
+    trackId,
+    visualizerEnabled,
+    active,
+    performanceMode,
+    opacity,
+    sensitivity,
+    smoothness,
+  ]);
 
   if (!visualizerEnabled || performanceMode) return null;
   return <canvas ref={canvasRef} className={cn("block", className)} />;

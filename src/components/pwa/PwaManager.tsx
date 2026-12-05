@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState, useSyncExternalStore } from "react";
+import { useNavigate } from "react-router";
 import { Download, RefreshCw, X } from "lucide-react";
 import { toast } from "sonner";
 import {
@@ -7,7 +8,6 @@ import {
   getPwaUpdateIdServerSnapshot,
   getPwaUpdateServerSnapshot,
   getPwaUpdateSnapshot,
-  manualInstallHint,
   registerServiceWorker,
   subscribePwaUpdate,
   usePwaInstall,
@@ -31,6 +31,7 @@ import { cn } from "@/lib/utils";
  *    like an ad.
  */
 export function PwaManager() {
+  const navigate = useNavigate();
   const isPlaying = usePlayerStore((s) => s.isPlaying);
   const current = usePlayerStore((s) => s.current);
   // The waiting-worker state lives in the PWA module, not here: it is external
@@ -53,7 +54,7 @@ export function PwaManager() {
     getPwaUpdateId,
     getPwaUpdateIdServerSnapshot,
   );
-  const { state, install, dismiss } = usePwaInstall();
+  const { state, dismiss } = usePwaInstall();
 
   useEffect(() => {
     void registerServiceWorker();
@@ -95,7 +96,7 @@ export function PwaManager() {
       {showUpdate && (
         <div
           role="status"
-          className="z-50 flex items-center justify-between gap-3 bg-[rgb(var(--tint))] px-4 py-1.5 text-xs font-semibold text-black"
+          className="z-50 flex items-center justify-between gap-3 bg-[rgb(var(--tint-fill))] px-4 py-1.5 text-xs font-semibold text-black"
         >
           <span className="min-w-0 truncate">
             {deferredWhilePlaying
@@ -154,34 +155,28 @@ export function PwaManager() {
             />
             <span className="min-w-0 truncate text-xs text-muted-foreground">
               <span className="font-semibold text-foreground">
-                Install SYNQ
+                Get the SYNQ app
               </span>{" "}
-              {state === "ready"
-                ? "— run it in its own window, with the player intact."
-                : manualInstallHint(true)}
+              Download it for your device.
             </span>
           </span>
           <span className="flex shrink-0 items-center gap-1.5">
-            {state === "ready" && (
-              <button
-                type="button"
-                onClick={() => {
-                  void install();
-                }}
-                // `inline-flex items-center` is load-bearing, not decoration.
-                // Tailwind's preflight sets `svg { display: block }`, so in a
-                // plain inline button the Download icon became a BLOCK and
-                // forced a line break of its own — the icon sat on top of the
-                // word "Install" and the pill grew into a tall two-line
-                // lozenge. `whitespace-nowrap` stops the label breaking on a
-                // narrow strip, and the slightly roomier padding gives it a
-                // comfortable one-line hit target.
-                className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-[rgb(var(--tint))] px-3 py-1.5 text-[11px] font-semibold whitespace-nowrap text-black transition-transform hover:scale-[1.03]"
-              >
-                <Download className="size-3" />
-                Install
-              </button>
-            )}
+            <button
+              type="button"
+              onClick={() => navigate("/downloads")}
+              // `inline-flex items-center` is load-bearing, not decoration.
+              // Tailwind's preflight sets `svg { display: block }`, so in a
+              // plain inline button the Download icon became a BLOCK and
+              // forced a line break of its own: the icon sat on top of the
+              // word "Install" and the pill grew into a tall two-line
+              // lozenge. `whitespace-nowrap` stops the label breaking on a
+              // narrow strip, and the slightly roomier padding gives it a
+              // comfortable one-line hit target.
+              className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-[rgb(var(--tint-fill))] px-3 py-1.5 text-[11px] font-semibold whitespace-nowrap text-black transition-transform [@media(hover:hover)]:hover:scale-[1.03]"
+            >
+              <Download className="size-3" />
+              Install
+            </button>
             <button
               type="button"
               onClick={dismiss}

@@ -1,16 +1,16 @@
 export function DropzoneBody({
-  cf,
-  cfTransition,
-  disabled,
-  emptyLabel,
-  formatHint,
-  idleIcon,
-  imageObjectUrls,
-  reduceMotion,
-  showSuccess,
-  showSuccessThumbnails,
-  successLabel,
-  uploadedFiles,
+  cf: _cf,
+  cfTransition: _cfTransition,
+  disabled: _disabled,
+  emptyLabel: _emptyLabel,
+  formatHint: _formatHint,
+  idleIcon: _idleIcon,
+  imageObjectUrls: _imageObjectUrls,
+  reduceMotion: _reduceMotion,
+  showSuccess: _showSuccess,
+  showSuccessThumbnails: _showSuccessThumbnails,
+  successLabel: _successLabel,
+  uploadedFiles: _uploadedFiles,
 }: {
   cf: unknown
   cfTransition: unknown

@@ -7,15 +7,11 @@ import {
   useState,
   type ChangeEvent,
   type DragEvent,
-  type ReactNode,
-  type SVGProps,
 } from "react"
-import { Check, File, FileText, Upload, X } from "lucide-react"
 import { DropzoneCardRimBlobs } from "./DropzoneCardRimBlobs"
 import { DropzoneBody } from "./DropzoneBody"
 import { DropzoneCardBorderTrail } from "./DropzoneCardBorderTrail"
 import { dropzoneSurfaceClassNames } from "./dropzoneSurfaceClassNames"
-import { motion } from "framer-motion"
 
 import { cn } from "@/lib/utils"
 
@@ -53,7 +49,6 @@ export function HaloDropzone({
   const fileInputRef = useRef<HTMLInputElement>(null)
   const dragDepth = useRef(0)
   const successTimerRef = useRef<number | null>(null)
-  const [pendingUrlCleanup, setPendingUrlCleanup] = useState(false)
 
   const [isDragging, setIsDragging] = useState(false)
   const [showSuccess, setShowSuccess] = useState(false)

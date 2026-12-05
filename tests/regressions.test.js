@@ -28,8 +28,8 @@ describe("volume can be raised again while muted", () => {
     // Pinning the slider to 0 while muted meant that dragging it wrote 0 into
     // the store: the thumb snapped back and the user could not turn the sound
     // up without pressing the mute button first.
-    expect(volumeSource).toMatch(/value=\{\[volume\]\}/);
-    expect(volumeSource).not.toMatch(/value=\{\[muted/);
+    expect(volumeSource).toMatch(/value=\{volume\}/);
+    expect(volumeSource).not.toMatch(/value=\{muted/);
     // Unmuting still happens, but only when the user actually asks for sound.
     expect(volumeSource).toMatch(/if \(muted && v > 0\) toggleMute\(\);/);
     // The icon is what reports the muted state.

@@ -9,7 +9,7 @@ import {
   Flame,
   Minus,
   Music2,
-  Sparkles,
+  Disc3,
   Users,
 } from "lucide-react";
 import { api } from "@/convex/_generated/api";
@@ -22,7 +22,7 @@ const HIGHLIGHT_ICONS: Record<string, typeof Clock> = {
   songs: Music2,
   artists: Users,
   streak: Flame,
-  new_artists: Sparkles,
+  new_artists: Disc3,
   peak_hour: Clock,
   busiest_day: BarChart3,
 };
@@ -77,13 +77,10 @@ export default function Recap() {
     <div className="flex flex-col gap-8 pb-10">
       <header className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <p className="text-xs font-semibold uppercase tracking-[0.2em] text-[rgb(var(--tint))]">
-            Recap
-          </p>
-          <h1 className="mt-1 font-display text-3xl font-bold tracking-tight sm:text-4xl">
+          <h1 className="font-display text-3xl leading-[1.05] font-semibold tracking-[-0.03em] sm:text-4xl">
             Your listening, wrapped
           </h1>
-          <p className="mt-1 max-w-lg text-sm text-muted-foreground">
+          <p className="mt-2 max-w-lg text-sm leading-6 text-muted-foreground">
             A summary of everything you actually pressed play on — no guessing, no
             invented taste.
           </p>
@@ -103,7 +100,7 @@ export default function Recap() {
               className={cn(
                 "rounded-full px-4 py-1.5 text-sm font-medium transition-colors",
                 period === p.id
-                  ? "bg-[rgb(var(--tint))] text-black"
+                  ? "bg-[rgb(var(--tint-fill))] text-black"
                   : "text-muted-foreground hover:text-foreground",
               )}
             >
@@ -120,7 +117,7 @@ export default function Recap() {
           ))}
         </div>
       ) : recap === null || recap.isEmpty ? (
-        <div className="flex flex-col items-center gap-3 rounded-3xl border border-dashed border-white/10 py-24 text-center">
+        <div className="flex flex-col items-center gap-3 rounded-3xl border border-white/[0.07] bg-white/[0.02] py-24 text-center">
           <BarChart3 className="size-10 text-muted-foreground/40" />
           <div>
             <p className="font-display text-lg font-semibold">Nothing to recap yet</p>
@@ -136,14 +133,11 @@ export default function Recap() {
           <motion.section
             initial={{ opacity: 0, y: 12 }}
             animate={{ opacity: 1, y: 0 }}
-            className="relative overflow-hidden rounded-3xl border border-white/[0.08] bg-gradient-to-br from-[rgb(var(--tint)_/_0.18)] to-transparent p-6 sm:p-8"
+            className="relative overflow-hidden rounded-3xl border border-white/[0.07] p-6 sm:p-8"
           >
             <div className="flex flex-wrap items-center justify-between gap-4">
               <div>
-                <p className="text-xs font-semibold uppercase tracking-widest text-muted-foreground">
-                  {recap.label}
-                </p>
-                <p className="mt-2 font-display text-4xl font-bold sm:text-5xl">
+                <p className="font-display text-4xl font-semibold tracking-[-0.03em] tabular-nums sm:text-5xl">
                   {recap.minutes.toLocaleString()}
                   <span className="ml-2 text-xl font-medium text-muted-foreground">minutes</span>
                 </p>
@@ -156,7 +150,7 @@ export default function Recap() {
           {/* Highlights */}
           <section className="grid grid-cols-2 gap-3 sm:grid-cols-4">
             {recap.highlights.map((h, i) => {
-              const Icon = HIGHLIGHT_ICONS[h.id] ?? Sparkles;
+              const Icon = HIGHLIGHT_ICONS[h.id] ?? Music2;
               return (
                 <motion.div
                   key={h.id}
@@ -245,7 +239,7 @@ export default function Recap() {
                     className={cn(
                       "w-full rounded-sm transition-colors",
                       recap.peakHour?.hour === h.hour
-                        ? "bg-[rgb(var(--tint))]"
+                        ? "bg-[rgb(var(--tint-fill))]"
                         : "bg-[rgb(var(--tint)_/_0.35)]",
                     )}
                     style={{ height: `${Math.max(2, (h.plays / maxHour) * 88)}px` }}

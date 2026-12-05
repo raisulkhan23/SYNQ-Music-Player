@@ -60,14 +60,15 @@ import { readCustomResolver } from "@/lib/customResolver";
  * residential connection. Pruning on that basis would have emptied the list
  * while the one working fallback was still in it.
  *
- * ORDER IS BY MEASURED SPEED, ducks.party first: 761ms average against
- * private.coffee's 1149ms over repeated probes of the same video. Since the
- * first instance to answer ends the search, putting the slower one second is
- * worth roughly 390ms of perceived start-up on every track that resolves.
+ * ORDER IS BY LIVE AVAILABILITY, private.coffee first. A fresh probe from
+ * the desktop build timed ducks.party out on every attempt (the 4s
+ * per-instance budget), while private.coffee answered 200 with a muxed stream.
+ * Since the first instance to answer ends the search, keeping the dead host
+ * first added 4s to every play and let the IFrame fallback win the race.
  */
 const PIPED_INSTANCES = [
-  "https://pipedapi.ducks.party",
   "https://api.piped.private.coffee",
+  "https://pipedapi.ducks.party",
 ] as const;
 
 /**
@@ -175,6 +176,23 @@ export async function resolveViaPiped(
     // Cancelled between instances: stop before starting another request.
     if (signal?.aborted) break;
 
+    let data: {
+      audioStreams?: { url: string; bitrate?: number; mimeType?: string }[];
+      videoStreams?: {
+        url: string;
+        quality?: string;
+        videoOnly?: boolean;
+        mimeType?: string;
+      }[];
+    } & { proxyUrl?: string };
+    // The timeout covers the BODY too, not just the headers.
+    //
+    // It used to be cleared the moment `fetch` resolved, and the JSON was read
+    // afterwards with no deadline at all. An instance that answered headers
+    // and then dribbled its body was therefore unbounded: measured 8.7s against
+    // an 8s budget, with the per-instance 4s already spent. Since the player
+    // waits for this before it can start a deck track, that unbounded read IS
+    // the cold-start silence.
     let res: Response;
     try {
       const ctrl = new AbortController();
@@ -189,38 +207,23 @@ export async function resolveViaPiped(
         res = await fetch(`${base}/streams/${videoId}`, {
           signal: ctrl.signal,
         });
+        if (!res.ok) {
+          failures.push({ instance: host, detail: `HTTP ${res.status}` });
+          continue;
+        }
+        data = (await res.json()) as typeof data;
       } finally {
         clearTimeout(timer);
         signal?.removeEventListener("abort", onOuterAbort);
       }
     } catch (err) {
-      // A network error, a DNS failure, an aborted timeout, or a CORS block —
-      // all indistinguishable from here, and all "this instance is no use".
+      // A network error, a DNS failure, an aborted timeout, a CORS block or a
+      // body that never finished — all indistinguishable from here, and all
+      // "this instance is no use".
       failures.push({
         instance: host,
         detail: err instanceof Error ? err.message : "network error",
       });
-      continue;
-    }
-
-    if (!res.ok) {
-      failures.push({ instance: host, detail: `HTTP ${res.status}` });
-      continue;
-    }
-
-    let data: {
-      audioStreams?: { url: string; bitrate?: number; mimeType?: string }[];
-      videoStreams?: {
-        url: string;
-        quality?: string;
-        videoOnly?: boolean;
-        mimeType?: string;
-      }[];
-    } & { proxyUrl?: string };
-    try {
-      data = (await res.json()) as typeof data;
-    } catch {
-      failures.push({ instance: host, detail: "malformed JSON" });
       continue;
     }
 
@@ -250,7 +253,15 @@ export async function resolveViaPiped(
         // so an <audio crossOrigin="anonymous"> element can read it with no
         // proxy hop at all.
         const h = new URL(url).host;
-        return h === "odycdn.com" || h.endsWith(".odycdn.com");
+        if (h === "odycdn.com" || h.endsWith(".odycdn.com")) return true;
+        // Piped's own media proxy (`proxy.piped.<instance>`) also answers
+        // Range requests with `access-control-allow-origin: *` — measured 206
+        // with a 1 KB range — so it is directly playable. This used to be
+        // routed through `/audio-proxy`, whose allow-list only knew
+        // `piped-proxy.*`; it answered 400 and every Piped-resolved track was
+        // silent. The old `piped-proxy.ducks.party` host is deliberately NOT
+        // matched here: it 403s without its own cookies and must stay proxied.
+        return h.startsWith("proxy.piped.");
       } catch {
         return false;
       }
@@ -315,8 +326,11 @@ export async function resolveViaPiped(
     if (proxyUrl && proxyUrl.startsWith("http")) {
       try {
         const target = new URL(best.url);
+        // The proxy reads the complete upstream URL from `u` and fetches it
+        // as-is. Encoding only origin+pathname dropped the signed query
+        // (`expire`, `sig`, `token`), which is exactly what upstream rejects.
         return {
-          url: `${import.meta.env.VITE_CONVEX_URL?.replace(".cloud", ".site") ?? ""}/audio-proxy?u=${encodeURIComponent(target.origin + target.pathname)}${target.search ? "&" + target.search.slice(1) : ""}`,
+          url: `${import.meta.env.VITE_CONVEX_URL?.replace(".cloud", ".site") ?? ""}/audio-proxy?u=${encodeURIComponent(target.href)}`,
           failures: [],
         };
       } catch {

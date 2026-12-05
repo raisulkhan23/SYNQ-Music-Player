@@ -103,9 +103,14 @@ describe("shared links go to the song, not to a search box", () => {
     // built. `row` must still reach it, or the row would have grown a second,
     // private menu.
     const actions = readSource("src/components/tracks/useTrackActions.tsx");
-    expect(actions).toMatch(
-      /buildTrackShareUrl\(window\.location\.origin, actions\.track\)/,
+    // The link is built where the menu and the playbar's share button meet.
+    const fileActions = readSource(
+      "src/components/tracks/useTrackFileActions.ts",
     );
+    expect(fileActions).toMatch(
+      /buildTrackShareUrl\(window\.location\.origin, track\)/,
+    );
+    expect(actions).toContain("copyLink()");
     expect(actions).not.toMatch(/search\?q=\$\{encodeURIComponent/);
     expect(row).toMatch(/<TrackActionsMenu/);
   });

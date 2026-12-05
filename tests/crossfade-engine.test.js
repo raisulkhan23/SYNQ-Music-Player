@@ -72,8 +72,15 @@ describe("RC1 — a released deck must stay usable (it was permanently dead)", (
 
   test("releaseDeck stops and empties the deck", () => {
     expect(release).toMatch(/deck\.el\.pause\(\)/);
-    expect(release).toMatch(/deck\.el\.removeAttribute\("src"\)/);
-    expect(release).toMatch(/deck\.el\.load\(\)/);
+    // Emptying the source now goes through the shared release helper, because
+    // an HLS deck also owns a MediaSource and a loader that must be destroyed
+    // first. Assert the call AND the helper's actual teardown, not just a
+    // substring that could drift away from the behaviour.
+    expect(release).toMatch(/releaseAudioSource\(deck\.el\)/);
+    const hlsCode = stripComments(readSource("src/lib/hlsAudio.ts"));
+    expect(hlsCode).toMatch(/audio\.removeAttribute\("src"\)/);
+    expect(hlsCode).toMatch(/audio\.load\(\)/);
+    expect(hlsCode).toMatch(/hls\.destroy\(\)/);
   });
 
   test("releaseDeck never disconnects or forgets the source/gain nodes", () => {
@@ -109,7 +116,7 @@ describe("RC2 — the crossfade engine has to be reachable at all", () => {
   // cut — while the settings screen said crossfade was on.
   const load = playerCode.slice(
     playerCode.indexOf("const wantFilter ="),
-    playerCode.indexOf("if (wantDeckEngine && track.youtubeId)"),
+    playerCode.indexOf("if (wantDeckEngine && deckHasStream && track.youtubeId)"),
   );
 
   test("asking for a crossfade routes playback onto the audio decks", () => {
@@ -126,7 +133,7 @@ describe("RC2 — the crossfade engine has to be reachable at all", () => {
   });
 
   test("the deck engine branch is the one that loads", () => {
-    expect(playerCode).toMatch(/if \(wantDeckEngine && track\.youtubeId\) \{/);
+    expect(playerCode).toMatch(/if \(wantDeckEngine && deckHasStream && track\.youtubeId\) \{/);
   });
 });
 

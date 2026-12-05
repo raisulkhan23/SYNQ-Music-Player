@@ -11,7 +11,6 @@ import type { ReactNode } from "react";
  * scroll-spy-free table of contents.
  */
 export function InfoPage({
-  eyebrow,
   title,
   intro,
   updated,
@@ -25,9 +24,9 @@ export function InfoPage({
 }) {
   return (
     <div className="relative min-h-dvh overflow-x-hidden bg-background pt-[env(safe-area-inset-top)] text-foreground">
-      <div className="pointer-events-none absolute inset-x-0 top-0 h-[520px]">
-        <div className="absolute left-1/2 top-[-260px] h-[620px] w-[900px] -translate-x-1/2 rounded-full bg-brand/12 blur-3xl" />
-      </div>
+      {/* This page is for reading, so the decorative glow behind the masthead is
+          gone. A hairline under the header does the same separating job and
+          costs one border instead of a 900px blurred layer. */}
 
       <header className="relative z-10 mx-auto flex w-full max-w-5xl items-center justify-between gap-4 px-4 py-6 sm:px-6">
         <Logo to="/" />
@@ -41,10 +40,7 @@ export function InfoPage({
       </header>
 
       <main className="relative z-10 mx-auto w-full max-w-5xl px-4 pt-6 pb-20 sm:px-6 sm:pt-10">
-        <p className="text-[10px] font-bold tracking-[0.24em] text-brand uppercase">
-          {eyebrow}
-        </p>
-        <h1 className="mt-4 font-display text-4xl font-bold tracking-tight sm:text-5xl">
+        <h1 className="font-display text-4xl font-semibold tracking-[-0.03em] sm:text-5xl">
           {title}
         </h1>
         <p className="mt-4 max-w-2xl text-base leading-7 text-muted-foreground">
@@ -56,7 +52,7 @@ export function InfoPage({
 
         <div className="mt-12 grid gap-10 lg:grid-cols-[200px_1fr] lg:gap-14">
           <nav className="lg:sticky lg:top-8 lg:self-start">
-            <p className="text-[10px] font-bold tracking-[0.22em] text-muted-foreground uppercase">
+            <p className="text-xs font-medium text-muted-foreground">
               On this page
             </p>
             <ul className="mt-4 space-y-2">
@@ -95,7 +91,7 @@ export function InfoPage({
           <p className="text-sm font-medium">Ready when you are.</p>
           <Link
             to="/auth?returnTo=/home"
-            className="rounded-full bg-brand px-5 py-2.5 text-sm font-semibold text-brand-foreground transition-transform hover:scale-105"
+            className="rounded-full bg-brand px-5 py-2.5 text-sm font-semibold text-brand-foreground transition-ui active:scale-[0.98]"
           >
             Start listening
           </Link>

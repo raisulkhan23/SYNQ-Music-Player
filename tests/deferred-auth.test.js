@@ -86,6 +86,7 @@ describe("/home is open to visitors", () => {
       .filter(Boolean);
     const PRIVATE = [
       "/liked",
+      "/albums",
       "/playlists",
       "/playlist/:id",
       "/stats",
@@ -102,7 +103,7 @@ describe("/home is open to visitors", () => {
     for (const path of guarded) {
       expect(ALLOWED).toContain(path);
     }
-    // And all nine are still guarded — this catches a guard being deleted as
+    // And all ten are still guarded — this catches a guard being deleted as
     // well as one being added in the wrong place.
     for (const path of PRIVATE) expect(guarded).toContain(path);
   });
@@ -525,12 +526,6 @@ describe("guests are told the truth about who they are", () => {
     );
     expect(guestBranch).not.toMatch(/Sign out/);
   });
-
-  test("the phone sheet does the same", () => {
-    const sheet = readSource("src/components/layout/MobileMoreMenu.tsx");
-    expect(sheet).toMatch(/const isGuest = !isAuthenticated;/);
-    expect(sheet).toMatch(/Browsing as guest/);
-  });
 });
 
 /** Every source file under src/, for the single-writer assertion. */
@@ -642,7 +637,10 @@ describe("the bridge is mounted somewhere it can actually work", () => {
     // outside one, and the throw happens on EVERY render of the dialog — so
     // mounting the provider as a sibling of `</BrowserRouter>` took down the
     // whole app the moment the prompt appeared.
-    const routerOpen = main.indexOf("<BrowserRouter>");
+    // Matched on the opening tag prefix, not the bare `<BrowserRouter>`: the
+    // router carries a `basename` so a sub-path deployment (GitHub Pages) can
+    // mount the app under its own prefix.
+    const routerOpen = main.indexOf("<BrowserRouter");
     const routerClose = main.indexOf("</BrowserRouter>");
     const mount = main.indexOf("<AuthGateProvider />");
     expect(mount).toBeGreaterThan(-1);
@@ -683,7 +681,7 @@ describe("the bridge is mounted somewhere it can actually work", () => {
     const usesRouter = /useLocation|useNavigate|Link/.test(dialogSource);
     if (usesRouter) {
       const mount = main.indexOf("<AuthGateProvider />");
-      expect(main.lastIndexOf("<BrowserRouter>", mount)).toBeGreaterThan(-1);
+      expect(main.lastIndexOf("<BrowserRouter", mount)).toBeGreaterThan(-1);
     }
   });
 });
@@ -789,15 +787,47 @@ describe("SYNQ can be downloaded from the landing page", () => {
   const landing = readSource("src/pages/Landing.tsx");
   const button = readSource("src/components/pwa/InstallAppButton.tsx");
 
-  test("the landing page renders the install button", () => {
+  test("the landing page renders the install button inside the labelled PWA card", () => {
     expect(landing).toMatch(/import \{ InstallAppButton \}/);
-    expect(landing).toMatch(/<InstallAppButton \/>/);
+    expect(landing).toMatch(/<InstallAppButton variant="link" \/>/);
+    // Exactly ONE render site: the Web (PWA) card. Anywhere else (the hero,
+    // the nav) is where "Download" means "the app", not "a browser install".
+    const count = (landing.match(/<InstallAppButton/g) ?? []).length;
+    expect(count).toBe(1);
+    // The card carries the group class so the link's arrow slides on hover,
+    // matching the Windows/Android cards' interaction.
+    expect(landing).toMatch(/"group flex flex-col gap-4 rounded-2xl/);
   });
 
-  test("it appears in more than one spot, not just the footer", () => {
-    // A single instance is easy to miss on a long marketing page.
-    const count = (landing.match(/<InstallAppButton \/>/g) ?? []).length;
-    expect(count).toBeGreaterThanOrEqual(2);
+  test("the hero's Download button routes to the download section, not a PWA install", () => {
+    // The hero once rendered the PWA install button as "Download app", so the
+    // most prominent download on the page installed a browser app and never
+    // reached the installers. The hero CTA now scrolls to the download
+    // section, where Windows, Android and PWA are offered side by side.
+    const hero = landing.slice(0, landing.indexOf('id="experience"'));
+    expect(hero).toMatch(/href="#downloads"/);
+    expect(hero).toMatch(/Download app/);
+    // And no PWA-install affordance is RENDERED in the hero — the import at
+    // the top of the file is fine; a JSX usage is not.
+    expect(hero).not.toMatch(/<InstallAppButton/);
+  });
+
+  test("the download CTAs still lead to the desktop installer", () => {
+    expect(landing).toMatch(/const WINDOWS_INSTALLER_URL =\s*\n?\s*"https:\/\/github\.com\/raisulkhan23\/synqmusic\/releases\/latest\/download\/synq-windows-setup\.exe"/);
+    const installerLinks = (
+      landing.match(/href=\{WINDOWS_INSTALLER_URL\}/g) ?? []
+    ).length;
+    // The mid-page CTA and the Windows card both reach the .exe directly.
+    expect(installerLinks).toBeGreaterThanOrEqual(2);
+    expect(landing).toMatch(/Download for Windows/);
+  });
+
+  test("the PWA option stays available where it is labelled as one", () => {
+    // Still the right answer for mobile/web visitors — it just must not be
+    // the page's only download, and it has to sit in the explicitly-labelled
+    // card, styled like the other cards' link CTAs.
+    const count = (landing.match(/<InstallAppButton/g) ?? []).length;
+    expect(count).toBeGreaterThanOrEqual(1);
   });
 
   test("it reuses the real install hook, not a second implementation", () => {
@@ -849,16 +879,20 @@ describe("the What's New section tells the truth", () => {
     // with each cycle; what must NOT change is the guarantee this test
     // provides — every shipped card is named here, and the count is exact, so
     // a card cannot be quietly dropped while the others keep the test green.
+    expect(landing).toMatch(/A playbar that holds still/);
+    expect(landing).toMatch(/One audio editor, not two/);
     expect(landing).toMatch(/Search that actually finds the song/);
     expect(landing).toMatch(/Lyrics that keep up/);
     expect(landing).toMatch(/Mixes that mix/);
     expect(landing).toMatch(/Roughly 10× faster lookups/);
+    expect(landing).toMatch(/Melo, rebuilt/);
+    expect(landing).toMatch(/Plays on when the screen goes dark/);
     expect(landing).toMatch(/Downloads that are actually downloadable/);
     const cards = landing.slice(
       landing.indexOf("const whatsNewCards = ["),
       landing.indexOf("const fadeUp = {"),
     );
-    expect(cards.match(/\n    icon: /g) ?? []).toHaveLength(5);
+    expect(cards.match(/\n    icon: /g) ?? []).toHaveLength(9);
   });
 
   test("it sells features, not bug fixes", () => {

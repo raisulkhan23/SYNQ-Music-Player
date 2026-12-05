@@ -50,7 +50,11 @@ describe("artwork leads, everything else follows", () => {
   });
 
   test("artist cards are round, song cards are not", () => {
-    expect(card).toContain('round ? "rounded-full" : "rounded-lg"');
+    // The song corner is the shared --radius-cover token (0.875rem) rather
+    // than a literal — the artist-vs-song distinction is what matters.
+    expect(card).toContain(
+      'round ? "rounded-full" : "rounded-[var(--radius-cover)]"',
+    );
   });
 
   test("artwork is lazy and decoded off the main thread", () => {
@@ -163,7 +167,6 @@ describe("the page has a deliberate rhythm, most useful first", () => {
   const order = [
     'aria-label="Quick access"',
     'id="shelf-recent"',
-    'id="shelf-continue"',
     'id="shelf-for-you"',
     'id="shelf-playlists"',
     'id="shelf-artists"',
@@ -205,26 +208,31 @@ describe("sections only appear when they can be honest", () => {
     // one exception — it renders a retry, because silence and failure are not
     // the same thing to the listener.
     expect(home).toMatch(
-      /hidden=\{\s*!remoteFailures\.discover &&\s*remote\.discover !== undefined &&\s*discovery\.discover\.length === 0\s*\}/,
+      /hidden=\{\s*engineHasDiscovery \|\|\s*\(!remoteFailures\.discover &&\s*remote\.discover !== undefined &&\s*discovery\.discover\.length === 0\)\s*\}/,
     );
     expect(home).toMatch(/remoteFailures\.discover \? \(/);
+    // The generic shelf is a fallback, never a second "Discover something new"
+    // beside the engine's own row.
+    expect(home).toMatch(/const engineHasDiscovery = Boolean\(/);
   });
 
   test("the engine still decides which rows exist", () => {
     // The redesign must not start rendering rows the engine refused to build.
-    expect(convexHome()).toContain("if (ranked.length === 0) continue;");
+    // The decision moved from the per-shelf loop to the page coordinator, so
+    // the assertion follows it there.
+    expect(convexHome()).toContain("allocateWithBudget");
+    expect(convexHome()).toMatch(/if \(section\.items\.length === 0\) continue;/);
   });
 
   test("recently played needs real history before it claims to have any", () => {
     expect(home).toMatch(/\{recentItems\.length > 0 \? \(/);
   });
 
-  test("continue listening only shows tracks with a saved position", () => {
-    // Nothing is invented: a track with no resume entry is not "unfinished".
-    expect(home).toMatch(/peekResumePosition\(item\.id, item\.duration\)/);
-    expect(home).toMatch(
-      /\.filter\(\(\{ item, at \}\) => at > 0 && item\.duration > 0\)/,
-    );
+  test("the continue listening shelf stays gone", () => {
+    // Removed from the page on request. The marker and the list it rendered
+    // must not come back by someone pasting the old block in again.
+    expect(home).not.toContain('id="shelf-continue"');
+    expect(home).not.toContain("resumableItems");
   });
 
   test("a cold listener is not shown an empty personalised shelf", () => {
@@ -293,9 +301,13 @@ describe("mobile is designed, not shrunk", () => {
   });
 
   test("quick access reflows rather than scrolling sideways", () => {
-    expect(home).toMatch(
-      /grid grid-cols-2 gap-2\.5 sm:grid-cols-3 lg:grid-cols-6/,
-    );
+    // Two rows of three. Six columns inside the shell left each tile about
+    // 120px, and the icon plus padding ate most of it: every label rendered
+    // as "L...", "P...", "S..." at the app's own window width.
+    // The gap is a styling detail; the behaviour under test is the two-by-three
+    // reflow, so only the column counts are asserted.
+    expect(home).toMatch(/grid grid-cols-2[^"]* sm:grid-cols-3"/);
+    expect(home).not.toMatch(/lg:grid-cols-6/);
   });
 
   test("long shelves never push the page itself sideways", () => {
@@ -376,3 +388,16 @@ describe("playback from a card behaves like every other play in the app", () => 
 function convexHome() {
   return readSource("src/convex/recommend.ts");
 }
+
+describe("no generic Home shelf can be filled by one artist", () => {
+  // These rows come from genre searches, which the provider often answers
+  // with a single artist's catalogue. They have no profile to balance against,
+  // so the cap is the only thing between them and a one-artist row.
+  for (const id of ["discover", "timeOfDay", "seasonal"]) {
+    test(`${id} is capped at two cards per artist`, () => {
+      expect(home).toContain(
+        `{ id: "${id}", items: capPerArtist(usable(remote.${id}), 2) }`,
+      );
+    });
+  }
+});

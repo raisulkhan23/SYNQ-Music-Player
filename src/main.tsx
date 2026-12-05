@@ -21,10 +21,20 @@ import {
   applyCardTransparency,
   readCardTransparency,
 } from "@/lib/cardTransparency";
+import {
+  applyInterfacePrefs,
+  readInterfacePrefs,
+} from "@/lib/interfacePrefs";
 import { usePlayerStore } from "@/store/player";
 import { applyAnimationLevel, readAnimationLevel } from "@/lib/motion";
 import { installImageFallback } from "@/lib/imageFallback";
+import { isNativeShell } from "@/lib/nativeShell";
+import { isDesktopShell } from "@/lib/pwa";
+import { isFileProtocol, routerBasename } from "@/lib/publicAsset";
 import "./index.css";
+// The glass material scale reads the theme tokens above and must win over the
+// generic surface utilities, so it loads last.
+import "./glass.css";
 
 // SYNQ defaults to dark; restore the user's theme mode before first paint.
 document.documentElement.classList.add("dark");
@@ -45,6 +55,10 @@ applyAnimationLevel(readAnimationLevel());
 // Restore the saved card transparency before paint so glass panels never flash
 // at the default opacity first.
 applyCardTransparency(readCardTransparency());
+// Interface personalization (floating-panel corner + root type size), restored
+// before paint for the same reason: a saved radius must never flash the default
+// for one frame on the way in.
+applyInterfacePrefs(readInterfacePrefs());
 // Broken remote artwork (expired CDN urls, rate-limited hosts, dead assets)
 // must show the app's neutral placeholder instead of the browser's
 // broken-image glyph. The install is idempotent and lives at module scope for
@@ -101,6 +115,7 @@ import ImportHub from "./pages/ImportHub.tsx";
 import Artist from "./pages/Artist.tsx";
 import Album from "./pages/Album.tsx";
 import Liked from "./pages/Liked.tsx";
+import Albums from "./pages/Albums.tsx";
 import Playlists from "./pages/Playlists.tsx";
 import PlaylistDetail from "./pages/PlaylistDetail.tsx";
 import Admin from "./pages/Admin.tsx";
@@ -117,6 +132,14 @@ import NotFound from "./pages/NotFound.tsx";
 import Support from "./pages/Support.tsx";
 import Privacy from "./pages/Privacy.tsx";
 import Terms from "./pages/Terms.tsx";
+// The website's front door. It is NOT dead code: "/" renders it for anyone
+// arriving in a browser — see `RootRoute` below, which sends the packaged
+// shells and an installed PWA straight to /home instead.
+import Landing from "./pages/Landing.tsx";
+// The Melo redesign surface. Mounted at /melo on the redesign branch so it can
+// be reviewed without disturbing the existing shell; see
+// docs/melo-reverse-engineering.md for the blueprint it implements.
+import MeloPreview from "./melo/MeloPreview.tsx";
 
 // Simple loading fallback for route transitions
 function RouteLoading() {
@@ -125,6 +148,32 @@ function RouteLoading() {
       <div className="animate-pulse text-muted-foreground">Loading...</div>
     </div>
   );
+}
+
+/**
+ * What "/" means.
+ *
+ * Two audiences arrive at the same URL with opposite expectations. Someone
+ * typing synqmusic.pages.dev has never seen the product and needs the marketing
+ * page: what it is, what it costs, and a way in. Someone who installed SYNQ as
+ * an Android/iOS/Electron app — or added it to their home screen — already made
+ * that decision; showing them a sales page on every launch is noise, so they go
+ * straight to the music.
+ *
+ * The check runs at render, not at module load, because the Capacitor bridge is
+ * injected by the native shell around the same time the bundle starts, and a
+ * module-level answer could be read before it exists. `/home` is the same page
+ * either way, so nothing is duplicated — only the address of the front door
+ * differs.
+ */
+function RootRoute() {
+  const launchedAsApp =
+    isNativeShell() ||
+    isDesktopShell() ||
+    isFileProtocol() ||
+    new URLSearchParams(window.location.search).get("source") === "pwa";
+  if (launchedAsApp) return <Navigate to="/home" replace />;
+  return <Landing />;
 }
 
 /** Page-level Suspense boundary: lazy page chunks suspend HERE instead of
@@ -184,7 +233,7 @@ function RouteErrorCard({
   onRetry: () => void;
 }) {
   return (
-    <div className="flex flex-col items-center gap-4 rounded-3xl border border-dashed border-white/10 px-6 py-20 text-center">
+    <div className="flex flex-col items-center gap-4 rounded-3xl border border-white/[0.07] bg-white/[0.02] px-6 py-20 text-center">
       <p className="font-display text-lg font-semibold">
         This page didn&apos;t load
       </p>
@@ -201,7 +250,7 @@ function RouteErrorCard({
       <button
         type="button"
         onClick={onRetry}
-        className="rounded-full bg-[rgb(var(--tint))] px-5 py-2.5 text-sm font-semibold text-black"
+        className="rounded-full bg-[rgb(var(--tint-fill))] px-5 py-2.5 text-sm font-semibold text-black"
       >
         Try again
       </button>
@@ -276,7 +325,7 @@ class RootErrorBoundary extends React.Component<
             <button
               type="button"
               onClick={() => window.location.reload()}
-              className="mt-5 rounded-full bg-[rgb(var(--tint))] px-5 py-2.5 text-sm font-semibold text-black"
+              className="mt-5 rounded-full bg-[rgb(var(--tint-fill))] px-5 py-2.5 text-sm font-semibold text-black"
             >
               Reload SYNQ
             </button>
@@ -324,7 +373,10 @@ const convex = new ConvexReactClient(
   convexUrl || "https://about.blank.internal",
   // skipConvexDeploymentUrlCheck: the stand-in above is deliberately not a
   // real deployment id, and the SDK aborts on that check otherwise.
-  convexUrl ? undefined : ({ skipConvexDeploymentUrlCheck: true } as any),
+  // No cast: `skipConvexDeploymentUrlCheck` is a real field of
+  // ConvexReactClientOptions. Casting the object to `unknown` only made the
+  // whole argument unassignable and broke `tsc -b`.
+  convexUrl ? undefined : { skipConvexDeploymentUrlCheck: true },
 );
 
 /** Keeps \`html.perf-lite\` in sync with the store.
@@ -400,13 +452,26 @@ createRoot(document.getElementById("root")!).render(
         <VlyToolbar />
       </ToolbarErrorBoundary>
       <ConvexAuthProvider client={convex}>
-        <BrowserRouter>
+        <BrowserRouter basename={routerBasename()}>
           <RouteSyncer />
           <PerformanceModeSync />
           <ScrollToTop />
           <MotionPrefs>
             <Suspense fallback={<RouteLoading />}>
               <Routes>
+                {/* The website's front door. `RootRoute` renders the landing
+                    page in a browser and redirects the packaged shells and an
+                    installed PWA to /home, so the marketing page is back
+                    without putting it in front of someone who already has the
+                    app. */}
+                <Route
+                  path="/"
+                  element={
+                    <PageBoundary>
+                      <RootRoute />
+                    </PageBoundary>
+                  }
+                />
                 <Route
                   path="/auth"
                   element={<AuthPage redirectAfterAuth="/home" />}
@@ -444,22 +509,6 @@ createRoot(document.getElementById("root")!).render(
                   gate is a courtesy, not a security control.
                 */}
                 <Route element={<AppShell />}>
-                  {/* "/" is the product itself. SYNQ is an app, not a
-                      marketing site: the packaged Android build and the
-                      installed PWA launch at "/", and what should greet
-                      someone is the music experience, not a landing page (the
-                      deferred-auth model already lets a signed-out visitor
-                      browse /home). The marketing page stays in
-                      src/pages/Landing.tsx for tests that assert its copy,
-                      but nothing routes to it. */}
-                  <Route
-                    path="/"
-                    element={
-                      <PageBoundary>
-                        <Home />
-                      </PageBoundary>
-                    }
-                  />
                   <Route
                     path="/home"
                     element={
@@ -522,6 +571,16 @@ createRoot(document.getElementById("root")!).render(
                       <RequireAuth>
                         <PageBoundary>
                           <Liked />
+                        </PageBoundary>
+                      </RequireAuth>
+                    }
+                  />
+                  <Route
+                    path="/albums"
+                    element={
+                      <RequireAuth>
+                        <PageBoundary>
+                          <Albums />
                         </PageBoundary>
                       </RequireAuth>
                     }
@@ -617,6 +676,14 @@ createRoot(document.getElementById("root")!).render(
                     }
                   />
                 </Route>
+                <Route
+                  path="/melo"
+                  element={
+                    <PageBoundary>
+                      <MeloPreview />
+                    </PageBoundary>
+                  }
+                />
                 <Route path="/support" element={<Support />} />
                 <Route path="/privacy" element={<Privacy />} />
                 <Route path="/terms" element={<Terms />} />

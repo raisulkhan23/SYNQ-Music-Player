@@ -56,7 +56,8 @@ export type DownloadRefusalCode =
   | "not-configured"
   | "rate-limited"
   | "network"
-  | "invalid-request";
+  | "invalid-request"
+  | "unsupported-platform";
 
 /** One refusal, with copy the UI can show verbatim. */
 export interface DownloadRefusal {
@@ -121,9 +122,10 @@ export function authorizedTrackId(providerId: string | number): string {
  *
  * This is a UX filter, NOT a security control. The server independently
  * re-verifies every grant; a client that forges its way past this function
- * still gets a refusal.
+ * still gets a refusal. Callers ask `downloadAvailability`, which wraps it —
+ * there is no second predicate to keep in step.
  */
-export function isTrackDownloadable(
+function isTrackDownloadable(
   trackId: string | null | undefined,
   jamendoId?: string | null,
   soundcloudId?: string | null,
@@ -217,12 +219,18 @@ export function authorizedFilename(
 
 /** Messages for every way a download can be refused, in SYNQ's own voice. */
 export const DOWNLOAD_MESSAGES: Record<DownloadRefusalCode, string> = {
-  "not-authorized": "Downloads aren't available for this track.",
+  // Says WHAT the rule is, not just that the press failed: YouTube uploads are
+  // playable but never downloadable, and a SoundCloud track is only
+  // downloadable when its artist turned downloads on.
+  "not-authorized":
+    "SYNQ can only save music the artist released for download — this track can be played, not downloaded.",
   "not-found": "That track is no longer available for download.",
   "not-configured": "Downloads aren't set up on this deployment yet.",
   "rate-limited": "Too many download requests just now. Try again shortly.",
   network: "Couldn't reach the audio source. Check your connection and retry.",
   "invalid-request": "That track can't be downloaded.",
+  "unsupported-platform":
+    "Downloads are available only in the SYNQ Android and desktop apps.",
 };
 
 /** Build a refusal with the canonical message and the right retry hint. */
@@ -273,20 +281,13 @@ export function downloadAvailability(
   jamendoId?: string | null,
   soundcloudId?: string | null,
 ): DownloadAvailability {
-  if (isTrackDownloadable(trackId, jamendoId, soundcloudId)) {
-    const target = downloadTargetId(trackId, jamendoId, soundcloudId);
-    return {
-      allowed: true,
-      decision: {
-        ok: true,
-        providerId:
-          target ??
-          jamendoId ??
-          authorizedProviderId(trackId) ??
-          soundcloudProviderId(soundcloudId ?? trackId) ??
-          "",
-      },
-    };
-  }
-  return { allowed: false, decision: refuse("not-authorized") };
+  // The target is the provider id the download API is asked about, so it is
+  // also the only provider the decision may name. "Eligible but with nothing
+  // to ask about" is a contradiction, and an empty provider id would reach the
+  // native queue as a request it can never satisfy.
+  const target = isTrackDownloadable(trackId, jamendoId, soundcloudId)
+    ? downloadTargetId(trackId, jamendoId, soundcloudId)
+    : null;
+  if (!target) return { allowed: false, decision: refuse("not-authorized") };
+  return { allowed: true, decision: { ok: true, providerId: target } };
 }

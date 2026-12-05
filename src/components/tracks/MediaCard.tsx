@@ -3,6 +3,7 @@ import { albumPath, artistPath } from "@/lib/artistLinks";
 import { cn } from "@/lib/utils";
 import { cleanArtistName, cleanTrackTitle, type YtItem } from "@/lib/youtube";
 import { usePlayerStore } from "@/store/player";
+import { useTrackTitleMap } from "@/lib/trackTitles";
 import { ListMusic, Loader2, Pause, Play } from "lucide-react";
 import { Link } from "react-router";
 import type { ReactNode } from "react";
@@ -61,10 +62,11 @@ export function MediaCard({
       ? albumPath(item.artist, item.album)
       : null;
 
+  const titleOverrides = useTrackTitleMap();
   const title =
     variant === "artist"
       ? cleanArtistName(item.artist, item.title)
-      : cleanTrackTitle(item.title);
+      : (titleOverrides[item.id] ?? cleanTrackTitle(item.title));
   // A release card's title is an ALBUM name, not a song name, so comparing the
   // artist against it is wrong: a self-titled record ("Taylor Swift" by Taylor
   // Swift, "Weezer" by Weezer) would have its artist credit thrown away and the
@@ -101,15 +103,18 @@ export function MediaCard({
           }
         }}
         className={cn(
-          "block w-full rounded-xl p-2 text-left transition-colors duration-200",
-          "hover:bg-white/[0.06] focus-visible:bg-white/[0.06] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[rgb(var(--tint))]",
+          // melo card language: rounded-[16px] padding block, surface-step
+          // hover with a -4px lift, and a cover corner a step tighter than
+          // the card so the artwork reads as an inset object.
+          "press-98 block w-full rounded-[var(--radius-card)] p-2 text-left transition-[color,background-color,border-color,transform] duration-200 hover:-translate-y-1",
+          "hover:bg-[var(--surface-container)] focus-visible:bg-[var(--surface-container)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[rgb(var(--tint))]",
         )}
       >
         <div className="relative">
           <div
             className={cn(
-              "relative aspect-square w-full overflow-hidden bg-white/[0.04] ring-1 ring-white/10",
-              round ? "rounded-full" : "rounded-lg",
+              "relative aspect-square w-full overflow-hidden bg-white/[0.04] ring-1 ring-white/10 transition-transform duration-200",
+              round ? "rounded-full" : "rounded-[var(--radius-cover)]",
             )}
           >
             {item.thumbnail ? (
@@ -148,10 +153,10 @@ export function MediaCard({
                 }}
                 className={cn(
                   "absolute right-2 bottom-2 z-10 flex size-10 items-center justify-center rounded-full",
-                  "bg-[rgb(var(--tint))] text-black shadow-lg transition-all duration-200",
+                  "bg-[rgb(var(--tint-fill))] text-black shadow-lg transition-ui duration-200",
                   // Hover reveals on pointer devices; on touch the card has no
                   // hover, so the control stays put and out of the way.
-                  "translate-y-1 opacity-0 group-hover:translate-y-0 group-hover:opacity-100",
+                  "translate-y-1 opacity-0 [@media(hover:hover)]:group-hover:translate-y-0 group-hover:opacity-100",
                   "focus-visible:translate-y-0 focus-visible:opacity-100 max-sm:translate-y-0 max-sm:opacity-100",
                   resolving && "max-sm:opacity-100",
                 )}
@@ -165,8 +170,11 @@ export function MediaCard({
                 )}
               </button>
             ) : null}
+            {/* Solid, not blurred: a 20px chip gets no visible benefit from its
+                own backdrop read-back, and a shelf of cards was paying for
+                dozens of them. */}
             {item.duration > 0 && variant === "song" ? (
-              <span className="pointer-events-none absolute top-2 left-2 rounded-md bg-black/55 px-1.5 py-0.5 text-[10px] font-semibold text-white/90 backdrop-blur-sm">
+              <span className="pointer-events-none absolute top-2 left-2 rounded-md bg-black/70 px-1.5 py-0.5 text-[10px] font-semibold text-white/90">
                 {Math.floor(item.duration / 60)}:
                 {String(item.duration % 60).padStart(2, "0")}
               </span>
@@ -215,7 +223,7 @@ export function MediaCard({
         >
           <TrackActionsMenu
             item={item}
-            triggerClassName="flex size-8 items-center justify-center rounded-full bg-black/55 text-white/85 backdrop-blur-sm transition-colors hover:bg-black/75 hover:text-white"
+            triggerClassName="flex size-8 items-center justify-center rounded-full bg-black/70 text-white/85 transition-colors hover:bg-black/80 hover:text-white"
             extraItems={menuItems}
           />
         </div>

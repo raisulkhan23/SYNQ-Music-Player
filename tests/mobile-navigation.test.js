@@ -1,15 +1,17 @@
 import { describe, expect, test } from "bun:test";
-import { readSource } from "./helpers/tailwind-css.js";
+import { compileClasses, readSource } from "./helpers/tailwind-css.js";
 
 const shell = readSource("src/components/layout/AppShell.tsx");
 const sidebar = readSource("src/components/layout/Sidebar.tsx");
-const more = readSource("src/components/layout/MobileMoreMenu.tsx");
 const playlists = readSource("src/pages/Playlists.tsx");
+const smartPlaylists = readSource("src/components/playlists/SmartPlaylists.tsx");
+const taste = readSource("src/components/onboarding/TasteOnboarding.tsx");
+const admin = readSource("src/pages/Admin.tsx");
 const social = readSource("src/pages/Social.tsx");
 const css = readSource("src/index.css");
 
-const flatMore = more.replace(/\s+/g, " ");
 const flatPlaylists = playlists.replace(/\s+/g, " ");
+const flatSmart = smartPlaylists.replace(/\s+/g, " ");
 
 // Every destination the `lg:`-only sidebar can reach. These are exactly the
 // routes a phone listener had no way to open before the More sheet existed.
@@ -21,89 +23,54 @@ const SIDEBAR_ONLY_ROUTES = [
   "/admin",
 ];
 
-describe("mobile overflow navigation", () => {
-  test("the phone bottom bar still has exactly four items", () => {
-    const block = shell.slice(
-      shell.indexOf("const MOBILE_NAV"),
-      shell.indexOf("const DEFAULT_TINT"),
+describe("one navigation at every width", () => {
+  test("the phone has no second, shorter navigation", () => {
+    // The 4-item bottom bar and the More sheet are gone. A phone opens the
+    // same sidebar in a drawer, so every destination keeps the label desktop
+    // uses and nothing has to be hunted for in a second list.
+    expect(shell).not.toContain("MOBILE_NAV");
+    expect(shell).not.toContain("MobileMoreMenu");
+    expect(css).not.toContain(".mobile-bottom-nav");
+    expect(css).not.toContain(".mobile-topbar");
+  });
+
+  test("the sidebar is the same component docked or in a drawer", () => {
+    expect(sidebar).toContain(
+      'mobileNavOpen ? "visible translate-x-0" : "invisible -translate-x-full"',
     );
-    const entries = block.match(/to: "\/[^"]+"/g) ?? [];
-    expect(entries).toHaveLength(4);
+    expect(sidebar).toContain("lg:visible");
+    expect(sidebar).toContain("lg:static");
+    expect(sidebar).toContain('id="synq-navigation"');
   });
 
-  test("the bottom nav is still a four-column grid in CSS", () => {
-    // The layout-critical grid is owned by index.css, not by inline styles or
-    // utilities. The More sheet lives in the top bar, so the column count
-    // must NOT have changed — a 5th bottom item would need a CSS edit here
-    // and would shrink every tap target on a 360px phone.
-    expect(css).toContain("grid-template-columns: repeat(4, minmax(0, 1fr))");
+  test("the closed drawer is out of the tab order", () => {
+    // A translated panel is still focusable and still announced; visibility
+    // removes both. The docked rail restores it at lg.
+    expect(sidebar).toContain("invisible -translate-x-full");
+    expect(sidebar).toContain("tabIndex={-1}");
   });
 
-  test("the More sheet is mounted in the mobile top bar, not the sidebar", () => {
-    expect(shell).toContain("<MobileMoreMenu />");
-    // It must live in the `lg:hidden` top bar, i.e. next to the Settings
-    // button, so it disappears on desktop where the real sidebar is present.
-    const topbar = shell.indexOf('className="mobile-topbar');
-    const settings = shell.indexOf('aria-label="Settings"');
-    const moreAt = shell.indexOf("<MobileMoreMenu />");
-    expect(topbar).toBeGreaterThan(-1);
-    expect(settings).toBeGreaterThan(topbar);
-    expect(moreAt).toBeGreaterThan(topbar);
-    expect(moreAt).toBeLessThan(settings);
-    // And nowhere in the Sidebar component.
-    expect(sidebar).not.toContain("MobileMoreMenu");
+  test("Escape closes the drawer and hands focus back", () => {
+    expect(sidebar).toContain('event.key === "Escape"');
+    expect(sidebar).toContain("opener?.focus?.()");
+    expect(sidebar).toContain("(min-width: 1024px)");
   });
 
-  test("the More sheet is defined as its own component", () => {
-    expect(more).toContain("export function MobileMoreMenu(");
-    expect(more).toContain("SheetContent");
-    expect(more).toContain('aria-label="More"');
-  });
-
-  test("the More sheet links every sidebar-only destination", () => {
-    for (const route of SIDEBAR_ONLY_ROUTES) {
-      // Four are table entries; /admin is a separately gated row, so accept
-      // either shape — what matters is that the route string is reachable.
-      expect(flatMore).toMatch(new RegExp(`(to: |go\\()"${route}"`));
-    }
-  });
-
-  test("the More sheet keeps the labels the sidebar uses", () => {
-    for (const label of [
-      "Liked Songs",
-      "Recently Played",
-      "Listening Rooms",
-      "Listening Stats",
-    ]) {
-      expect(flatMore).toContain(`label: "${label}"`);
-    }
-  });
-
-  test("the admin row is gated on the same admin signal Profile uses", () => {
-    // Unconditional, an admin panel link would be dead weight for everyone
-    // else; and the gate must be the server-side status query, not a client
-    // role the user could fake.
-    expect(more).toContain("useQuery(api.admin.status)");
-    expect(more).toContain("adminStatus !== null");
-  });
-
-  test("the More sheet closes before navigating", () => {
-    // A sheet left open over the destination page traps the listener: the
-    // nav bar sits underneath it and the next tap hits the overlay.
-    expect(more).toMatch(
-      /const go = \(to: string\) => \{\s*setOpen\(false\);\s*void navigate\(to\);/,
+  test("the drawer closes on navigation", () => {
+    expect(sidebar).toMatch(
+      /useEffect\(\(\) => \{\s*setMobileNavOpen\(false\);\s*\}, \[location\.pathname, setMobileNavOpen\]\);/,
     );
   });
 
-  test("the More sheet respects the phone safe areas", () => {
-    expect(more).toContain("pt-[env(safe-area-inset-top)]");
-    expect(more).toContain("pb-[env(safe-area-inset-bottom)]");
+  test("the top bar carries the drawer handle below lg", () => {
+    const topbar = readSource("src/components/shell/TopBar.tsx");
+    expect(topbar).toContain('aria-controls="synq-navigation"');
+    expect(topbar).toContain("setMobileNavOpen(true)");
   });
 
-  test("the More sheet marks itself active on its own destinations", () => {
-    expect(flatMore).toContain(
-      "EXTRA_DESTINATIONS.some((d) => d.to === location.pathname)",
-    );
+  test("opening the drawer dims the page behind it", () => {
+    expect(shell).toContain("bg-black/60");
+    expect(shell).toContain("setMobileNavOpen(false)");
   });
 });
 
@@ -138,6 +105,64 @@ describe("library page shortcuts", () => {
   test("the shortcut row reflects the current route", () => {
     expect(playlists).toContain("useLocation");
     expect(flatPlaylists).toContain("location.pathname === to");
+  });
+});
+
+describe("smart playlist builder sheet", () => {
+  test("the sheet stacks above the navigation drawer", () => {
+    // The drawer is fixed at z-50 and its scrim at z-45, both later in the
+    // document than a page's own sheet, so at an equal z-index the sheet's
+    // rule row and its Create button painted underneath the drawer.
+    expect(flatSmart).toContain(
+      "fixed inset-0 z-[60] flex items-end justify-center",
+    );
+  });
+
+  test("the sheet keeps its actions above the system navigation bar", () => {
+    expect(flatSmart).toContain(
+      "pb-[max(1.25rem,env(safe-area-inset-bottom))]",
+    );
+    // The height cap subtracts the same inset, so adding the padding cannot
+    // push the top of a tall sheet off the screen.
+    expect(flatSmart).toContain(
+      "max-h-[calc(92dvh_-_env(safe-area-inset-bottom))]",
+    );
+    // Desktop keeps the centred modal: no phone inset, original cap.
+    expect(flatSmart).toContain("sm:max-h-[92vh]");
+  });
+  test("the sheet's phone utilities are real, not dropped class names", async () => {
+    // A typo in an arbitrary value silently emits NOTHING, which would put the
+    // actions back under the nav with no visible error anywhere.
+    const css = await compileClasses([
+      "z-[60]",
+      "max-h-[calc(92dvh_-_env(safe-area-inset-bottom))]",
+      "pb-[max(1.25rem,env(safe-area-inset-bottom))]",
+    ]);
+    expect(css).toMatch(/z-index:\s*60/);
+    expect(css).toMatch(/max-height:[^;}]*safe-area-inset-bottom/);
+    expect(css).toMatch(/padding-bottom:[^;}]*safe-area-inset-bottom/);
+  });
+});
+
+describe("other phone overlays clear the nav and the system bar", () => {
+  test("the onboarding sheet keeps Start listening above the system bar", () => {
+    // Same bottom-sheet shape as the smart-playlist builder: pinned to the
+    // bottom of the viewport, so its last row needs the nav inset and its
+    // height cap has to subtract it.
+    const flatTaste = taste.replace(/\s+/g, " ");
+    expect(flatTaste).toContain("pb-[max(1.5rem,env(safe-area-inset-bottom))]");
+    expect(flatTaste).toContain(
+      "max-h-[calc(92dvh_-_env(safe-area-inset-bottom))]",
+    );
+  });
+
+  test("the admin profile overlay outranks the navigation drawer", () => {
+    // It renders inside the page rather than portalled to the body, so `z-50`
+    // tied with the drawer and lost on document order, and the drawer painted
+    // over the overlay.
+    expect(admin.replace(/\s+/g, " ")).toContain(
+      "fixed inset-0 z-[60] flex items-center justify-center",
+    );
   });
 });
 

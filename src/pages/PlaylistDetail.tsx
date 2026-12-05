@@ -26,6 +26,7 @@ import { formatTime } from "@/lib/format";
 import {
   chunkRepairBatches,
   needsRepair,
+  REPAIR_BATCH_SIZE,
   REPAIR_EMPTY_STREAK_LIMIT,
   REPAIR_MAX_PASSES,
   type ImportedRow,
@@ -58,7 +59,9 @@ export default function PlaylistDetail() {
   const addTrack = useMutation(api.playlists.addTrack);
   const searchYt = useAction(api.youtube.searchYoutube);
   const resolveImported = useAction(api.playlists.resolveImportedTracks);
+  const resolveArtwork = useAction(api.playlists.resolveImportedArtwork);
   const applyRepairs = useMutation(api.playlists.applyImportedRepairs);
+  const applyArtwork = useMutation(api.playlists.applyImportedArtwork);
   const playTrack = usePlayerStore((s) => s.playTrack);
   const playListOrdered = usePlayerStore((s) => s.playListOrdered);
   const startPlaylistRadio = usePlayerStore((s) => s.startPlaylistRadio);
@@ -221,6 +224,62 @@ export default function PlaylistDetail() {
     };
   }, [playlist, resolveImported, applyRepairs]);
 
+  // Artwork is the part listeners actually see, and YouTube's search endpoint
+  // is throttled from this deployment's IP, so it fails most of the time and
+  // leaves the playlist looking broken. Apple's catalogue search is a normal
+  // unauthenticated endpoint that returns real album art for the same song,
+  // so it runs as its own pass and fills in the covers the YouTube pass could
+  // not. It never touches a cover or a length that already holds a value.
+  const artworkInFlight = useRef(false);
+  useEffect(() => {
+    if (!playlist || artworkInFlight.current) return;
+    const missing = storedRowsRef.current.filter(
+      (row) => !row.coverUrl?.trim() && row.title.trim(),
+    );
+    if (missing.length === 0) return;
+    let cancelled = false;
+    artworkInFlight.current = true;
+    const run = async () => {
+      try {
+        // Paced, one batch at a time, mirroring the YouTube pass.
+        const batches: typeof missing[] = [];
+        for (let i = 0; i < missing.length; i += REPAIR_BATCH_SIZE) {
+          batches.push(missing.slice(i, i + REPAIR_BATCH_SIZE));
+        }
+        for (const batch of batches) {
+          if (cancelled) return;
+          let result: { resolved: { id: string; artwork: string; duration: number }[]; answered: string[] } | null = null;
+          try {
+            result = await resolveArtwork({
+              tracks: batch.map((row) => ({
+                id: row.id,
+                title: row.title,
+                artist: row.artist,
+              })),
+            });
+          } catch {
+            result = null;
+          }
+          if (cancelled || !result || result.resolved.length === 0) continue;
+          try {
+            await applyArtwork({
+              playlistId: playlist._id,
+              artworks: result.resolved,
+            });
+          } catch {
+            return;
+          }
+        }
+      } finally {
+        artworkInFlight.current = false;
+      }
+    };
+    void run();
+    return () => {
+      cancelled = true;
+    };
+  }, [playlist, resolveArtwork, applyArtwork]);
+
   if (playlist === undefined) {
     return (
       <div className="flex flex-col gap-3 py-10">
@@ -245,7 +304,7 @@ export default function PlaylistDetail() {
         </div>
         <Link
           to="/playlists"
-          className="mt-1 rounded-full bg-[rgb(var(--tint))] px-5 py-2.5 text-sm font-semibold text-black"
+          className="mt-1 rounded-full bg-[rgb(var(--tint-fill))] px-5 py-2.5 text-sm font-semibold text-black"
         >
           Back to playlists
         </Link>
@@ -509,10 +568,7 @@ export default function PlaylistDetail() {
       <div className="flex flex-col gap-5 sm:flex-row sm:items-end">
         <PlaylistCover urls={rows.map((row) => row.thumbnail)} />
         <div className="min-w-0">
-          <p className="text-[11px] font-semibold tracking-[0.2em] text-muted-foreground uppercase">
-            Playlist
-          </p>
-          <h1 className="mt-1 truncate font-display text-3xl font-bold tracking-tight sm:text-4xl">
+          <h1 className="truncate font-display text-3xl leading-[1.05] font-semibold tracking-[-0.03em] sm:text-4xl">
             {playlist.name}
           </h1>
           {playlist.description && (
@@ -542,7 +598,7 @@ export default function PlaylistDetail() {
               type="button"
               onClick={() => void playAll()}
               disabled={resolvingId !== null}
-              className="flex items-center gap-2 rounded-full bg-[rgb(var(--tint))] px-5 py-2.5 text-sm font-semibold text-black shadow-[0_8px_30px_rgb(var(--tint)/0.35)] transition-all hover:scale-[1.03] active:scale-95 disabled:opacity-60"
+              className="flex items-center gap-2 rounded-full bg-[rgb(var(--area))] px-5 py-2.5 text-sm font-semibold text-[rgb(var(--area-ink))] transition-colors hover:brightness-105 active:brightness-95 disabled:opacity-60"
             >
               <Play className="size-4 fill-current" />
               {resolvingId === "__all__" ? "Loading…" : "Play all"}
@@ -551,7 +607,7 @@ export default function PlaylistDetail() {
               <button
                 type="button"
                 onClick={shuffleAll}
-                className="flex items-center gap-2 rounded-full border border-white/15 bg-white/[0.05] px-5 py-2.5 text-sm font-semibold transition-colors hover:bg-white/[0.1]"
+                className="flex items-center gap-2 rounded-full border border-white/10 px-5 py-2.5 text-sm font-medium text-muted-foreground transition-colors hover:border-white/20 hover:text-foreground"
               >
                 <Shuffle className="size-4" />
                 Shuffle
@@ -628,7 +684,7 @@ export default function PlaylistDetail() {
       )}
 
       {rows.length > 0 ? (
-        <div className="flex flex-col gap-0.5">
+        <div className="stagger-in flex flex-col gap-0.5">
           {rows.length > 5 && (
             <div className="relative mb-3 max-w-sm">
               <SearchIcon className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
@@ -673,14 +729,14 @@ export default function PlaylistDetail() {
           )}
         </div>
       ) : (
-        <div className="flex flex-col items-center gap-3 rounded-3xl border border-dashed border-white/10 py-16 text-center">
+        <div className="flex flex-col items-center gap-3 rounded-3xl border border-white/[0.07] bg-white/[0.02] py-16 text-center">
           <ListMusic className="size-10 text-muted-foreground/40" />
           <p className="max-w-sm text-sm text-muted-foreground">
             This playlist is empty. Add songs from search results.
           </p>
           <Link
             to="/search"
-            className="mt-1 rounded-full bg-[rgb(var(--tint))] px-5 py-2.5 text-sm font-semibold text-black"
+            className="mt-1 rounded-full bg-[rgb(var(--tint-fill))] px-5 py-2.5 text-sm font-semibold text-black"
           >
             Find music
           </Link>

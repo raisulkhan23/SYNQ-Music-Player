@@ -78,6 +78,10 @@ export function CommandPalette() {
     const onKey = (event: KeyboardEvent) => {
       if (event.key?.toLowerCase() !== "k") return;
       if (!event.metaKey && !event.ctrlKey) return;
+      // Shift is what separates the two: ⌘/Ctrl+K focuses the global search
+      // field (the reference app's shortcut, owned by the top bar), and
+      // ⌘/Ctrl+Shift+K opens this palette.
+      if (!event.shiftKey) return;
       // Otherwise the browser also acts on it (focus its search bar on some
       // platforms, or opens the dev tools find-in-page on others).
       event.preventDefault();
@@ -239,7 +243,7 @@ export function CommandPaletteHint({
         type="button"
         onClick={() => setOpen(true)}
         aria-label="Open command palette"
-        title="Search (⌘K)"
+        title="Search (⌘⇧K)"
         className={cn(
           "flex size-9 shrink-0 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-white/[0.06] hover:text-foreground",
           className,
@@ -254,7 +258,7 @@ export function CommandPaletteHint({
       type="button"
       onClick={() => setOpen(true)}
       aria-label="Open command palette"
-      title="Search (⌘K)"
+      title="Search (⌘⇧K)"
       className={cn(
         "flex w-full items-center gap-2 rounded-lg border border-white/10 bg-white/[0.03] px-3 py-2 text-[13px] text-muted-foreground transition-colors hover:border-white/20 hover:text-foreground",
         className,
@@ -263,7 +267,7 @@ export function CommandPaletteHint({
       <Search className="size-4 shrink-0" />
       <span className="flex-1 text-left">Search</span>
       <kbd className="shrink-0 rounded border border-white/10 bg-white/[0.06] px-1.5 py-0.5 text-[10px]">
-        ⌘K
+        ⌘⇧K
       </kbd>
     </button>
   );

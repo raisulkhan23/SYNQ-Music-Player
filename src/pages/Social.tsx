@@ -5,6 +5,7 @@ import { useMutation, useQuery } from "convex/react";
 import { Loader2, Radio } from "lucide-react";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
+import { PageHeader, primaryActionClass } from "@/components/shell/PageHeader";
 
 /**
  * Listening Rooms — shared rooms where everyone who joins hears the same
@@ -36,15 +37,10 @@ export default function Social() {
 
   return (
     <div className="flex flex-col gap-6">
-      <header>
-        <h1 className="font-display flex items-center gap-2 text-2xl font-bold tracking-tight sm:text-3xl">
-          <Radio className="size-6 text-[rgb(var(--tint))]" />
-          Listening Rooms
-        </h1>
-        <p className="mt-1 text-sm text-muted-foreground">
-          Create a room and everyone who joins hears what you're playing.
-        </p>
-      </header>
+      <PageHeader
+        title="Listening Rooms"
+        description="Create a room and everyone who joins hears what you're playing."
+      />
 
       {/* flex-wrap + min-w-0: the input is `w-full max-w-xs`, and next to the
           Create button that overran a 360px phone instead of wrapping. */}
@@ -60,7 +56,7 @@ export default function Social() {
           type="button"
           onClick={handleCreate}
           disabled={busy || !name.trim()}
-          className="flex items-center gap-2 rounded-full bg-[rgb(var(--tint))] px-4 py-2 text-sm font-semibold text-black transition-opacity disabled:opacity-40"
+          className={primaryActionClass}
         >
           {busy ? (
             <Loader2 className="size-4 animate-spin" />
@@ -74,9 +70,8 @@ export default function Social() {
       {rooms === undefined ? (
         <div className="h-24 animate-pulse rounded-2xl bg-white/[0.04]" />
       ) : rooms.length === 0 ? (
-        <div className="rounded-2xl border border-white/[0.07] bg-white/[0.03] p-10 text-center">
-          <Radio className="mx-auto size-10 text-muted-foreground/50" />
-          <p className="mt-3 font-display text-lg font-semibold">
+        <div className="rounded-2xl border border-white/[0.07] p-10 text-center">
+          <p className="font-display text-lg font-semibold tracking-[-0.01em]">
             No rooms open
           </p>
           <p className="mt-1 text-sm text-muted-foreground">
@@ -91,11 +86,8 @@ export default function Social() {
             return (
               <div
                 key={r._id}
-                className="flex items-center gap-3 rounded-2xl border border-white/[0.07] bg-white/[0.03] p-4"
+                className="flex items-center gap-3 rounded-2xl border border-white/[0.07] p-4"
               >
-                <span className="flex size-10 items-center justify-center rounded-xl bg-[rgb(var(--tint)_/_0.14)] text-[rgb(var(--tint))]">
-                  <Radio className="size-5" />
-                </span>
                 <div className="min-w-0 flex-1">
                   <p className="truncate text-sm font-semibold">{r.name}</p>
                   <p className="truncate text-xs text-muted-foreground">

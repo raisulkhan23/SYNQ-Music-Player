@@ -19,6 +19,7 @@
 // ---------------------------------------------------------------------------
 
 import { useCallback, useEffect, useState } from "react";
+import { isNativeShell } from "@/lib/nativeShell";
 
 /** Path of the service worker, served from /public so it is root-scoped. */
 export const SERVICE_WORKER_PATH = "/sw.js";
@@ -131,9 +132,11 @@ export function resolveInstallState(input: {
   ios: boolean;
   /** Packaged desktop shell: there is nothing to install into a browser. */
   desktop?: boolean;
+  /** Packaged Android/iOS shell: the app is already installed. */
+  native?: boolean;
 }): InstallState {
   if (input.installed) return "installed";
-  if (input.desktop) return "unavailable";
+  if (input.desktop || input.native) return "unavailable";
   if (input.dismissed) return "dismissed";
   if (input.promptCaptured) return "ready";
   if (input.ios) return "manual";
@@ -457,6 +460,7 @@ export function usePwaInstall() {
     dismissed,
     ios: isIos(),
     desktop: isDesktopShell(),
+    native: isNativeShell(),
   });
 
   /** Ask the browser to install. Returns false when it cannot be done. */

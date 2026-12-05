@@ -87,7 +87,7 @@ export function AccountMenu({
               className,
             )}
           >
-            <span className="flex size-9 shrink-0 items-center justify-center overflow-hidden rounded-full bg-[rgb(var(--tint))] text-sm font-bold text-black ring-2 ring-white/10">
+            <span className="flex size-9 shrink-0 items-center justify-center overflow-hidden rounded-full bg-[rgb(var(--tint-fill))] text-sm font-bold text-black ring-2 ring-white/10">
               {avatar}
             </span>
             <span className="min-w-0 flex-1">
@@ -126,7 +126,7 @@ export function AccountMenu({
           aria-label="Account menu"
           title={name}
           className={cn(
-            "flex size-10 items-center justify-center overflow-hidden rounded-full bg-[rgb(var(--tint))] text-sm font-bold text-black ring-2 ring-white/10 transition-opacity hover:opacity-90",
+            "flex size-10 items-center justify-center overflow-hidden rounded-full bg-[rgb(var(--tint-fill))] text-sm font-bold text-black ring-2 ring-white/10 transition-opacity hover:opacity-90",
             className,
           )}
         >

@@ -6,6 +6,7 @@ import { SeekBar } from "@/components/player/SeekBar";
 import { TransportControls } from "@/components/player/TransportControls";
 import { useTrackLyrics } from "@/components/player/useTrackLyrics";
 import { wordFill } from "@/lib/yrcParse";
+import { centreActiveLine } from "@/lib/scrollWithin";
 import { VisualizerCanvas } from "@/components/player/VisualizerCanvas";
 import { VolumeControl } from "@/components/player/VolumeControl";
 import {
@@ -37,7 +38,7 @@ import {
   AUDIO_EFFECT_DELAY_MESSAGE,
   AUDIO_FILTERS as FILTER_DEFS,
 } from "@/lib/audio";
-import { usePlayerStore } from "@/store/player";
+import { noteTrackDownloaded, usePlayerStore } from "@/store/player";
 import { toast } from "sonner";
 import { useAction } from "convex/react";
 import { api } from "@/convex/_generated/api";
@@ -46,8 +47,13 @@ import {
   downloadTargetId,
   DOWNLOAD_MESSAGES,
 } from "@/lib/downloadAuth";
-import { requestAuthorizedDownload } from "@/lib/authorizedDownload";
-import { getDownloadManager } from "@/lib/downloads";
+import {
+  requestAuthorizedDownload,
+  requestStreamDownload,
+} from "@/lib/authorizedDownload";
+import { youTubeVideoId } from "@/lib/localStream";
+import { useNativeDownloadRecord } from "@/hooks/useNativeDownloads";
+import { nativeDownloadsSupported } from "@/lib/nativeDownloads";
 import {
   ChevronDown,
   Crosshair,
@@ -62,21 +68,25 @@ import {
   Moon,
   Repeat,
   Scissors,
+  SlidersHorizontal,
   Undo2,
   X,
   Waves,
 } from "lucide-react";
+// melo's player chrome (the bar and this surface share one stylesheet, so the
+// transport, scrubber and pills are literally the same rules on both).
+import "./meloPlayer.css";
+import { AudioSettingsPanel } from "@/components/player/AudioSettingsPanel";
 import { cn } from "@/lib/utils";
+import { useTrackTitleMap } from "@/lib/trackTitles";
+import { gradientStops, useLyricSync } from "@/lib/lyricSync";
 import { copyText } from "@/lib/clipboard";
 import { buildTrackShareUrl } from "@/lib/shareLink";
 import { formatRemaining, useSleepCountdown } from "@/lib/sleepTimer";
 import {
   IMAGE_WALLPAPER_MARKER,
   LIVE_WALLPAPER_MARKER,
-  listWallpaperFiles,
-  wallpaperMarker,
 } from "@/lib/wallpaperStorage";
-import { RAW_WALLPAPER_KEY } from "@/store/player";
 
 const SLEEP_OPTIONS: { label: string; value: number | "end" | "queue" }[] = [
   { label: "5 minutes", value: 5 },
@@ -110,7 +120,7 @@ function SleepTimerButton() {
           // the mobile now-playing view. The mobile header has room for it: the
           // album-name block on the left of this cluster is sm-only.
           className={cn(
-            "relative rounded-full p-2 transition-colors hover:bg-white/[0.06]",
+            "glass-subtle glass-pill relative rounded-full p-2 transition-colors",
             active
               ? "text-[rgb(var(--tint))]"
               : "text-muted-foreground hover:text-foreground",
@@ -118,7 +128,7 @@ function SleepTimerButton() {
         >
           <Moon className="size-4" />
           {active && (
-            <span className="absolute top-1.5 right-1.5 size-1.5 rounded-full bg-[rgb(var(--tint))]" />
+            <span className="absolute top-1.5 right-1.5 size-1.5 rounded-full bg-[rgb(var(--tint-fill))]" />
           )}
         </button>
       </DropdownMenuTrigger>
@@ -183,6 +193,7 @@ function LyricsPanel({
   activeIndex,
   wordLines,
   containerRef,
+  time,
 }: {
   onClose: () => void;
   lines: { t: number; text: string; blank?: boolean }[] | null;
@@ -197,29 +208,26 @@ function LyricsPanel({
     text: string;
   }[] | null;
   containerRef: React.RefObject<HTMLDivElement | null>;
+  /** Playback time already shifted by the global lyric offset. */
+  time: number;
 }) {
   const current = usePlayerStore((s) => s.current);
+  const localCover = usePlayerStore((s) => s.localCover);
+  const currentCover =
+    localCover && current && localCover.trackId === current.id
+      ? localCover.url
+      : current?.coverUrl;
   const seek = usePlayerStore((s) => s.seek);
-  // The karaoke fill follows the playhead; the panel is mounted only while
-  // open, so this subscription costs nothing when it is closed.
-  const currentTime = usePlayerStore((s) => s.currentTime);
+  const tightness = useLyricSync((s) => s.tuning.tightness);
+  // The karaoke fill follows the lyric clock (playhead + the user's offset),
+  // so a correction shifts the fill together with the highlight.
 
   //
   // Jump back to the line that is playing now. The panel already follows the
   // active line automatically, but a listener who scrolls away to read ahead
   // had no way back except scrolling by hand. This is that way back.
   const jumpToCurrent = () => {
-    const el = containerRef.current?.querySelector<HTMLElement>(
-      "[data-active='true']",
-    );
-    if (!el) return;
-    const smooth =
-      typeof window === "undefined" ||
-      !window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    el.scrollIntoView({
-      block: "center",
-      behavior: smooth ? "smooth" : "auto",
-    });
+    centreActiveLine(containerRef.current, true);
   };
 
   // Fetching, the active-line calculation and the auto-scroll all moved into
@@ -233,7 +241,7 @@ function LyricsPanel({
       animate={{ opacity: 1, x: 0 }}
       exit={{ opacity: 0, x: 24 }}
       transition={{ duration: 0.22 }}
-      className="fixed inset-y-0 right-0 z-20 flex w-full max-w-md flex-col border-l border-white/[0.07] bg-[#0b0c11]/95 pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)] backdrop-blur-xl"
+      className="glass-frosted fixed inset-y-0 right-0 z-20 flex w-full max-w-md flex-col pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)]"
     >
       {/* Header carries the song it belongs to. Without it the panel was a
           column of words with no anchor, and on a queue with a dozen tracks
@@ -273,9 +281,9 @@ function LyricsPanel({
         </div>
         {current && (
           <div className="mt-2.5 flex min-w-0 items-center gap-2.5">
-            {current.coverUrl && (
+            {currentCover && (
               <img
-                src={current.coverUrl}
+                src={currentCover}
                 alt=""
                 className="size-9 shrink-0 rounded-md object-cover ring-1 ring-white/10"
               />
@@ -343,7 +351,7 @@ function LyricsPanel({
                     // width of the panel, and the left gutter is where the
                     // active marker lives so the text never shifts sideways
                     // when a line becomes active.
-                    "group relative block w-full rounded-r-lg py-[3px] pr-2 pl-5 text-left transition-[color,opacity,transform] duration-500 ease-out",
+                    "group relative block w-full rounded-r-lg py-[3px] pr-2 pl-5 text-left transition-[color,opacity,transform] duration-300 ease-out",
                     i === activeIndex && synced
                       ? "text-[1.15rem] leading-relaxed font-bold text-[rgb(var(--tint))]"
                       : "text-[0.95rem] leading-relaxed font-medium text-foreground/35 hover:text-foreground/70",
@@ -356,20 +364,22 @@ function LyricsPanel({
                   <span
                     aria-hidden="true"
                     className={cn(
-                      "absolute top-1/2 left-0 w-[3px] -translate-y-1/2 rounded-full bg-[rgb(var(--tint))] transition-[height,opacity] duration-500",
+                      "absolute top-1/2 left-0 w-[3px] -translate-y-1/2 rounded-full bg-[rgb(var(--tint-fill))] transition-[height,opacity] duration-300",
                       i === activeIndex && synced
                         ? "h-6 opacity-100"
                         : "h-0 opacity-0",
                     )}
                   />
-                  {wordLines && i < wordLines.length ? (
+                  {wordLines && i < wordLines.length &&
+                  wordLines[i].words.length > 0 ? (
                     /* Real per-word timings: karaoke fill. Only REAL timings
                        reach here — the parser never invents word stamps, so a
                        wrong highlight cannot be manufactured by a guess. */
                     <span className="whitespace-pre-wrap">
                       {wordLines[i].words.map((word, w) => {
-                        const fill = wordFill(word, currentTime);
+                        const fill = wordFill(word, time);
                         const sung = fill >= 1;
+                        const wipe = gradientStops(fill, tightness);
                         return (
                           <span
                             key={`${word.t0}-${w}`}
@@ -378,11 +388,11 @@ function LyricsPanel({
                                 ? undefined
                                 : fill > 0
                                   ? {
-                                      backgroundImage: `linear-gradient(90deg, rgb(var(--tint)) 0 ${Math.round(
-                                        fill * 100,
-                                      )}%, currentColor ${Math.round(
-                                        fill * 100,
-                                      )}% 100%)`,
+                                      // A real colour, not `currentColor`: the
+                                      // element's own colour is `transparent`
+                                      // here, so currentColor made the unsung
+                                      // half of the word vanish mid-fill.
+                                      backgroundImage: `linear-gradient(90deg, rgb(var(--tint)) 0 ${wipe.from}%, color-mix(in oklab, var(--foreground) 45%, transparent) ${wipe.to}% 100%)`,
                                       WebkitBackgroundClip: "text",
                                       backgroundClip: "text",
                                       color: "transparent",
@@ -423,14 +433,13 @@ function LyricsPanel({
 
 // ---------------------------------------------------------------------------
 
-/** A-B repeat loop controls. */
 /**
  * Smart intro trim, for the fullscreen player.
  *
- * The player bar's chip is hidden on phones — the mobile bar is a 68px island
- * and two wide text pills collide with the transport there — so the manual
- * skip and its undo live here instead, alongside the other playback tools.
- * The automatic probe is app-wide and unaffected.
+ * The player bar hides its tools cluster on phones — two wide text pills would
+ * collide with the wrapped transport there — so the manual skip and its undo
+ * live here instead, alongside the other playback tools. The automatic probe is
+ * app-wide and unaffected.
  */
 function IntroTrimControl() {
   const enabled = usePlayerStore((s) => s.introTrim);
@@ -441,7 +450,7 @@ function IntroTrimControl() {
 
   if (skipped !== null) {
     return (
-      <div className="flex items-center gap-1.5 rounded-full border border-[rgb(var(--tint)_/_0.5)] bg-[rgb(var(--tint)_/_0.1)] py-1 pr-1 pl-2.5 text-[11px] font-semibold text-[rgb(var(--tint))]">
+      <div className="glass-frosted glass-pill glass-active flex items-center gap-1.5 rounded-full py-1 pr-1 pl-2.5 text-[11px] font-semibold text-[rgb(var(--tint))]">
         <Scissors className="size-3.5" />
         Trimmed {formatSkipped(skipped)}
         <button
@@ -480,10 +489,10 @@ function IntroTrimControl() {
           : "Turn on smart intro trimming"
       }
       className={cn(
-        "flex items-center gap-1.5 rounded-full border py-1 pr-2.5 pl-2.5 text-[11px] font-semibold transition-colors",
+        "glass-frosted glass-pill flex items-center gap-1.5 rounded-full py-1 pr-2.5 pl-2.5 text-[11px] font-semibold transition-colors",
         enabled
-          ? "border-white/10 bg-white/[0.05] text-foreground hover:bg-white/[0.1]"
-          : "border-white/10 bg-white/[0.05] text-muted-foreground hover:bg-white/[0.1] hover:text-foreground",
+          ? "text-foreground"
+          : "text-muted-foreground hover:text-foreground",
       )}
     >
       <Scissors className="size-3.5" />
@@ -502,8 +511,8 @@ function AbRepeatControls() {
   return (
     <div
       className={cn(
-        "flex items-center gap-1.5 rounded-full border border-white/10 bg-white/[0.04] px-2 py-1",
-        (abA !== null || abB !== null) && "border-[rgb(var(--tint)_/_0.5)]",
+        "glass-frosted glass-pill flex items-center gap-1.5 rounded-full px-2 py-1",
+        (abA !== null || abB !== null) && "glass-active",
       )}
     >
       <span className="flex items-center gap-1 pl-1 text-[11px] font-semibold tracking-wide text-muted-foreground uppercase">
@@ -565,6 +574,15 @@ export function FullscreenPlayer() {
   const navigate = useNavigate();
   const fullscreen = usePlayerStore((s) => s.fullscreen);
   const current = usePlayerStore((s) => s.current);
+  const titleOverrides = useTrackTitleMap();
+  const currentTitle = current
+    ? (titleOverrides[current.id] ?? current.title)
+    : "";
+  const localCover = usePlayerStore((s) => s.localCover);
+  const currentCover =
+    localCover && current && localCover.trackId === current.id
+      ? localCover.url
+      : current?.coverUrl;
   const isPlaying = usePlayerStore((s) => s.isPlaying);
   const currentTime = usePlayerStore((s) => s.currentTime);
   const duration = usePlayerStore((s) => s.duration);
@@ -588,6 +606,9 @@ export function FullscreenPlayer() {
   const a = accent ?? { r: 196, g: 246, b: 152 };
 
   const [lyricsOpen, setLyricsOpen] = useState(false);
+  // The same audio sheet the player bar opens, so the maximized player does not
+  // send you back to the miniplayer to change speed, EQ or effects.
+  const [audioSettingsOpen, setAudioSettingsOpen] = useState(false);
   // One lyrics fetch shared by the now-lyric line and the panel. Gated on
   // `fullscreen` because this component stays mounted at the shell level and
   // merely renders nothing when closed — ungated, every track change would
@@ -707,6 +728,32 @@ export function FullscreenPlayer() {
     };
     window.addEventListener("resize", invalidate);
     return () => window.removeEventListener("resize", invalidate);
+  }, [fullscreen]);
+  // Closing the overlay used to drop focus to <body>, which stranded keyboard
+  // users at the top of the page. Remember the control that opened it and hand
+  // focus back once the overlay is gone.
+  const fullscreenOpenerRef = useRef<HTMLElement | null>(null);
+  useEffect(() => {
+    if (!fullscreen) return;
+    const active = document.activeElement;
+    fullscreenOpenerRef.current =
+      active instanceof HTMLElement && active !== document.body ? active : null;
+    return () => {
+      const opener = fullscreenOpenerRef.current;
+      fullscreenOpenerRef.current = null;
+      // This cleanup still runs with the overlay mounted, so wait for the closed
+      // render before moving focus. If the opener is gone (a track change can
+      // remount the bar) fall back to the artwork button, which opens the
+      // player from every layout. Safari never focuses a clicked button, so that
+      // path needs the fallback too.
+      window.setTimeout(() => {
+        const fallback = Array.from(
+          document.querySelectorAll<HTMLElement>("[data-fullscreen-trigger]"),
+        ).find((el) => el.offsetParent !== null);
+        const target = opener?.isConnected ? opener : fallback;
+        target?.focus({ preventScroll: true });
+      }, 0);
+    };
   }, [fullscreen]);
   /** Mirror of videoReady for the retry loop (state updates are async). */
   const videoReadyRef = useRef(false);
@@ -874,7 +921,7 @@ export function FullscreenPlayer() {
         animate={{ opacity: 1 }}
         exit={{ opacity: 0 }}
         transition={{ duration: 0.22 }}
-        className="fixed inset-0 z-[70] isolate overflow-hidden bg-[#090a0f]"
+        className="melo-fs fixed inset-0 z-[70] isolate overflow-hidden"
         onPointerMove={handlePointerMove}
         onPointerEnter={handlePointerEnter}
         onPointerLeave={handlePointerLeave}
@@ -916,7 +963,7 @@ export function FullscreenPlayer() {
                   className={`perf-wallpaper-blur size-full scale-110 object-cover ${wallpaperBlur ? "blur-3xl" : ""}`}
                 />
               )}
-              <div className="absolute inset-0 bg-[#090a0f]/45" />
+              <div className="fs-wallpaper-scrim absolute inset-0 bg-[#09090b]/45" />
               <div className="absolute inset-0 bg-gradient-to-b from-[#090a0f]/20 via-transparent to-[#090a0f]/70" />
             </div>
           )}
@@ -925,7 +972,7 @@ export function FullscreenPlayer() {
           aria-hidden="true"
         />
         <div
-          className="pointer-events-none absolute inset-0 z-[1] bg-[#090a0f]/20"
+          className="pointer-events-none absolute inset-0 z-[1] bg-[#09090b]/20"
           aria-hidden="true"
         />
         {pointerFx && (
@@ -958,7 +1005,7 @@ export function FullscreenPlayer() {
 
         {/* ambient accent glows */}
         <div
-          className="glow-pulse pointer-events-none absolute -top-48 left-1/2 z-[1] h-[520px] w-[780px] -translate-x-1/2 rounded-full blur-3xl"
+          className="pointer-events-none absolute -top-48 left-1/2 z-[1] h-[520px] w-[780px] -translate-x-1/2 rounded-full blur-3xl"
           style={{
             background: `radial-gradient(closest-side, rgb(${a.r} ${a.g} ${a.b} / 0.2), transparent)`,
           }}
@@ -982,7 +1029,7 @@ export function FullscreenPlayer() {
               type="button"
               aria-label="Exit full-screen player"
               onClick={() => setFullscreen(false)}
-              className="flex shrink-0 items-center gap-1.5 rounded-full px-3 py-2 text-sm font-medium text-muted-foreground transition-colors hover:bg-white/[0.06] hover:text-foreground"
+              className="glass-subtle glass-pill flex shrink-0 items-center gap-1.5 rounded-full px-3 py-2 text-sm font-medium text-muted-foreground transition-colors hover:text-foreground"
             >
               <ChevronDown className="size-5" />
               <span className="hidden sm:inline">Minimize</span>
@@ -1000,7 +1047,9 @@ export function FullscreenPlayer() {
                 Live session
               </p>
             </div>
-            <div className="flex shrink-0 items-center gap-1">
+            {/* `melo-fs-actions` carries the 14px pitch the 44px hit areas
+                need (see meloPlayer.css); a 4px gap made them overlap. */}
+            <div className="melo-fs-actions flex shrink-0 items-center">
               <SleepTimerButton />
               <button
                 type="button"
@@ -1010,7 +1059,7 @@ export function FullscreenPlayer() {
                     : "Add to liked songs"
                 }
                 onClick={() => toggleLike(current.id)}
-                className="rounded-full p-2 transition-all hover:scale-110 sm:hidden"
+                className="glass-subtle glass-pill rounded-full p-2 transition-ui [@media(hover:hover)]:hover:scale-110 sm:hidden"
               >
                 <Heart
                   className={cn(
@@ -1031,7 +1080,7 @@ export function FullscreenPlayer() {
                 }
                 onClick={() => toggleLike(current.id)}
                 className={cn(
-                  "hidden rounded-full p-2.5 transition-all hover:scale-110 sm:block",
+                  "glass-subtle glass-pill hidden rounded-full p-2.5 transition-ui [@media(hover:hover)]:hover:scale-110 sm:block",
                   liked[current.id]
                     ? "text-[rgb(var(--tint))]"
                     : "text-muted-foreground hover:text-foreground",
@@ -1047,7 +1096,7 @@ export function FullscreenPlayer() {
                 onClick={() => {
                   setQueueOpen(true);
                 }}
-                className="rounded-full p-2 text-muted-foreground transition-colors hover:bg-white/[0.06] hover:text-foreground sm:p-2.5"
+                className="glass-subtle glass-pill mpb-pill"
               >
                 <ListMusic className="size-5" />
               </button>
@@ -1081,7 +1130,7 @@ export function FullscreenPlayer() {
                     else toast.error("Couldn't copy the link");
                   });
                 }}
-                className="rounded-full p-2 text-muted-foreground transition-colors hover:bg-white/[0.06] hover:text-foreground sm:p-2.5"
+                className="glass-subtle glass-pill mpb-pill"
               >
                 <Share2 className="size-5" />
               </button>
@@ -1092,7 +1141,7 @@ export function FullscreenPlayer() {
               is open (desktop) so the lyrics never cover the video */}
           <div
             className={cn(
-              "flex min-h-0 flex-1 items-center justify-center py-3 transition-all duration-300 sm:py-6",
+              "flex min-h-0 flex-1 items-center justify-center py-3 transition-ui duration-300 sm:py-6",
               lyricsOpen && "hidden lg:flex", // lyrics overlay covers on small screens
               // Lyrics panel is 28rem wide — reserve exactly that so the
               // video stays centered in the remaining space (a touch right
@@ -1103,7 +1152,7 @@ export function FullscreenPlayer() {
             {isYoutube && showVideo ? (
               <div
                 ref={videoFrameRef}
-                className="fade-rise relative aspect-video w-[min(72vh,640px)] max-w-full overflow-hidden rounded-2xl bg-black shadow-[0_30px_80px_rgba(0,0,0,0.6)] ring-1 ring-white/10 transition-all duration-300"
+                className="fade-rise relative aspect-video w-[min(72vh,640px)] max-w-full overflow-hidden rounded-2xl bg-black shadow-[0_30px_80px_rgba(0,0,0,0.6)] ring-1 ring-white/10 transition-ui duration-300"
                 style={lyricsOpen ? { width: "min(48vh, 480px)" } : undefined}
               >
                 {/* Shield: absorbs clicks so YouTube's in-frame UI (title bar,
@@ -1115,7 +1164,7 @@ export function FullscreenPlayer() {
                 />
                 {/* cover art behind the overlaid live player */}
                 <img
-                  src={current.coverUrl}
+                  src={currentCover}
                   alt=""
                   className={cn(
                     "absolute inset-0 size-full object-cover",
@@ -1158,9 +1207,9 @@ export function FullscreenPlayer() {
               </div>
             ) : (
               <motion.img
-                src={current.coverUrl}
+                src={currentCover}
                 alt={`${current.title} cover art`}
-                className="size-[min(32vh,280px)] rounded-2xl object-cover shadow-[0_30px_80px_rgba(0,0,0,0.6)] ring-1 ring-white/10"
+                className="size-[min(34vh,300px)] rounded-[18px] object-cover shadow-[0_30px_80px_rgba(0,0,0,0.6)] ring-1 ring-white/10"
                 animate={{ y: [0, 0, 0] }}
                 transition={{ duration: 7, repeat: Infinity, ease: "easeInOut" }}
               />
@@ -1257,7 +1306,7 @@ export function FullscreenPlayer() {
               lyrics panel is open on desktop */}
           <div
             className={cn(
-              "flex w-full flex-col items-center gap-3 transition-all duration-300",
+              "flex w-full flex-col items-center gap-3 transition-ui duration-300",
               // Match the video's reserved space so title/controls center on it.
               lyricsOpen ? "lg:pr-[28rem]" : "mx-auto max-w-2xl",
               lyricsOpen && "opacity-0 lg:opacity-100", // lyrics overlay covers on small screens
@@ -1283,7 +1332,7 @@ export function FullscreenPlayer() {
               }
             >
               <h2
-                title={current.title}
+                title={currentTitle}
                 className={cn(
                   "font-display text-lg font-bold tracking-tight transition-colors duration-200 sm:text-2xl lg:text-3xl",
                   metaExpanded || isMetaHovered
@@ -1291,7 +1340,7 @@ export function FullscreenPlayer() {
                     : "line-clamp-1 group-hover/meta:line-clamp-3",
                 )}
               >
-                {current.title}
+                {currentTitle}
               </h2>
               <p
                 className={cn(
@@ -1333,10 +1382,10 @@ export function FullscreenPlayer() {
             {/* `flex-wrap` + `justify-center`: this row used to be a single rigid line,
                 so on a narrow player the fixed-width transport grid pushed the
                 queue button off the edge and into the controls beside it. */}
-            <div className="flex flex-wrap items-center justify-center gap-1 sm:gap-2">
+            <div className="melo-fs-transport-extra flex flex-wrap items-center justify-center gap-3 sm:gap-2">
               <TransportControls />
               <div className="mx-1 hidden h-5 w-px bg-white/10 sm:mx-3 sm:block" />
-              <VolumeControl className="hidden sm:flex" />
+              <VolumeControl className="mpb-fs-volume" />
               <div className="mx-1 hidden h-5 w-px bg-white/10 sm:block" />
               {/* like + queue, right beside the transport controls */}
               <button
@@ -1349,7 +1398,7 @@ export function FullscreenPlayer() {
                 title={liked[current.id] ? "Unlike" : "Like"}
                 onClick={() => toggleLike(current.id)}
                 className={cn(
-                  "hidden rounded-full p-2 transition-all hover:scale-110 sm:block",
+                  "hidden rounded-full p-2 transition-ui [@media(hover:hover)]:hover:scale-110 sm:block",
                   liked[current.id]
                     ? "text-[rgb(var(--tint))]"
                     : "text-muted-foreground hover:text-foreground",
@@ -1386,9 +1435,9 @@ export function FullscreenPlayer() {
                       rate !== 1 ? `Playback speed ${rate}×` : "Playback speed"
                     }
                     className={cn(
-                      "flex items-center gap-1.5 rounded-full border border-white/10 bg-white/[0.04] px-3 py-1.5 text-[11px] font-semibold tabular-nums transition-colors hover:bg-white/[0.08]",
+                      "glass-frosted glass-pill flex items-center gap-1.5 rounded-full px-3 py-1.5 text-[11px] font-semibold tabular-nums transition-colors",
                       rate !== 1
-                        ? "border-[rgb(var(--tint)_/_0.5)] text-[rgb(var(--tint))]"
+                        ? "glass-active text-[rgb(var(--tint))]"
                         : "text-muted-foreground",
                     )}
                   >
@@ -1427,9 +1476,9 @@ export function FullscreenPlayer() {
                         : "Audio effects"
                     }
                     className={cn(
-                      "flex items-center gap-1.5 rounded-full border border-white/10 bg-white/[0.04] px-3 py-1.5 text-[11px] font-semibold transition-colors hover:bg-white/[0.08]",
+                      "glass-frosted glass-pill flex items-center gap-1.5 rounded-full px-3 py-1.5 text-[11px] font-semibold transition-colors",
                       audioFilter !== "off"
-                        ? "border-[rgb(var(--tint)_/_0.5)] text-[rgb(var(--tint))]"
+                        ? "glass-active text-[rgb(var(--tint))]"
                         : "text-muted-foreground",
                     )}
                   >
@@ -1471,15 +1520,34 @@ export function FullscreenPlayer() {
                 </DropdownMenuContent>
               </DropdownMenu>
 
+              {/* Audio settings: speed, pitch, effects, EQ and sleep, in the
+                  same panel the bar's sliders button opens. */}
+              <button
+                type="button"
+                title="Audio settings"
+                aria-label="Open audio settings"
+                aria-expanded={audioSettingsOpen}
+                onClick={() => setAudioSettingsOpen((v) => !v)}
+                className={cn(
+                  "glass-frosted glass-pill flex items-center gap-1.5 rounded-full px-2.5 py-1.5 text-[11px] font-semibold transition-colors sm:px-3 sm:py-1 sm:tracking-wide sm:uppercase",
+                  audioSettingsOpen
+                    ? "glass-active text-[rgb(var(--tint))]"
+                    : "text-muted-foreground",
+                )}
+              >
+                <SlidersHorizontal className="size-3.5" />
+                Audio
+              </button>
+
               {/* Video presentation is temporarily disabled; cover art is used instead. */}
               <button
                 type="button"
                 title="Lyrics"
                 onClick={() => setLyricsOpen((v) => !v)}
                 className={cn(
-                  "flex items-center gap-1.5 rounded-full border border-white/10 bg-white/[0.04] px-2.5 py-1.5 text-[11px] font-semibold transition-colors hover:bg-white/[0.08] sm:px-3 sm:py-1 sm:tracking-wide sm:uppercase",
+                  "glass-frosted glass-pill flex items-center gap-1.5 rounded-full px-2.5 py-1.5 text-[11px] font-semibold transition-colors sm:px-3 sm:py-1 sm:tracking-wide sm:uppercase",
                   lyricsOpen
-                    ? "border-[rgb(var(--tint)_/_0.5)] text-[rgb(var(--tint))]"
+                    ? "glass-active text-[rgb(var(--tint))]"
                     : "text-muted-foreground",
                 )}
               >
@@ -1499,9 +1567,9 @@ export function FullscreenPlayer() {
                   title={videoVisible ? "Hide video" : "Show video"}
                   onClick={() => toggleVideoVisible()}
                   className={cn(
-                    "inline-flex items-center justify-center gap-1.5 rounded-full border border-white/10 bg-white/[0.04] px-2.5 py-1.5 text-[11px] font-semibold transition-colors hover:bg-white/[0.08] focus-visible:ring-2 focus-visible:ring-[rgb(var(--tint)_/_0.6)] focus-visible:outline-none sm:px-3 sm:py-1 sm:tracking-wide sm:uppercase",
+                    "glass-frosted glass-pill inline-flex items-center justify-center gap-1.5 rounded-full px-2.5 py-1.5 text-[11px] font-semibold transition-colors focus-visible:ring-2 focus-visible:ring-[rgb(var(--tint)_/_0.6)] focus-visible:outline-none sm:px-3 sm:py-1 sm:tracking-wide sm:uppercase",
                     videoVisible
-                      ? "border-[rgb(var(--tint)_/_0.5)] text-[rgb(var(--tint))]"
+                      ? "glass-active text-[rgb(var(--tint))]"
                       : "text-muted-foreground",
                   )}
                 >
@@ -1525,9 +1593,15 @@ export function FullscreenPlayer() {
               activeIndex={lyrics.activeIndex}
               wordLines={lyrics.wordLines}
               containerRef={lyrics.containerRef}
+              time={lyrics.time}
             />
           )}
         </AnimatePresence>
+
+        <AudioSettingsPanel
+          open={audioSettingsOpen}
+          onClose={() => setAudioSettingsOpen(false)}
+        />
       </motion.div>
     </AnimatePresence>
   );
@@ -1547,16 +1621,18 @@ export function FullscreenPlayer() {
 function DownloadCurrentButton() {
   const current = usePlayerStore((s) => s.current);
   const authorizeDownload = useAction(api.downloads.authorizeDownload);
-  // A tick counter instead of holding status state: the manager is a plain
-  // object, so this just re-renders while a transfer is live and stops when
-  // it is not — no React state inside the download engine itself.
-  const [, forceTick] = useState(0);
-  useEffect(() => {
-    const id = window.setInterval(() => forceTick((n) => n + 1), 500);
-    return () => window.clearInterval(id);
-  }, []);
+  const { platform, record, refresh } = useNativeDownloadRecord(current?.id);
 
-  if (!current) return null;
+  // A completed native record must invalidate the player's cached network URL
+  // immediately, even when the transfer was started from this screen (where
+  // there is no navigation to the Download Hub).
+  useEffect(() => {
+    if (record?.status === "completed" && current) {
+      noteTrackDownloaded(current.id);
+    }
+  }, [record?.status, current]);
+
+  if (!nativeDownloadsSupported() || platform === "web" || !current) return null;
   // SoundCloud provenance joins Jamendo's: a `sc:` track is eligible in
   // principle and the server re-verifies the artist's download grant.
   const availability = downloadAvailability(
@@ -1564,12 +1640,15 @@ function DownloadCurrentButton() {
     current.jamendoId,
     current.soundcloudId ?? current.id,
   );
-  if (!availability.allowed) return null;
+  // No provider grant? The desktop app still saves it with the listener's own
+  // local yt-dlp, so the button stays offered instead of vanishing.
+  const streamable = youTubeVideoId(current.id) !== null;
+  if (!availability.allowed && !streamable) return null;
 
-  const records = getDownloadManager().list();
-  const record = records.find((r) => r.trackId === current.id);
   const downloading =
-    record?.status === "queued" || record?.status === "downloading";
+    record?.status === "queued" ||
+    record?.status === "downloading" ||
+    record?.status === "validating";
   const downloaded = record?.status === "completed";
 
   return (
@@ -1597,15 +1676,22 @@ function DownloadCurrentButton() {
           current.jamendoId,
           current.soundcloudId ?? current.id,
         );
-        if (!target) return;
+        if (!target && !streamable) return;
         void (async () => {
-          const result = await requestAuthorizedDownload(
-            authorizeDownload,
-            target,
-            // Authorized against the licensed release, stored under the
-            // playable's id so offline playback finds it.
-            current.jamendoId ? { storageKey: current.id } : undefined,
-          );
+          const result = target
+            ? await requestAuthorizedDownload(
+                authorizeDownload,
+                target,
+                // Authorized against the licensed release, stored under the
+                // playable's id so offline playback finds it.
+                current.jamendoId ? { storageKey: current.id } : undefined,
+              )
+            : await requestStreamDownload({
+                trackId: current.id,
+                title: current.title,
+                artist: current.artistName,
+                ...(current.coverUrl ? { artworkUrl: current.coverUrl } : {}),
+              });
           if (result.started) {
             toast.success("Download started");
           } else {
@@ -1613,14 +1699,14 @@ function DownloadCurrentButton() {
               result.refusal.message ?? DOWNLOAD_MESSAGES["not-authorized"],
             );
           }
-          forceTick((n) => n + 1);
+          await refresh();
         })();
       }}
-      className="relative rounded-full p-2 text-muted-foreground transition-colors hover:bg-white/[0.06] hover:text-foreground sm:p-2.5"
+      className="glass-subtle glass-pill mpb-pill relative"
     >
       <Download className="size-5" />
       {downloading && (
-        <span className="absolute top-1 right-1 size-1.5 animate-pulse rounded-full bg-[rgb(var(--tint))]" />
+        <span className="absolute top-1 right-1 size-1.5 animate-pulse rounded-full bg-[rgb(var(--tint-fill))]" />
       )}
     </button>
   );

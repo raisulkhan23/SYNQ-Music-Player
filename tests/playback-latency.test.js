@@ -133,6 +133,22 @@ describe("no artificial delay before a song plays", () => {
     expect(piped).toMatch(/throughInstanceProxy\b/);
     expect(piped).toMatch(/return a\.throughInstanceProxy \? 1 : -1/);
   });
+
+  test("Piped's own media proxy is CORS-direct and needs no proxy hop", () => {
+    // MEASURED: proxy.piped.private.coffee answers a ranged GET with 206 and
+    // `access-control-allow-origin: *`. It was routed through /audio-proxy,
+    // whose allow-list only knew `piped-proxy.*`, so it returned 400 and every
+    // Piped-resolved track stayed silent.
+    expect(piped).toContain('h.startsWith("proxy.piped.")');
+  });
+
+  test("the proxy target keeps its signed query string", () => {
+    // The handler fetches `u` verbatim. Encoding only origin+pathname dropped
+    // `expire`/`sig`, which upstream rejects.
+    expect(piped).toMatch(
+      /audio-proxy\?u=\$\{encodeURIComponent\(target\.href\)\}/,
+    );
+  });
 });
 
 describe("Tidal import", () => {
@@ -205,6 +221,25 @@ describe("Tidal import", () => {
     expect(importSection).toContain('detected.service === "tidal"');
     expect(sources).toContain(
       "Tidal playlists import directly from the link above.",
+    );
+  });
+});
+
+describe("the direct-stream rescue runs for real YouTube tracks", () => {
+  const playerBar = readSource("src/components/player/PlayerBar.tsx");
+
+  test("deck ownership, not the audioUrl label, selects the rescue", () => {
+    // Every normal YouTube track carries `https://youtu.be/<id>` in audioUrl
+    // as a label, so `!track.audioUrl` was false for every real song and the
+    // IFrame failure went straight to re-searching another upload. Playback
+    // only worked again once the rescue asked whether the deck owns the track.
+    expect(playerBar).toContain("if (!audioElementIsSource(track)) {");
+    expect(playerBar).not.toContain("if (!track.audioUrl) {");
+  });
+
+  test("the deck-ownership predicate is exported for the fallback chain", () => {
+    expect(store).toContain(
+      "export function audioElementIsSource(\n  t: Playable | null | undefined,\n): boolean {",
     );
   });
 });

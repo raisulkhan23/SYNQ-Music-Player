@@ -3,6 +3,15 @@ import { cn } from "@/lib/utils";
 import { formatTime } from "@/lib/format";
 import { usePlayerStore } from "@/store/player";
 
+/**
+ * melo's scrubber.
+ *
+ * A 4px rail that thickens to 6px on hover, the played span in the accent with
+ * a 12px white thumb sitting on the playhead (the reference shows the thumb at
+ * rest, unlike its volume slider), and the buffered span a step lighter than
+ * the empty track. All the pointer work below is unchanged: the bar is only a
+ * different drawing of the same control.
+ */
 export function SeekBar({ className }: { className?: string }) {
   const currentTime = usePlayerStore((s) => s.currentTime);
   const duration = usePlayerStore((s) => s.duration);
@@ -55,9 +64,10 @@ export function SeekBar({ className }: { className?: string }) {
   return (
     <div
       className={cn(
-        "group relative flex h-5 touch-none items-center select-none",
+        "melo-seek group relative flex h-4 touch-none items-center select-none",
         className,
       )}
+      data-dragging={dragging ? "true" : undefined}
       onPointerDown={handlePointerDown}
       onPointerMove={handlePointerMove}
       onPointerUp={handlePointerUp}
@@ -66,26 +76,23 @@ export function SeekBar({ className }: { className?: string }) {
         if (!dragging) setHoverPos(null);
       }}
     >
-      <div
-        ref={trackRef}
-        className="relative h-[4px] w-full rounded-full bg-white/10 transition-all duration-150 group-hover:h-[6px]"
-      >
+      <div ref={trackRef} className="melo-seek-rail w-full">
         <div
-          className="absolute inset-y-0 left-0 rounded-full bg-white/15"
+          className="melo-seek-buffer"
           style={{ width: `${bufferedRatio * 100}%` }}
         />
         <div
-          className="absolute inset-y-0 left-0 rounded-full bg-[rgb(var(--tint))]"
+          className="melo-seek-played"
           style={{ width: `${ratio * 100}%` }}
         />
         <div
-          className="absolute top-1/2 size-3 -translate-y-1/2 rounded-full bg-white opacity-0 shadow-md transition-opacity duration-150 group-hover:opacity-100"
-          style={{ left: `calc(${ratio * 100}% - 6px)` }}
+          className="melo-seek-thumb"
+          style={{ left: `${ratio * 100}%` }}
         />
       </div>
       {hoverPos !== null && duration > 0 && (
         <div
-          className="pointer-events-none absolute -top-6 z-10 -translate-x-1/2 rounded-md bg-white px-1.5 py-0.5 text-[10px] font-semibold tracking-tight text-black shadow-lg"
+          className="melo-seek-tip pointer-events-none absolute -top-7 z-10 -translate-x-1/2 rounded-md bg-white px-1.5 py-0.5 text-[10px] font-semibold tracking-tight text-black shadow-lg"
           style={{ left: `${hoverPos * 100}%` }}
         >
           {formatTime(hoverPos * duration)}

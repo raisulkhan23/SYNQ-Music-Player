@@ -125,17 +125,13 @@ export function SiteFooter() {
         <div className="grid gap-12 lg:grid-cols-[1.15fr_1.85fr] lg:gap-10">
           {/* brand block */}
           <div className="max-w-sm">
-            <Logo to="/" />
+            <Logo />
             <p className="mt-4 text-sm leading-6 text-foreground/70">
               A home for the songs you actually want to hear — no ads, no
               clutter, and a queue that moves like you do.
             </p>
 
-            <span
-              aria-hidden="true"
-              className="mt-8 block h-px w-5 bg-[rgb(var(--tint))]/90"
-            />
-            <p className="mt-3 font-mono text-[10px] tracking-[0.2em] text-foreground/60 uppercase">
+            <p className="mt-8 text-xs font-medium text-foreground/60">
               Featured on
             </p>
             {/* The badges drift rather than wrap. They were a flex-wrap list,
@@ -162,7 +158,7 @@ export function SiteFooter() {
                   href={badge.href}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className={`block shrink-0 border border-white/75 transition-all duration-200 hover:-translate-y-0.5 hover:border-white focus-visible:-translate-y-0.5 focus-visible:border-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[rgb(var(--tint))] ${badge.radius}`}
+                  className={`block shrink-0 border border-white/75 transition-ui duration-200 hover:-translate-y-0.5 hover:border-white focus-visible:-translate-y-0.5 focus-visible:border-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[rgb(var(--tint))] ${badge.radius}`}
                 >
                   <img
                     src={badge.badge}
@@ -186,29 +182,17 @@ export function SiteFooter() {
                     uppercase title in the accent colour on all four columns.
                     Four identical shouty headings is the template tell; a
                     quiet rule and a mono label reads as set typography. */}
-                <span
-                  aria-hidden="true"
-                  className="block h-px w-5 bg-[rgb(var(--tint))]/90"
-                />
-                <p className="mt-3 font-mono text-[10px] tracking-[0.2em] text-foreground/60 uppercase">
+                <p className="text-xs font-medium text-foreground/60">
                   {column.heading}
                 </p>
-                <ul className="mt-3.5">
-                  {column.links.map((link, i) => (
+                <ul className="mt-3 flex flex-col">
+                  {column.links.map((link) => (
                     <li key={link.label} className="min-w-0">
-                      {/* Numbered rows echo the Contents index on the legal
-                          pages, and the row-wide hover target gives each link
-                          a real affordance instead of a bare colour swap. */}
                       <Link
                         to={link.to}
-                        className="group -mx-2 flex items-baseline gap-2.5 rounded-md px-2 py-[5px] transition-colors hover:bg-white/[0.05] focus-visible:bg-white/[0.05]"
+                        className="-mx-2 block truncate rounded-md px-2 py-[5px] text-sm text-foreground/85 transition-colors hover:bg-white/[0.05] hover:text-foreground focus-visible:bg-white/[0.05]"
                       >
-                        <span className="w-4 shrink-0 font-mono text-[10px] text-foreground/45 tabular-nums transition-colors group-hover:text-[rgb(var(--tint))]/80">
-                          {String(i + 1).padStart(2, "0")}
-                        </span>
-                        <span className="truncate text-sm text-foreground/85 transition-colors group-hover:text-foreground">
-                          {link.label}
-                        </span>
+                        {link.label}
                       </Link>
                     </li>
                   ))}
@@ -227,25 +211,15 @@ export function SiteFooter() {
             pill is hidden and a lone left-aligned child would look stranded. */}
         <div className="mt-14 flex flex-wrap items-end justify-end gap-4 sm:mt-16 sm:justify-between">
           <div className="hidden sm:block">
-            <div className="inline-flex items-center gap-2.5 rounded-full border border-white/20 bg-white/[0.07] py-2 pr-3 pl-2.5">
-              <span className="flex size-7 items-center justify-center rounded-full bg-[rgb(var(--tint))]/15 text-[rgb(var(--tint))]">
-                <ShieldCheck className="size-3.5" />
-              </span>
-              <span className="text-xs font-semibold text-foreground">
-                Zero ads
-              </span>
-              <span className="rounded-full bg-[rgb(var(--tint))] px-2 py-0.5 text-[10px] font-bold text-black">
-                forever
-              </span>
-            </div>
+            <p className="flex items-center gap-2 text-xs text-foreground/60">
+              <ShieldCheck className="size-3.5" />
+              No ads, ever
+            </p>
           </div>
 
           <div className="inline-flex max-w-full flex-col items-center gap-1.5 rounded-2xl border border-white/20 bg-white/[0.07] px-6 py-3.5 text-center">
-            <p className="font-mono text-xs font-medium tracking-tight text-foreground">
-              © 2026 SYNQ — currently in beta
-            </p>
-            <p className="font-mono text-[10px] font-bold tracking-[0.26em] text-[rgb(var(--tint))] uppercase">
-              Made for long listens
+            <p className="text-xs text-foreground/70">
+              © 2026 SYNQ, currently in beta
             </p>
           </div>
         </div>

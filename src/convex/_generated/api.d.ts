@@ -15,6 +15,7 @@ import type * as appleMusic from "../appleMusic.js";
 import type * as artistCatalog from "../artistCatalog.js";
 import type * as auth from "../auth.js";
 import type * as auth_emailOtp from "../auth/emailOtp.js";
+import type * as auth_signInEmail from "../auth/signInEmail.js";
 import type * as convexVectorStore from "../convexVectorStore.js";
 import type * as crons from "../crons.js";
 import type * as downloads from "../downloads.js";
@@ -58,6 +59,7 @@ declare const fullApi: ApiFromModules<{
   artistCatalog: typeof artistCatalog;
   auth: typeof auth;
   "auth/emailOtp": typeof auth_emailOtp;
+  "auth/signInEmail": typeof auth_signInEmail;
   convexVectorStore: typeof convexVectorStore;
   crons: typeof crons;
   downloads: typeof downloads;

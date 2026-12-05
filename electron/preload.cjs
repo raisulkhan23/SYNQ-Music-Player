@@ -29,15 +29,45 @@ const { contextBridge, ipcRenderer } = require("electron");
 
 const authResultListeners = new Set();
 const trayActionListeners = new Set();
+const downloadListeners = new Set();
+const mediaKeyListeners = new Set();
 
 contextBridge.exposeInMainWorld(
   "synqDesktop",
   Object.freeze({
     isDesktop: true,
     platform: process.platform,
-    // The shell serves `app://synq`; the renderer uses it to build share links
-    // that are meaningful outside the app.
+    // The shell serves the app over loopback HTTP; the renderer uses this flag
+    // (not the origin) to decide that share links must be web URLs.
     shell: "electron",
+
+    // --- Native offline downloads -----------------------------------------
+    // `isSupported` is a runtime capability fact, not a user-agent guess. Each
+    // method is a named IPC call; the renderer never receives fs or a raw ipc
+    // send surface. Main re-validates every argument.
+    downloads: Object.freeze({
+      isSupported: true,
+      list: () => ipcRenderer.invoke("desktop:downloads:list"),
+      start: (request) => ipcRenderer.invoke("desktop:downloads:start", request),
+      cancel: (id) => ipcRenderer.invoke("desktop:downloads:cancel", id),
+      retry: (id) => ipcRenderer.invoke("desktop:downloads:retry", id),
+      remove: (id) => ipcRenderer.invoke("desktop:downloads:remove", id),
+      getPlaybackUrl: (trackId) =>
+        ipcRenderer.invoke("desktop:downloads:playback", trackId),
+      getArtworkUrl: (trackId) =>
+        ipcRenderer.invoke("desktop:downloads:artwork", trackId),
+      getStorage: () => ipcRenderer.invoke("desktop:downloads:storage"),
+      // Resolve a watch page (allowlisted in main) to a direct audio file.
+      resolveStream: (watchUrl) =>
+        ipcRenderer.invoke("desktop:downloads:resolve", watchUrl),
+      onChanged: (listener) => {
+        if (typeof listener !== "function") return () => {};
+        downloadListeners.add(listener);
+        return () => {
+          downloadListeners.delete(listener);
+        };
+      },
+    }),
 
     // --- Desktop OAuth -----------------------------------------------------
     beginOAuth: (clientId, params) => {
@@ -58,6 +88,33 @@ contextBridge.exposeInMainWorld(
         authResultListeners.delete(listener);
       };
     },
+
+    // --- Global media keys --------------------------------------------------
+    // Opt-in: the main process takes the keys from every other application, so
+    // the renderer sends the user's explicit choice and nothing else.
+    mediaKeys: Object.freeze({
+      setEnabled: (enabled) => {
+        ipcRenderer.send("desktop:media-keys", Boolean(enabled));
+      },
+    }),
+    onMediaKeyAction: (listener) => {
+      if (typeof listener !== "function") return () => {};
+      mediaKeyListeners.add(listener);
+      return () => {
+        mediaKeyListeners.delete(listener);
+      };
+    },
+
+    // --- Discord Rich Presence ---------------------------------------------
+    // `isAvailable` is the shell's own answer about whether a client id was
+    // configured; the renderer never guesses. `set(null)` clears presence.
+    presence: Object.freeze({
+      isAvailable: () => ipcRenderer.invoke("desktop:presence-available"),
+      set: (track) => {
+        if (track !== null && typeof track !== "object") return;
+        ipcRenderer.send("desktop:presence", track);
+      },
+    }),
 
     // --- Tray ---------------------------------------------------------------
     minimizeToTray: (enable) => {
@@ -92,6 +149,27 @@ ipcRenderer.on("tray:action", (_event, action) => {
       listener(action);
     } catch (err) {
       console.error("[SYNQ] tray action handler threw", err);
+    }
+  }
+});
+
+ipcRenderer.on("media:action", (_event, action) => {
+  if (typeof action !== "string") return;
+  for (const listener of mediaKeyListeners) {
+    try {
+      listener(action);
+    } catch (err) {
+      console.error("[SYNQ] media key handler threw", err);
+    }
+  }
+});
+
+ipcRenderer.on("downloads:changed", () => {
+  for (const listener of downloadListeners) {
+    try {
+      listener();
+    } catch (err) {
+      console.error("[SYNQ] download listener threw", err);
     }
   }
 });

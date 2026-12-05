@@ -121,3 +121,15 @@ export function getCachedStream(videoId: string): string | undefined {
 export function cacheStream(videoId: string, url: string): void {
   streamCache.set(videoId, url);
 }
+
+/**
+ * Drop a cached stream URL that turned out to be unusable.
+ *
+ * The cache holds one URL per track for the whole session, so a URL that went
+ * bad (a proxy that accepted the connection and then stopped answering) would
+ * otherwise be handed to the deck again on every later play, and the track
+ * would stall the same way each time.
+ */
+export function forgetCachedStream(videoId: string): void {
+  streamCache.delete(videoId);
+}

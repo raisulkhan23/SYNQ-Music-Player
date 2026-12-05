@@ -1,0 +1,405 @@
+/* ==========================================================================
+   SYNQ glass material system
+
+   One material scale for the whole app, loaded after index.css so it can read
+   the theme tokens defined there (--card, --tint, --radius-panel) and win over
+   the generic Tailwind surface utilities.
+
+   Four tiers, in the order they sit in the visual hierarchy:
+
+     .glass-subtle   small controls, chips, the search field
+     .glass-frosted  navigation, menus, dialogs, sheets
+     .glass-liquid   the player, the expanded player, selected surfaces
+     .glass-solid    the fallback whenever blur is unavailable or unaffordable
+
+   Every tier is built from the same three ingredients, which is what makes the
+   surfaces read as one material: a translucent card colour, a thin top-light
+   gradient (light catching the top edge of the slab), and a low-opacity
+   artwork-tint radial that lets the current cover colour bleed into the glass.
+
+   Cost note: blur radius is capped at 24px and no tier adds a second
+   backdrop-filter or a brightness pass. The blur is applied to a handful of
+   large surfaces and to menus, never to a row or a card in a list. Continuous
+   animation is not part of the material; only colour, border and shadow
+   transitions run, and the reduced-motion query removes the small lift.
+   ========================================================================== */
+
+:root {
+  /* Blur radii. Each pixel is a read-back and blur of the whole backdrop on
+     every paint, so these stay deliberately modest. */
+  --glass-blur-subtle: 10px;
+  --glass-blur-frosted: 18px;
+  --glass-blur-liquid: 24px;
+  --glass-saturate: 1.45;
+
+  /* Surface opacity as a percentage of --card. Higher is more opaque. */
+  --glass-tint-subtle: 44%;
+  --glass-tint-frosted: 64%;
+  --glass-tint-liquid: 54%;
+
+  /* Edges: outer hairline, inner rim light, inner bottom shade. */
+  --glass-line: rgb(255 255 255 / 0.12);
+  --glass-line-soft: rgb(255 255 255 / 0.07);
+  --glass-rim: rgb(255 255 255 / 0.1);
+  --glass-rim-low: rgb(0 0 0 / 0.26);
+
+  /* Depth. Frosted surfaces sit closer to the page than liquid ones. */
+  --glass-shadow-frosted: 0 12px 34px rgb(0 0 0 / 0.3);
+  --glass-shadow-liquid: 0 20px 56px rgb(0 0 0 / 0.4);
+
+  /* Artwork bleed. One number so every surface picks up the same amount. */
+  --glass-ambient: 0.07;
+  --glass-ambient-spread: 70%;
+
+  /* Shape and interaction. */
+  --glass-radius-sm: 0.75rem;
+  --glass-radius-md: 1rem;
+  --glass-radius-lg: 1.25rem;
+  --glass-lift: -1px;
+}
+
+/* Paper mode: the same material, lit from the other side. The card is already
+   white, so the top highlight becomes a soft white sheen and the edges darken
+   instead of brightening. */
+html.light {
+  --glass-tint-subtle: 58%;
+  --glass-tint-frosted: 80%;
+  --glass-tint-liquid: 72%;
+  --glass-line: rgb(28 24 18 / 0.12);
+  --glass-line-soft: rgb(28 24 18 / 0.07);
+  --glass-rim: rgb(255 255 255 / 0.9);
+  --glass-rim-low: rgb(28 24 18 / 0.05);
+  --glass-shadow-frosted: 0 10px 28px rgb(40 32 22 / 0.1);
+  --glass-shadow-liquid: 0 18px 46px rgb(40 32 22 / 0.14);
+  --glass-ambient: 0.045;
+}
+
+/* No `position` here on purpose: these classes land on fixed dialogs and
+   portalled menus, and a relative rule would outrank their own `fixed`. */
+.glass-subtle,
+.glass-frosted,
+.glass-liquid,
+.glass-solid {
+  isolation: isolate;
+  border: 1px solid var(--glass-line-soft);
+  background:
+    radial-gradient(
+      120% 90% at 12% 0%,
+      rgb(var(--tint) / var(--glass-ambient)),
+      transparent var(--glass-ambient-spread)
+    ),
+    linear-gradient(180deg, rgb(255 255 255 / 0.055), transparent 42%),
+    color-mix(in oklab, var(--card) var(--glass-surface), transparent);
+  box-shadow:
+    inset 0 1px 0 var(--glass-rim),
+    inset 0 -1px 0 var(--glass-rim-low),
+    var(--glass-depth);
+  backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturate));
+  -webkit-backdrop-filter: blur(var(--glass-blur))
+    saturate(var(--glass-saturate));
+  transition:
+    translate var(--duration-ui) var(--ease-out),
+    border-color var(--duration-ui) var(--ease-out),
+    box-shadow var(--duration-ui) var(--ease-out),
+    background-color var(--duration-ui) var(--ease-out);
+}
+
+.glass-subtle {
+  --glass-blur: var(--glass-blur-subtle);
+  --glass-surface: var(--glass-tint-subtle);
+  --glass-depth: 0 4px 14px rgb(0 0 0 / 0.16);
+  border-color: var(--glass-line-soft);
+}
+
+.glass-frosted {
+  --glass-blur: var(--glass-blur-frosted);
+  --glass-surface: var(--glass-tint-frosted);
+  --glass-depth: var(--glass-shadow-frosted);
+  border-color: var(--glass-line);
+}
+
+.glass-liquid {
+  --glass-blur: var(--glass-blur-liquid);
+  --glass-surface: var(--glass-tint-liquid);
+  --glass-depth: var(--glass-shadow-liquid);
+  border-color: var(--glass-line);
+}
+
+/* Settings-scale surfaces sit over artwork, where the liquid tier's 54% is
+   not enough separation for muted copy on a bright cover. Same material,
+   more of it: denser surface and a slightly stronger blur, still translucent. */
+.glass-liquid.glass-dense,
+.glass-frosted.glass-dense {
+  --glass-surface: 88%;
+  --glass-blur: 20px;
+}
+
+/* Pill-scale controls. The tier's background shorthand outranks Tailwind's
+   hover:bg utilities, so the hover tint has to belong to the material. */
+.glass-pill {
+  border-radius: 999px;
+  /* Panel-scale depth would smear six shadows into a band under the row. */
+  --glass-depth: 0 4px 14px rgb(0 0 0 / 0.22);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .glass-pill:hover {
+    background-color: rgb(255 255 255 / 0.07);
+  }
+}
+
+/* An active pill keeps its tinted rim; the tier's border-color would otherwise
+   beat the plain border utilities these controls used to rely on. */
+.glass-frosted.glass-active,
+.glass-subtle.glass-active {
+  border-color: rgb(var(--tint) / 0.5);
+}
+
+/* No blur, no transparency tricks: still a dark, slightly lifted panel, so
+   the fallback keeps the layout and the hierarchy instead of turning flat. */
+.glass-solid {
+  --glass-surface: 97%;
+  --glass-depth: 0 6px 20px rgb(0 0 0 / 0.24);
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+
+html.light .glass-subtle,
+html.light .glass-frosted,
+html.light .glass-liquid {
+  background:
+    radial-gradient(
+      120% 90% at 12% 0%,
+      rgb(var(--tint) / var(--glass-ambient)),
+      transparent var(--glass-ambient-spread)
+    ),
+    linear-gradient(180deg, rgb(255 255 255 / 0.7), transparent 46%),
+    color-mix(in oklab, #fff var(--glass-surface), transparent);
+}
+
+/* A pressable glass surface: menus, player controls, selected rows. The lift
+   is one pixel on a real pointer only. Touch taps would leave it stuck. */
+@media (hover: hover) and (pointer: fine) {
+  .glass-interactive:hover {
+    translate: 0 var(--glass-lift);
+    border-color: rgb(var(--tint) / 0.3);
+    box-shadow:
+      inset 0 1px 0 rgb(255 255 255 / 0.16),
+      inset 0 -1px 0 var(--glass-rim-low),
+      0 22px 60px rgb(0 0 0 / 0.42),
+      0 0 28px rgb(var(--tint) / 0.08);
+  }
+}
+
+.glass-interactive:active {
+  translate: 0;
+}
+
+.glass-interactive:focus-visible {
+  outline: 2px solid rgb(var(--tint) / 0.7);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .glass-subtle,
+  .glass-frosted,
+  .glass-liquid,
+  .glass-solid {
+    transition: none;
+  }
+  .glass-interactive:hover,
+  .glass-interactive:active {
+    translate: none;
+  }
+}
+
+/* Too many live blurs on a phone: smaller radii, same material. */
+@media (max-width: 767px) {
+  .glass-frosted {
+    --glass-blur: 12px;
+  }
+  .glass-liquid {
+    --glass-blur: 16px;
+  }
+}
+
+/* Slower devices: keep the colour, drop the backdrop read-back entirely. */
+@media (update: slow) {
+  .glass-subtle,
+  .glass-frosted,
+  .glass-liquid {
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+    background: color-mix(in oklab, var(--card) 94%, var(--background));
+  }
+}
+
+/* No backdrop-filter (older Safari, some embedded webviews, forced flags). */
+@supports not (
+  (backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))
+) {
+  .glass-subtle,
+  .glass-frosted,
+  .glass-liquid {
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+    background: color-mix(in oklab, var(--card) 95%, var(--background));
+  }
+}
+
+/* Explicit OS-level request for less transparency. */
+@media (prefers-reduced-transparency: reduce) {
+  .glass-subtle,
+  .glass-frosted,
+  .glass-liquid {
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+    background: color-mix(in oklab, var(--card) 96%, var(--background));
+  }
+}
+
+/* Settings -> Appearance: liquid glass off. */
+html.no-glass .glass-subtle,
+html.no-glass .glass-frosted,
+html.no-glass .glass-liquid {
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+  background: var(--card);
+  box-shadow: none;
+}
+
+/* ==========================================================================
+   Shell surfaces
+   ========================================================================== */
+
+/* The rail is a floating slab on desktop and a solid drawer on a phone, where
+   a full-height blur behind every navigation row is the one effect worth
+   skipping. */
+.app-sidebar {
+  border-right: 1px solid var(--glass-line-soft);
+  background: color-mix(in oklab, var(--card) 94%, transparent);
+  transition:
+    background-color var(--duration-ui) var(--ease-out),
+    border-color var(--duration-ui) var(--ease-out);
+}
+
+.shell-search {
+  background: color-mix(in oklab, var(--card) 74%, transparent);
+  border: 1px solid var(--glass-line-soft);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.04);
+  transition:
+    border-color 160ms var(--ease-out),
+    background-color 160ms var(--ease-out),
+    box-shadow 160ms var(--ease-out);
+}
+
+.shell-search:hover {
+  border-color: rgb(255 255 255 / 0.18);
+}
+
+.shell-search:focus {
+  border-color: rgb(var(--tint) / 0.55);
+  background: color-mix(in oklab, var(--card) 88%, transparent);
+  box-shadow:
+    0 0 0 3px rgb(var(--tint) / 0.12),
+    inset 0 1px 0 rgb(255 255 255 / 0.06);
+}
+
+.app-topbar {
+  border-bottom: 1px solid var(--glass-line-soft);
+  background: color-mix(in oklab, var(--background) 86%, transparent);
+}
+
+@media (min-width: 1024px) {
+  .app-sidebar {
+    margin: 0 0 8px 8px;
+    border: 1px solid var(--glass-line);
+    border-radius: var(--radius-panel);
+    background:
+      radial-gradient(120% 80% at 0% 0%, rgb(var(--tint) / 0.06), transparent 62%),
+      linear-gradient(180deg, rgb(255 255 255 / 0.05), transparent 38%),
+      color-mix(in oklab, var(--card) 68%, transparent);
+    box-shadow:
+      inset 0 1px 0 var(--glass-rim),
+      inset 0 -1px 0 var(--glass-rim-low),
+      0 16px 44px rgb(0 0 0 / 0.32);
+    backdrop-filter: blur(var(--glass-blur-frosted)) saturate(1.4);
+    -webkit-backdrop-filter: blur(var(--glass-blur-frosted)) saturate(1.4);
+  }
+
+  .app-topbar {
+    margin: 8px 8px 0;
+    border: 1px solid var(--glass-line);
+    border-radius: var(--glass-radius-lg);
+    background:
+      linear-gradient(180deg, rgb(255 255 255 / 0.05), transparent 60%),
+      color-mix(in oklab, var(--card) 62%, transparent);
+    box-shadow:
+      inset 0 1px 0 var(--glass-rim),
+      0 10px 30px rgb(0 0 0 / 0.22);
+    backdrop-filter: blur(var(--glass-blur-frosted)) saturate(1.4);
+    -webkit-backdrop-filter: blur(var(--glass-blur-frosted)) saturate(1.4);
+  }
+}
+
+/* ==========================================================================
+   Bright personal wallpaper
+   ========================================================================== */
+
+/* Sampled once per wallpaper change (src/lib/wallpaperLuminance.ts), never per
+   frame. The standard tiers assume a dark or mid-tone photo; at 64% a white
+   backdrop leaves muted copy on a frosted surface too little separation. The
+   tiers stay translucent, they just stop giving the photo half the panel. */
+html[data-wallpaper-luma="bright"] {
+  --glass-tint-subtle: 66%;
+  --glass-tint-frosted: 92%;
+  --glass-tint-liquid: 86%;
+}
+
+/* The shell surfaces are not tier users; densify their colour layer while
+   keeping the gradients and rim they already carry. */
+html[data-wallpaper-luma="bright"] .app-sidebar {
+  background-color: color-mix(in oklab, var(--card) 96%, transparent);
+}
+
+html[data-wallpaper-luma="bright"] .app-topbar {
+  background-color: color-mix(in oklab, var(--card) 92%, transparent);
+}
+
+html[data-wallpaper-luma="bright"] .shell-search {
+  background-color: color-mix(in oklab, var(--card) 92%, transparent);
+}
+
+html[data-wallpaper-luma="bright"] .melo-bar {
+  background-color: color-mix(in srgb, #0c0d12 92%, transparent);
+}
+
+/* A stronger scrim under the glass is cheaper than making every surface
+   opaque: it removes the light before the blur reads it. Dark theme only —
+   light theme's white glass already separates dark text from a bright photo. */
+html[data-wallpaper-luma="bright"]:not(.light) .app-wallpaper-scrim,
+html[data-wallpaper-luma="bright"]:not(.light) .fs-wallpaper-scrim {
+  background-color: rgb(9 9 11 / 0.7);
+}
+
+html.light .app-sidebar {
+  background: color-mix(in oklab, #fff 96%, transparent);
+}
+
+html.light .app-topbar {
+  background: color-mix(in oklab, #fff 92%, transparent);
+}
+
+@media (min-width: 1024px) {
+  html.light .app-sidebar {
+    background:
+      radial-gradient(120% 80% at 0% 0%, rgb(var(--tint) / 0.05), transparent 62%),
+      linear-gradient(180deg, rgb(255 255 255 / 0.9), transparent 40%),
+      color-mix(in oklab, #fff 78%, transparent);
+  }
+  html.light .app-topbar {
+    background:
+      linear-gradient(180deg, rgb(255 255 255 / 0.95), transparent 70%),
+      color-mix(in oklab, #fff 76%, transparent);
+  }
+}

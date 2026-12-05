@@ -188,11 +188,13 @@ describe("performance mode stops the frame loops CSS cannot reach", () => {
   test("a video wallpaper stops decoding", () => {
     // A full-screen looping video is a per-frame decode; pausing keeps the
     // first frame on screen and gives the decoder back to the music.
+    // The settings page also parks it: the wallpaper studio animates its own
+    // copy of the wallpaper, so the shell draws a still frame underneath.
     expect(shellSource).toMatch(
-      /if \(fullscreen \|\| isBuffering \|\| performanceMode\) \{/,
+      /if \(fullscreen \|\| isBuffering \|\| performanceMode \|\| wallpaperStill\) \{/,
     );
     expect(shellSource).toMatch(
-      /\[fullscreen, isBuffering, performanceMode, wallpaper, wallpaperType\]/,
+      /\[\s*fullscreen,\s*isBuffering,\s*performanceMode,\s*wallpaper,\s*wallpaperType,\s*wallpaperStill,\s*\]/,
     );
   });
 

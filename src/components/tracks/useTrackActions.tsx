@@ -1,5 +1,4 @@
 import { useMemo, useState } from "react";
-import { useNavigate } from "react-router";
 import { toast } from "sonner";
 import { useMutation } from "convex/react";
 import { api } from "@/convex/_generated/api";
@@ -14,14 +13,12 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { buildTrackShareUrl } from "@/lib/shareLink";
-import { copyText } from "@/lib/clipboard";
 import { toPlayableYoutube } from "@/lib/playable";
-import { downloadAvailability, downloadTargetId } from "@/lib/downloadAuth";
-import { requestAuthorizedDownload } from "@/lib/authorizedDownload";
-import { useAction } from "convex/react";
 import { cleanArtistName, cleanTrackTitle, type YtItem } from "@/lib/youtube";
 import { usePlayerStore } from "@/store/player";
+import { useTrackTitleMap } from "@/lib/trackTitles";
+import { useTrackFileActions } from "@/components/tracks/useTrackFileActions";
+import { RenameTrackDialog } from "@/components/tracks/RenameTrackDialog";
 import {
   Download,
   Heart,
@@ -29,6 +26,7 @@ import {
   ListMusic,
   ListStart,
   MoreVertical,
+  Pencil,
   ThumbsDown,
   UserX,
 } from "lucide-react";
@@ -51,11 +49,16 @@ export function useTrackActions(
   const toggleLike = usePlayerStore((s) => s.toggleLike);
   const isLiked = liked[item.id] !== undefined;
   const title = cleanTrackTitle(item.title);
+  // Display name only; provider calls and like snapshots keep the source
+  // title, because a rename is a local label, not new catalogue metadata.
+  const titleOverrides = useTrackTitleMap();
+  const displayName = titleOverrides[item.id] ?? title;
   const artistName = cleanArtistName(item.artist, item.title);
 
   // The menu can create a playlist, so the dialog has to live outside the
   // dropdown content — that unmounts the moment an item is selected.
   const [playlistDialogOpen, setPlaylistDialogOpen] = useState(false);
+  const [renameOpen, setRenameOpen] = useState(false);
 
   const track = useMemo(() => {
     const playable = toPlayableYoutube(item, "");
@@ -195,7 +198,7 @@ export function useTrackActions(
 
   return {
     track,
-    title,
+    title: displayName,
     artistName,
     isLiked,
     likeThis,
@@ -205,12 +208,22 @@ export function useTrackActions(
     notInterestedInArtist,
     playlistDialogOpen,
     setPlaylistDialogOpen,
+    setRenameOpen,
     renderPlaylistDialog: (
-      <PlaylistDialog
-        open={playlistDialogOpen}
-        onOpenChange={setPlaylistDialogOpen}
-        onCreate={(id, name) => void addTo(id, name)}
-      />
+      <>
+        <PlaylistDialog
+          open={playlistDialogOpen}
+          onOpenChange={setPlaylistDialogOpen}
+          onCreate={(id, name) => void addTo(id, name)}
+        />
+        <RenameTrackDialog
+          open={renameOpen}
+          onOpenChange={setRenameOpen}
+          trackId={item.id}
+          initialTitle={displayName}
+          onRenamed={(name) => toast.success(`Renamed to "${name}"`)}
+        />
+      </>
     ),
   };
 }
@@ -234,18 +247,20 @@ export function TrackActionsMenu({
   contentClassName?: string;
 }) {
   const actions = useTrackActions(item, source);
-  const navigate = useNavigate();
-  const authorizeDownload = useAction(api.downloads.authorizeDownload);
   const { title } = actions;
-  /**
-   * Whether this track can be saved at all.
-   *
-   * A playable audioUrl is not permission to make a copy: almost everything
-   * SYNQ plays is a stream it may only PLAY. The Download action is therefore
-   * rendered only for tracks from an authorized source, and the server
-   * independently re-checks that flag on every request.
-   */
-  const availability = downloadAvailability(item.id, item.jamendoId);
+  // The save + share implementation lives with the playbar's buttons too, so
+  // the menu and the bar can never disagree about what is downloadable.
+  const { canDownload, startDownload, copyLink } = useTrackFileActions(
+    {
+      id: item.id,
+      title,
+      artist: actions.artistName,
+      thumbnail: item.thumbnail,
+      duration: item.duration,
+      jamendoId: item.jamendoId,
+    },
+    actions.track,
+  );
 
   return (
     <>
@@ -282,14 +297,7 @@ export function TrackActionsMenu({
           </DropdownMenuItem>
           <DropdownMenuItem
             className="gap-2"
-            onSelect={() => {
-              void copyText(
-                buildTrackShareUrl(window.location.origin, actions.track),
-              ).then((ok) => {
-                if (ok) toast.success("Song link copied");
-                else toast.error("Couldn't copy the link");
-              });
-            }}
+            onSelect={() => copyLink()}
           >
             <ListMusic className="size-4" />
             Copy song link
@@ -297,51 +305,16 @@ export function TrackActionsMenu({
           {/*
             Download.
 
-            This is a real action, not a disabled placeholder. It asks the
-            download hub what it can do with THIS track and then does that:
-            if the source licenses download, the transfer starts and the hub
-            opens showing live progress; if it does not, the user is told the
-            actual reason and taken to the hub, which reports the same truth.
-
-            The alternative — omitting the item until a rights-granting source
-            exists — would leave every track menu looking identical to how it
-            did before downloads existed, with no way to discover the feature.
+            Rendered only when there is a real way to produce the file: a
+            granting provider, or the desktop app's local resolver. The website
+            and the Android app get no affordance for a stream-only track, and a
+            disabled placeholder would only be noise.
           */}
-          {/*
-            Download.
-
-            Rendered ONLY for tracks SYNQ is authorized to distribute as files.
-            The previous version sent the listener's own resolved stream URL to
-            the download engine for every track, which meant pressing Download
-            on an ordinary YouTube track tried to save a copy SYNQ had no right
-            to make. There is no disabled placeholder here on purpose: an action
-            that is always unavailable is noise, and its absence is the honest
-            answer.
-          */}
-          {availability.allowed ? (
+          {canDownload ? (
             <DropdownMenuItem
               className="gap-2"
               onSelect={() => {
-                void (async () => {
-                  const result = await requestAuthorizedDownload(
-                    authorizeDownload,
-                    downloadTargetId(item.id, item.jamendoId) ?? item.id,
-                    // The copy is stored under the PLAYABLE's id (the YouTube
-                    // upload offline playback looks up), while authorization
-                    // is granted for the licensed Jamendo release.
-                    item.jamendoId ? { storageKey: item.id } : undefined,
-                  );
-                  if (result.started) {
-                    toast.success("Download started");
-                  } else if (result.refusal.retryable) {
-                    toast.error(result.refusal.message, {
-                      description: "Try again in a moment.",
-                    });
-                  } else {
-                    toast.error(result.refusal.message);
-                  }
-                  navigate("/downloads");
-                })();
+                void startDownload();
               }}
             >
               <Download className="size-4" />
@@ -386,6 +359,16 @@ export function TrackActionsMenu({
           >
             <UserX className="size-4" />
             Not interested in {actions.artistName}
+          </DropdownMenuItem>
+          <DropdownMenuItem
+            className="gap-2"
+            onSelect={(event) => {
+              event.stopPropagation();
+              actions.setRenameOpen(true);
+            }}
+          >
+            <Pencil className="size-4" />
+            Rename track
           </DropdownMenuItem>
           {extraItems ? (
             <>

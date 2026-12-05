@@ -14,9 +14,27 @@ import {
 import { Input } from "@/components/ui/input";
 import { Separator } from "@/components/ui/separator";
 import { Slider } from "@/components/ui/slider";
+import { isDesktopShell } from "@/lib/pwa";
+import { ACCENT_CHOICES } from "@/lib/accentColors";
+import {
+  LYRICS_SOURCES,
+  LYRICS_SOURCE_META,
+} from "@/lib/lyricsSource";
+import { checkDiscordPresenceAvailable } from "@/lib/discordPresence";
+import { ShortcutsDialog } from "@/components/player/ShortcutsDialog";
+import {
+  FONT_SCALE_STEP,
+  MAX_FONT_SCALE,
+  MAX_PANEL_RADIUS,
+  MAX_TEXT_OPACITY,
+  MIN_FONT_SCALE,
+  MIN_PANEL_RADIUS,
+  MIN_TEXT_OPACITY,
+} from "@/lib/interfacePrefs";
 import { DEFAULT_CARD_TRANSPARENCY } from "@/lib/cardTransparency";
 import { publicAsset } from "@/lib/publicAsset";
 import { PresetSelector } from "@/components/settings/PresetSelector";
+import { WallpaperStudio } from "@/components/settings/WallpaperStudio";
 import { ANIMATION_LEVEL_META, ANIMATION_LEVELS } from "@/lib/motion";
 import {
   ARTIST_REPETITION_LEVELS,
@@ -30,33 +48,21 @@ import {
 import { downloadJson } from "@/lib/download";
 import { useSleepCountdown } from "@/lib/sleepTimer";
 import { CROSSFADE_CHOICES } from "@/lib/transition";
+import { VIBE_PRESETS, applyVibePreset } from "@/lib/vibePresets";
 import {
   installBlockedReason,
   manualInstallHint,
   usePwaInstall,
 } from "@/lib/pwa";
 import {
-  applyEqPreset,
-  setAudioFilter,
-  setEqBalance,
-  setEqBass,
-  setEqBand,
-  resetEqBands,
-  setEqMono,
-  setEqTreble,
-  setDeckPitch,
-  setRatePreservesPitch,
-  setReverbMix,
-  setDistortion,
-  setVolumeNormalization,
-  EQ_BAND_FREQUENCIES,
-  EQ_BAND_MIN_DB,
-  EQ_BAND_MAX_DB,
-  type AudioFilterId,
   AUDIO_FILTERS,
   AUDIO_EFFECT_DELAY_MESSAGE,
   ensureGraph,
 } from "@/lib/audio";
+// Every audio-customization value comes from the shared audio settings store
+// — the same source the Audio panel in the player bar reads and writes — so
+// the two surfaces can never show (or persist) different values.
+import { useAudioSettingsStore } from "@/store/audioSettings";
 import { useAuth } from "@/hooks/use-auth";
 import {
   clearPlayHistory,
@@ -87,11 +93,12 @@ import {
   Play,
   SlidersHorizontal,
   SkipForward,
-  Sparkles,
+  Brush,
   RotateCcw,
   Trash2,
   UserRound,
   Users,
+  Waves,
 } from "lucide-react";
 import {
   useCallback,
@@ -132,20 +139,6 @@ type WallpaperLibraryEntry = StoredWallpaper & {
   kind: WallpaperKind;
 };
 
-const SHORTCUTS: [string, string][] = [
-  ["Space", "Play / pause"],
-  ["← / →", "Seek ±5s"],
-  ["↑ / ↓", "Volume"],
-  ["N / P", "Next / previous"],
-  ["S", "Shuffle"],
-  ["R", "Repeat"],
-  ["M", "Mute"],
-  ["Q", "Queue"],
-  ["F", "Full-screen player"],
-  ["L", "Like current song"],
-  ["/", "Search"],
-];
-
 const FOCUS_LAYOUTS = [
   { id: "off", name: "No session", detail: "Standard navigation" },
   { id: "study", name: "Study", detail: "Wide and calm" },
@@ -161,9 +154,10 @@ const FOCUS_LAYOUTS = [
  */
 const SETTINGS_SECTIONS = [
   ["Playback", "settings-playback", Gauge],
-  ["Audio", "settings-audio", SlidersHorizontal],
+  ["Audio", "settings-audio", Waves],
   ["Appearance", "settings-appearance", Palette],
-  ["Personalize", "settings-personalization", Sparkles],
+  ["Wallpapers", "settings-wallpapers", Film],
+  ["Personalize", "settings-personalization", Brush],
   ["Profile", "settings-profile", UserRound],
   ["Shortcuts", "settings-shortcuts", Keyboard],
   ["App", "settings-app", Download],
@@ -238,6 +232,40 @@ export function SettingsDialog({
   const togglePerformanceMode = usePlayerStore((s) => s.togglePerformanceMode);
   const animationLevel = usePlayerStore((s) => s.animationLevel);
   const setAnimationLevel = usePlayerStore((s) => s.setAnimationLevel);
+  const interfacePanelRadius = usePlayerStore((s) => s.interfacePanelRadius);
+  const setInterfacePanelRadius = usePlayerStore(
+    (s) => s.setInterfacePanelRadius,
+  );
+  const interfaceFontScale = usePlayerStore((s) => s.interfaceFontScale);
+  const setInterfaceFontScale = usePlayerStore((s) => s.setInterfaceFontScale);
+  const interfaceTextOpacity = usePlayerStore((s) => s.interfaceTextOpacity);
+  const setInterfaceTextOpacity = usePlayerStore(
+    (s) => s.setInterfaceTextOpacity,
+  );
+  const desktopMediaKeys = usePlayerStore((s) => s.desktopMediaKeys);
+  const toggleDesktopMediaKeys = usePlayerStore(
+    (s) => s.toggleDesktopMediaKeys,
+  );
+  const lyricsSource = usePlayerStore((s) => s.lyricsSource);
+  const setLyricsSource = usePlayerStore((s) => s.setLyricsSource);
+  const discordPresence = usePlayerStore((s) => s.discordPresence);
+  const toggleDiscordPresence = usePlayerStore((s) => s.toggleDiscordPresence);
+  // Only the shell knows whether SYNQ_DISCORD_CLIENT_ID was configured.
+  // `null` is "not answered yet": rendering it as "not configured" made the row
+  // flash a permanent-looking verdict for the first frame of every open.
+  const [discordAvailable, setDiscordAvailable] = useState<boolean | null>(null);
+  useEffect(() => {
+    let cancelled = false;
+    void checkDiscordPresenceAvailable().then((ok) => {
+      if (!cancelled) setDiscordAvailable(ok);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+  const resetInterfacePreferences = usePlayerStore(
+    (s) => s.resetInterfacePreferences,
+  );
   const artistRepetition = usePlayerStore((s) => s.artistRepetition);
   const setArtistRepetition = usePlayerStore((s) => s.setArtistRepetition);
   const notificationsEnabled = usePlayerStore((s) => s.notificationsEnabled);
@@ -416,89 +444,26 @@ export function SettingsDialog({
   const [clearing, setClearing] = useState(false);
   const [signingOut, setSigningOut] = useState(false);
 
-  // Audio settings — persisted locally, applied live to the Web Audio graph.
-  const [eq, setEq] = useState(() => {
-    try {
-      const saved = JSON.parse(localStorage.getItem("ss.eq") ?? "{}") as {
-        bass?: number;
-        treble?: number;
-        balance?: number;
-        mono?: boolean;
-        bands?: number[];
-        filter?: AudioFilterId;
-      };
-      // Effects are session-scoped. Do not resurrect a previous Bass Boost
-      // from localStorage while a new track is already playing.
-      return { ...saved, filter: usePlayerStore.getState().audioFilter };
-    } catch {
-      return { filter: usePlayerStore.getState().audioFilter };
-    }
-  });
-  const persistEq = (next: typeof eq) => {
-    setEq(next);
-    try {
-      localStorage.setItem("ss.eq", JSON.stringify(next));
-    } catch {
-      /* ignore */
-    }
-  };
-
-  // Vibe settings (pitch / reverb / distortion) and loudness normalization —
-  // same pattern as the EQ: persisted locally, applied live to the graph.
-  const [pitch, setPitch] = useState(() => {
-    try {
-      const saved = JSON.parse(localStorage.getItem("ss.pitch") ?? "{}") as {
-        semitones?: number;
-        preserve?: boolean;
-      };
-      return { semitones: saved.semitones ?? 0, preserve: saved.preserve ?? true };
-    } catch {
-      return { semitones: 0, preserve: true };
-    }
-  });
-  const persistPitch = (next: typeof pitch) => {
-    setPitch(next);
-    try {
-      localStorage.setItem("ss.pitch", JSON.stringify(next));
-    } catch {
-      /* ignore */
-    }
-  };
-  const [reverb, setReverb] = useState(() => {
-    const saved = Number(localStorage.getItem("ss.reverb"));
-    return Number.isFinite(saved) && saved > 0 ? Math.min(100, saved) : 0;
-  });
-  const persistReverb = (value: number) => {
-    setReverb(value);
-    try {
-      localStorage.setItem("ss.reverb", String(value));
-    } catch {
-      /* ignore */
-    }
-  };
-  const [distortion, setDistortionLevel] = useState(() => {
-    const saved = Number(localStorage.getItem("ss.distortion"));
-    return Number.isFinite(saved) && saved > 0 ? Math.min(100, saved) : 0;
-  });
-  const persistDistortion = (value: number) => {
-    setDistortionLevel(value);
-    try {
-      localStorage.setItem("ss.distortion", String(value));
-    } catch {
-      /* ignore */
-    }
-  };
-  const [normalize, setNormalize] = useState(
-    () => localStorage.getItem("ss.normalize") === "1",
-  );
-  const persistNormalize = (value: boolean) => {
-    setNormalize(value);
-    try {
-      localStorage.setItem("ss.normalize", value ? "1" : "0");
-    } catch {
-      /* ignore */
-    }
-  };
+  // Audio settings — read from the shared audio settings store, which owns
+  // persistence (`ss.audioSettings`), the migration from the old per-key
+  // blobs, and the engine application. Writing here updates the player-bar
+  // Audio panel too; the old component-local `useState` copies (seeded once
+  // from localStorage, never re-read) are what let the two surfaces disagree.
+  const audioSettings = useAudioSettingsStore((s) => s.audio);
+  const activeFilter = usePlayerStore((s) => s.audioFilter);
+  const setAudioFilterAction = usePlayerStore((s) => s.setAudioFilter);
+  // Individual action selectors: actions are stable references, so these
+  // never re-subscribe (an object-literal selector would loop in zustand v5).
+  const setEqBalanceAction = useAudioSettingsStore((s) => s.setEqBalance);
+  const setEqMonoAction = useAudioSettingsStore((s) => s.setEqMono);
+  const setPitchAction = useAudioSettingsStore((s) => s.setPitch);
+  const setKeepKeyAction = useAudioSettingsStore((s) => s.setKeepKey);
+  const setReverbAction = useAudioSettingsStore((s) => s.setReverb);
+  const setDistortionAction = useAudioSettingsStore((s) => s.setDistortion);
+  const setNormalizeAction = useAudioSettingsStore((s) => s.setNormalize);
+  const setSpeedPitchAction = useAudioSettingsStore((s) => s.setSpeedPitch);
+  const setSpeedAction = useAudioSettingsStore((s) => s.setSpeed);
+  const keepKey = audioSettings.keepKey;
 
   // Keep the editable name in sync with the user. The reset is keyed by the
   // dialog OPENING (not by an in-render setState) and happens in the same
@@ -763,7 +728,6 @@ export function SettingsDialog({
     if (!pointerEffects) togglePointerEffects();
     if (!visualizerEnabled) toggleVisualizer();
     if (performanceMode) togglePerformanceMode();
-    localStorage.setItem("ss.accentTheme", "auto");
     localStorage.setItem("ss.themeMode", "dark");
     localStorage.setItem("ss.trackPalettes", "1");
     localStorage.setItem("ss.settingsShimmer", "1");
@@ -1019,7 +983,7 @@ export function SettingsDialog({
                     className={cn(
                       "size-1.5 rounded-full",
                       isPlaying
-                        ? "animate-pulse bg-[rgb(var(--tint))]"
+                        ? "animate-pulse bg-[rgb(var(--tint-fill))]"
                         : "bg-white/30",
                     )}
                   />
@@ -1050,7 +1014,7 @@ export function SettingsDialog({
                   aria-label={
                     isPlaying ? "Pause current track" : "Play current track"
                   }
-                  className="flex size-9 shrink-0 items-center justify-center rounded-full bg-[rgb(var(--tint))] text-black transition-transform hover:scale-105 active:scale-95"
+                  className="flex size-9 shrink-0 items-center justify-center rounded-full bg-[rgb(var(--tint-fill))] text-black transition-ui active:scale-95"
                 >
                   {isPlaying ? (
                     <Pause className="size-4 fill-current" />
@@ -1116,7 +1080,7 @@ export function SettingsDialog({
                   className={cn(
                     "flex-1 rounded-md px-2 py-1.5 text-xs font-semibold transition-colors",
                     artistRepetition === level
-                      ? "bg-[rgb(var(--tint))] text-black"
+                      ? "bg-[rgb(var(--tint-fill))] text-black"
                       : "text-muted-foreground hover:bg-white/[0.05] hover:text-foreground",
                   )}
                 >
@@ -1327,9 +1291,8 @@ export function SettingsDialog({
               ))}
             </div>
             <p className="mt-2 text-[11px] leading-relaxed text-muted-foreground/80">
-              Crossfading needs both songs playing through the audio pipeline.
-              Songs served by the YouTube player keep their gapless boundary
-              instead.
+              Crossfade needs both songs playing through the audio engine.
+              Songs streamed from YouTube keep the gapless boundary instead.
             </p>
 
             {/*
@@ -1345,7 +1308,7 @@ export function SettingsDialog({
                 <span className="font-semibold text-foreground/80">
                   Last change:
                 </span>{" "}
-                {transitionNote ?? "Nothing yet — let a track finish first."}
+                {transitionNote ?? "Nothing yet. Let a track finish first."}
               </p>
               <div className="flex items-center gap-2">
                 <button
@@ -1378,7 +1341,7 @@ export function SettingsDialog({
 
           <ToggleRow
             label="Gapless playback"
-            description="Start the next track the moment this one stops, with no added silence. Albums and live sets are unaffected by the crossfade setting."
+            description="Start the next track the moment this one stops, with no added silence. The crossfade setting does not apply to albums or live sets."
             on={gapless}
             onToggle={() => {
               toggleGapless();
@@ -1388,7 +1351,7 @@ export function SettingsDialog({
 
           <ToggleRow
             label="Video preview"
-            description="Allow the live video in the maximized player when a song plays from YouTube. The player has its own Video button for hiding the picture without changing this. Leave it off for an audio-only player — useful if a browser extension blocks embedded videos."
+            description="Allow the live video in the maximized player when a song plays from YouTube. The player has its own Video button for hiding the picture without changing this. Turn it off for an audio-only player, or when a browser extension blocks embedded video."
             on={videoEnabled}
             onToggle={() => {
               toggleVideo();
@@ -1396,62 +1359,16 @@ export function SettingsDialog({
             }}
           />
 
-          {/* presets */}
-          <div className="flex flex-wrap gap-1.5">
-            {[
-              { label: "Flat", bass: 0, treble: 0 },
-              { label: "Bass Boost", bass: 10, treble: 0 },
-              { label: "Treble Boost", bass: 0, treble: 8 },
-              { label: "Vocal", bass: -3, treble: 5 },
-              { label: "Rock", bass: 5, treble: 4 },
-              { label: "Pop", bass: 3, treble: 3 },
-              { label: "Classical", bass: 1, treble: 2 },
-              { label: "Electronic", bass: 8, treble: 3 },
-            ].map((p) => (
-              <button
-                key={p.label}
-                type="button"
-                onClick={() => {
-                  applyEqPreset({ bass: p.bass, treble: p.treble });
-                  persistEq({ ...eq, bass: p.bass, treble: p.treble });
-                  toast(`EQ preset: ${p.label}`);
-                }}
-                className={cn(
-                  "rounded-full border px-3 py-1 text-xs font-semibold transition-colors",
-                  eq.bass === p.bass && eq.treble === p.treble
-                    ? "border-transparent bg-[rgb(var(--tint)_/_0.2)] text-[rgb(var(--tint))]"
-                    : "border-white/10 text-muted-foreground hover:border-white/30 hover:text-foreground",
-                )}
-              >
-                {p.label}
-              </button>
-            ))}
-          </div>
-
-          {/* bass */}
-          <EqSlider
-            label="Bass"
-            value={eq.bass ?? 0}
-            onChange={(v) => {
-              setEqBass(v);
-              persistEq({ ...eq, bass: v });
-              if (v !== 0) toast(AUDIO_EFFECT_DELAY_MESSAGE);
-            }}
-          />
-          <EqSlider
-            label="Treble"
-            value={eq.treble ?? 0}
-            onChange={(v) => {
-              setEqTreble(v);
-              persistEq({ ...eq, treble: v });
-            }}
-          />
+          {/* The equalizer editor (presets, Bass, Treble and the 10-band curve)
+              now lives only in the player bar's audio panel, so there is one
+              place to tune it. These rows are the controls that panel does not
+              have: balance, mono, pitch, the vibe toggles and sound effects. */}
           <EqSlider
             label="Balance"
             min={-1}
             max={1}
             step={0.1}
-            value={eq.balance ?? 0}
+            value={audioSettings.eqBalance}
             format={(v) =>
               v === 0
                 ? "Center"
@@ -1460,221 +1377,64 @@ export function SettingsDialog({
                   : `R ${Math.round(v * 100)}%`
             }
             onChange={(v) => {
-              setEqBalance(v);
-              persistEq({ ...eq, balance: v });
+              setEqBalanceAction(v);
             }}
           />
 
           <ToggleRow
             label="Mono audio"
-            description="Same signal in both ears — good for single-ear listening"
-            on={eq.mono ?? false}
+            description="Same signal in both ears, for listening with one earbud"
+            on={audioSettings.eqMono}
             onToggle={() => {
-              const next = !(eq.mono ?? false);
-              setEqMono(next);
-              persistEq({ ...eq, mono: next });
+              const next = !audioSettings.eqMono;
+              setEqMonoAction(next);
               if (next) toast(AUDIO_EFFECT_DELAY_MESSAGE);
             }}
           />
 
-          {/* 10-band graphic EQ */}
-          <div className="rounded-xl border border-white/[0.07] bg-white/[0.03] px-3 py-2.5">
-            <div className="flex items-baseline justify-between gap-2">
-              <p className="text-sm font-medium">10-band equalizer</p>
-              <button
-                type="button"
-                onClick={() => {
-                  resetEqBands();
-                  persistEq({
-                    ...eq,
-                    bands: EQ_BAND_FREQUENCIES.map(() => 0),
-                  });
-                  toast("EQ bands reset");
-                }}
-                className="rounded-full border border-white/10 px-2.5 py-1 text-[11px] font-semibold text-muted-foreground transition-colors hover:text-foreground"
-              >
-                Reset
-              </button>
-            </div>
-            <p className="mt-0.5 text-[11px] text-muted-foreground">
-              Fine control across the spectrum. Composes with the Bass/Treble
-              sliders and sound effects.
-            </p>
-            <div className="mt-3 grid grid-cols-10 items-end gap-1.5">
-              {EQ_BAND_FREQUENCIES.map((freq, index) => {
-                const value = eq.bands?.[index] ?? 0;
-                return (
-                  <div
-                    key={freq}
-                    className="flex flex-col items-center gap-1"
-                  >
-                    <span className="text-[9px] tabular-nums text-muted-foreground/70">
-                      {value > 0 ? `+${Math.round(value)}` : Math.round(value)}
-                    </span>
-                    <Slider
-                      orientation="vertical"
-                      min={EQ_BAND_MIN_DB}
-                      max={EQ_BAND_MAX_DB}
-                      step={1}
-                      value={[value]}
-                      onValueChange={(values) => {
-                        const next = values[0] ?? 0;
-                        setEqBand(index, next);
-                        const bands = [...(eq.bands ?? EQ_BAND_FREQUENCIES.map(() => 0))];
-                        bands[index] = next;
-                        persistEq({ ...eq, bands });
-                      }}
-                      aria-label={`${freq} hertz band`}
-                      className="h-24 w-4 data-[orientation=vertical]:min-h-24"
-                    />
-                    <span className="text-[9px] text-muted-foreground/70">
-                      {freq >= 1000 ? `${freq / 1000}k` : freq}
-                    </span>
-                  </div>
-                );
-              })}
-            </div>
-          </div>
-
-          {/* pitch / vibe */}
-          <EqSlider
-            label="Pitch"
-            min={-12}
-            max={12}
-            step={1}
-            value={pitch.semitones}
-            format={(v) => (v === 0 ? "Original key" : `${v > 0 ? "+" : ""}${v} semitones`)}
-            onChange={(v) => {
-              setDeckPitch(v);
-              persistPitch({ ...pitch, semitones: v });
-              if (v !== 0) toast(AUDIO_EFFECT_DELAY_MESSAGE);
-            }}
-          />
           <ToggleRow
             label="Speed keeps the key"
-            description="When on, changing playback speed preserves pitch. When off, speeding up raises it (the classic Nightcore / slowed mechanism)."
-            on={pitch.preserve}
+            description="When on, changing playback speed keeps the pitch. When off, speeding up raises the pitch, which is the Nightcore and slowed effect."
+            on={keepKey}
             onToggle={() => {
-              const next = !pitch.preserve;
-              setRatePreservesPitch(next);
-              persistPitch({ ...pitch, preserve: next });
+              const next = !keepKey;
+              setKeepKeyAction(next);
               if (!next) toast(AUDIO_EFFECT_DELAY_MESSAGE);
-            }}
-          />
-          <EqSlider
-            label="Reverb"
-            min={0}
-            max={100}
-            value={reverb}
-            format={(v) => (v === 0 ? "Dry" : `${Math.round(v)}% room`)}
-            onChange={(v) => {
-              setReverbMix(v / 100);
-              persistReverb(v);
-            }}
-          />
-          <EqSlider
-            label="Distortion"
-            min={0}
-            max={100}
-            value={distortion}
-            format={(v) => (v === 0 ? "Clean" : `${Math.round(v)}% drive`)}
-            onChange={(v) => {
-              setDistortion(v);
-              persistDistortion(v);
             }}
           />
           <ToggleRow
             label="Volume normalization"
-            description="Keeps loud and quiet songs near the same level by steering the gain toward a target loudness, with a limiter catching peaks."
-            on={normalize}
+            description="Keeps loud and quiet songs near the same level. The gain moves toward a target loudness, and a limiter catches peaks."
+            on={audioSettings.normalize}
             onToggle={() => {
-              const next = !normalize;
-              setVolumeNormalization(next);
-              persistNormalize(next);
+              const next = !audioSettings.normalize;
+              setNormalizeAction(next);
               if (next) toast(AUDIO_EFFECT_DELAY_MESSAGE);
             }}
           />
 
-          {/* vibe presets — one press composes speed/pitch/reverb/distortion */}
+          {/* vibe presets: one press sets speed, pitch, reverb and distortion */}
           <div className="rounded-xl border border-white/[0.07] bg-white/[0.03] px-3 py-2.5">
             <p className="text-sm font-medium">Vibe presets</p>
             <p className="mt-1 text-[11px] leading-relaxed text-muted-foreground/80">
-              One press sets speed, pitch, reverb and drive together. The
-              playback speed menu still shows the result.
+              Each preset sets speed, pitch, reverb and distortion together.
+              The playback speed menu still shows the result.
             </p>
             <div className="mt-2 flex flex-wrap gap-1.5">
-              {[
-                {
-                  label: "Clean",
-                  apply: () => {
-                    setRate(1);
-                    setDeckPitch(0);
-                    setRatePreservesPitch(true);
-                    setReverbMix(0);
-                    setDistortion(0);
-                    persistPitch({ semitones: 0, preserve: true });
-                    persistReverb(0);
-                    persistDistortion(0);
-                  },
-                },
-                {
-                  label: "Nightcore",
-                  apply: () => {
-                    setRate(1.25);
-                    setRatePreservesPitch(false);
-                    setDeckPitch(0);
-                    setReverbMix(0);
-                    setDistortion(0);
-                    persistPitch({ semitones: 0, preserve: false });
-                    persistReverb(0);
-                    persistDistortion(0);
-                  },
-                },
-                {
-                  label: "Slowed + Reverb",
-                  apply: () => {
-                    setRate(0.85);
-                    setRatePreservesPitch(true);
-                    setDeckPitch(0);
-                    setReverbMix(0.35);
-                    setDistortion(0);
-                    persistPitch({ semitones: 0, preserve: true });
-                    persistReverb(35);
-                    persistDistortion(0);
-                  },
-                },
-                {
-                  label: "Speed up",
-                  apply: () => {
-                    setRate(1.15);
-                    setRatePreservesPitch(true);
-                    setDeckPitch(0);
-                    setReverbMix(0);
-                    setDistortion(0);
-                    persistPitch({ semitones: 0, preserve: true });
-                    persistReverb(0);
-                    persistDistortion(0);
-                  },
-                },
-                {
-                  label: "Daycore",
-                  apply: () => {
-                    setRate(0.75);
-                    setRatePreservesPitch(false);
-                    setDeckPitch(-2);
-                    setReverbMix(0.25);
-                    setDistortion(0);
-                    persistPitch({ semitones: -2, preserve: false });
-                    persistReverb(25);
-                    persistDistortion(0);
-                  },
-                },
-              ].map((preset) => (
+              {VIBE_PRESETS.map((preset) => (
                 <button
-                  key={preset.label}
+                  key={preset.id}
                   type="button"
                   onClick={() => {
-                    preset.apply();
+                    applyVibePreset(preset, {
+                      setSpeed: setSpeedAction,
+                      setSpeedPitch: setSpeedPitchAction,
+                      setPitch: setPitchAction,
+                      setReverb: setReverbAction,
+                      setDistortion: setDistortionAction,
+                      setKeepKey: setKeepKeyAction,
+                      setRate,
+                    });
                     toast(`Vibe: ${preset.label}`);
                   }}
                   className="rounded-full border border-white/10 px-2.5 py-1 text-[11px] font-semibold text-muted-foreground transition-colors hover:border-white/30 hover:text-foreground"
@@ -1701,14 +1461,17 @@ export function SettingsDialog({
                   key={f.id}
                   type="button"
                   onClick={() => {
-                    if (setAudioFilter(f.id)) {
-                      persistEq({ ...eq, filter: f.id });
+                    if (setAudioFilterAction(f.id)) {
+                      // Sound effects are session-scoped by design: no
+                      // persistence, so nothing resurrects a Bass Boost
+                      // after a restart. The active one reads from the
+                      // player store, which is the single source of truth.
                       if (f.id !== "off") toast(AUDIO_EFFECT_DELAY_MESSAGE);
                     } else toast.error("Effects need a browser with Web Audio");
                   }}
                   className={cn(
                     "flex items-center gap-1 rounded-full border px-2.5 py-1 text-[11px] font-semibold transition-colors",
-                    (eq.filter ?? "off") === f.id
+                    activeFilter === f.id
                       ? "border-transparent bg-[rgb(var(--tint)_/_0.2)] text-[rgb(var(--tint))]"
                       : "border-white/10 text-muted-foreground hover:border-white/30 hover:text-foreground",
                   )}
@@ -1737,7 +1500,7 @@ export function SettingsDialog({
                   Tune the light and depth of this settings surface.
                 </p>
               </div>
-              <Sparkles className="size-4 text-[rgb(var(--tint))]" />
+              <Brush className="size-4 text-[rgb(var(--tint))]" />
             </div>
             <div className="flex flex-col gap-2">
               <ToggleRow
@@ -1795,7 +1558,7 @@ export function SettingsDialog({
                       className={cn(
                         "flex-1 rounded-md px-2 py-1.5 text-xs font-semibold transition-colors",
                         animationLevel === level
-                          ? "bg-[rgb(var(--tint))] text-black"
+                          ? "bg-[rgb(var(--tint-fill))] text-black"
                           : "text-muted-foreground hover:bg-white/[0.05] hover:text-foreground",
                       )}
                     >
@@ -1803,6 +1566,171 @@ export function SettingsDialog({
                     </button>
                   ))}
                 </div>
+              </div>
+              {/* Interface personalization — melo's Interface category. Both
+                  controls write CSS variables (through the store, then the
+                  applier), so they take effect instantly, survive a reload,
+                  and are restored before the first paint. */}
+              <div className="rounded-xl border border-white/[0.07] bg-white/[0.03] px-3 py-2.5">
+                <div className="flex items-center justify-between gap-3">
+                  <div>
+                    <p className="text-sm font-medium">Corner radius</p>
+                    <p className="text-xs text-muted-foreground">
+                      The floating panels, player and cover corners
+                    </p>
+                  </div>
+                  <span className="shrink-0 text-xs font-semibold text-muted-foreground tabular-nums">
+                    {interfacePanelRadius}px
+                  </span>
+                </div>
+                <Slider
+                  className="mt-2"
+                  value={[interfacePanelRadius]}
+                  min={MIN_PANEL_RADIUS}
+                  max={MAX_PANEL_RADIUS}
+                  step={2}
+                  onValueChange={([value]) => setInterfacePanelRadius(value)}
+                  aria-label="Corner radius"
+                />
+              </div>
+              <div className="rounded-xl border border-white/[0.07] bg-white/[0.03] px-3 py-2.5">
+                <div className="flex items-center justify-between gap-3">
+                  <div>
+                    <p className="text-sm font-medium">Font scale</p>
+                    <p className="text-xs text-muted-foreground">
+                      Resize the app's text and spacing together
+                    </p>
+                  </div>
+                  <span className="shrink-0 text-xs font-semibold text-muted-foreground tabular-nums">
+                    {interfaceFontScale}%
+                  </span>
+                </div>
+                <Slider
+                  className="mt-2"
+                  value={[interfaceFontScale]}
+                  min={MIN_FONT_SCALE}
+                  max={MAX_FONT_SCALE}
+                  step={FONT_SCALE_STEP}
+                  onValueChange={([value]) => setInterfaceFontScale(value)}
+                  aria-label="Font scale"
+                />
+              </div>
+              {/* Secondary text only, like melo's text alpha: titles and body
+                  copy keep full contrast, metadata fades back. */}
+              <div className="rounded-xl border border-white/[0.07] bg-white/[0.03] px-3 py-2.5">
+                <div className="flex items-center justify-between gap-3">
+                  <div>
+                    <p className="text-sm font-medium">Secondary text</p>
+                    <p className="text-xs text-muted-foreground">
+                      How far durations, counts and hints fade back
+                    </p>
+                  </div>
+                  <span className="shrink-0 text-xs font-semibold text-muted-foreground tabular-nums">
+                    {interfaceTextOpacity}%
+                  </span>
+                </div>
+                <Slider
+                  className="mt-2"
+                  value={[interfaceTextOpacity]}
+                  min={MIN_TEXT_OPACITY}
+                  max={MAX_TEXT_OPACITY}
+                  step={5}
+                  onValueChange={([value]) => setInterfaceTextOpacity(value)}
+                  aria-label="Secondary text opacity"
+                />
+              </div>
+              <button
+                type="button"
+                onClick={() => {
+                  resetInterfacePreferences();
+                  toast("Interface reset to defaults");
+                }}
+                className="mt-1 inline-flex items-center justify-center gap-1.5 rounded-lg border border-white/10 px-3 py-2 text-xs font-semibold text-muted-foreground transition-colors hover:border-white/25 hover:bg-white/[0.05] hover:text-foreground"
+              >
+                <RotateCcw className="h-3.5 w-3.5" />
+                Reset interface
+              </button>
+              {/* Desktop-only. A global shortcut is taken from every other
+                  application on the machine, so this is opt-in and says so. */}
+              {isDesktopShell() ? (
+                <ToggleRow
+                  label="Global media keys"
+                  description="Play, pause and skip with the keyboard's media keys while SYNQ is in the background"
+                  on={desktopMediaKeys}
+                  onToggle={() => {
+                    const next = !desktopMediaKeys;
+                    toggleDesktopMediaKeys();
+                    toast(
+                      next
+                        ? "Media keys captured while SYNQ runs"
+                        : "Media keys released",
+                    );
+                  }}
+                />
+              ) : null}
+              {isDesktopShell() ? (
+                <ToggleRow
+                  label="Discord Rich Presence"
+                  description={
+                    discordAvailable === null
+                      ? "Checking…"
+                      : discordAvailable
+                        ? "Show what you're listening to on your Discord profile"
+                        : "Not configured — set SYNQ_DISCORD_CLIENT_ID in the desktop app's environment"
+                  }
+                  on={discordPresence}
+                  disabled={discordAvailable !== true}
+                  onToggle={() => {
+                    toggleDiscordPresence();
+                    toast(
+                      discordPresence
+                        ? "Discord presence off"
+                        : "Discord presence on",
+                    );
+                  }}
+                />
+              ) : null}
+              {/* Lyrics source — melo's lyrics_source. The two pipelines are
+                  genuinely different (line timings vs NetEase word timings),
+                  so the choice is described by what it does, not by a brand. */}
+              <div className="rounded-xl border border-white/[0.07] bg-white/[0.03] px-3 py-2.5">
+                <p className="text-sm font-medium">Lyrics source</p>
+                <p className="text-xs text-muted-foreground">
+                  {LYRICS_SOURCE_META[lyricsSource].description}
+                </p>
+                {/* Native radios under the segmented styling: `role="radio"`
+                    buttons needed their own arrow-key handling and tab-stop
+                    management to be usable, which is exactly what an
+                    <input type="radio"> group gives for free. */}
+                <fieldset className="mt-2 flex gap-1 rounded-lg border border-white/10 bg-white/[0.02] p-1">
+                  <legend className="sr-only">Lyrics source</legend>
+                  {LYRICS_SOURCES.map((id) => (
+                    <label
+                      key={id}
+                      className={cn(
+                        "flex-1 cursor-pointer rounded-md px-2 py-1.5 text-center text-xs font-semibold transition-colors has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-white/40",
+                        lyricsSource === id
+                          ? "bg-[rgb(var(--tint-fill))] text-black"
+                          : "text-muted-foreground hover:bg-white/[0.05] hover:text-foreground",
+                      )}
+                    >
+                      <input
+                        type="radio"
+                        name="lyrics-source"
+                        value={id}
+                        checked={lyricsSource === id}
+                        onChange={() => {
+                          setLyricsSource(id);
+                          toast(
+                            `Lyrics: ${LYRICS_SOURCE_META[id].label.toLowerCase()}`,
+                          );
+                        }}
+                        className="sr-only"
+                      />
+                      {LYRICS_SOURCE_META[id].label}
+                    </label>
+                  ))}
+                </fieldset>
               </div>
               <button
                 type="button"
@@ -1850,22 +1778,7 @@ export function SettingsDialog({
               </div>
             </div>
             <div className="mt-2.5 flex flex-wrap items-center gap-2">
-              {(
-                [
-                  {
-                    id: "auto",
-                    label: "Auto",
-                    swatch: "linear-gradient(135deg,#f472b6,#60a5fa,#a3e635)",
-                  },
-                  { id: "lime", label: "Lime", swatch: "rgb(203 244 143)" },
-                  { id: "violet", label: "Violet", swatch: "rgb(167 139 250)" },
-                  { id: "blue", label: "Blue", swatch: "rgb(96 165 250)" },
-                  { id: "rose", label: "Rose", swatch: "rgb(251 113 133)" },
-                  { id: "amber", label: "Amber", swatch: "rgb(251 191 36)" },
-                  { id: "teal", label: "Teal", swatch: "rgb(45 212 191)" },
-                  { id: "orange", label: "Orange", swatch: "rgb(251 146 60)" },
-                ] as const
-              ).map(({ id, label, swatch }) => (
+              {ACCENT_CHOICES.map(({ id, label, rgb, swatch }) => (
                 <button
                   key={id}
                   type="button"
@@ -1885,7 +1798,7 @@ export function SettingsDialog({
                     );
                   }}
                   className={cn(
-                    "flex h-8 items-center gap-1.5 rounded-full border px-2.5 text-[11px] font-semibold transition-all",
+                    "flex h-8 items-center gap-1.5 rounded-full border px-2.5 text-[11px] font-semibold transition-ui",
                     accentTheme === id
                       ? "border-white/60 bg-white/[0.1] text-foreground"
                       : "border-white/10 text-muted-foreground hover:border-white/30",
@@ -1893,7 +1806,7 @@ export function SettingsDialog({
                 >
                   <span
                     className="size-4 rounded-full ring-1 ring-white/20"
-                    style={{ background: swatch }}
+                    style={{ background: swatch ?? `rgb(${rgb})` }}
                   />
                   {label}
                 </button>
@@ -2206,7 +2119,7 @@ export function SettingsDialog({
                           type="button"
                           onClick={() => activateWallpaperEntry(entry)}
                           className={cn(
-                            "relative aspect-square w-full overflow-hidden rounded-lg border bg-black/20 transition-all hover:scale-[1.03]",
+                            "relative aspect-square w-full overflow-hidden rounded-lg border bg-black/20 transition-ui [@media(hover:hover)]:hover:scale-[1.03]",
                             selected
                               ? "border-[rgb(var(--tint))] ring-2 ring-[rgb(var(--tint)_/_0.35]"
                               : "border-white/10 hover:border-white/30",
@@ -2246,7 +2159,7 @@ export function SettingsDialog({
                             />
                           )}
                           {selected && (
-                            <span className="absolute right-1.5 top-1.5 flex size-5 items-center justify-center rounded-full bg-[rgb(var(--tint))] text-black shadow-lg">
+                            <span className="absolute right-1.5 top-1.5 flex size-5 items-center justify-center rounded-full bg-[rgb(var(--tint-fill))] text-black shadow-lg">
                               <Check className="size-3" />
                             </span>
                           )}
@@ -2284,7 +2197,7 @@ export function SettingsDialog({
                 <button
                   type="button"
                   onClick={revertWallpaper}
-                  className="inline-flex items-center gap-1.5 rounded-full border border-white/10 px-3 py-1.5 text-xs font-semibold text-muted-foreground transition-colors hover:border-[rgb(var(--tint))]/40 hover:bg-[rgb(var(--tint))]/10 hover:text-[rgb(var(--tint))]"
+                  className="inline-flex items-center gap-1.5 rounded-full border border-white/10 px-3 py-1.5 text-xs font-semibold text-muted-foreground transition-colors hover:border-[rgb(var(--tint))]/40 hover:bg-[rgb(var(--tint-fill))]/10 hover:text-[rgb(var(--tint))]"
                 >
                   <RotateCcw className="size-3.5" />
                   Revert to default
@@ -2464,7 +2377,7 @@ export function SettingsDialog({
                       );
                     }}
                     className={cn(
-                      "rounded-lg border px-2.5 py-2 text-left transition-all hover:-translate-y-0.5",
+                      "rounded-lg border px-2.5 py-2 text-left transition-ui hover:-translate-y-0.5",
                       selected
                         ? "border-[rgb(var(--tint))] bg-[rgb(var(--tint)_/_0.1)] ring-2 ring-[rgb(var(--tint)_/_0.18)]"
                         : "border-white/10 hover:border-white/25",
@@ -2527,6 +2440,21 @@ export function SettingsDialog({
 
         <Separator className="bg-white/[0.07]" />
 
+        {/* live wallpapers */}
+        <section
+          id="settings-wallpapers"
+          ref={registerSection("settings-wallpapers")}
+          className="scroll-mt-20 flex flex-col gap-2"
+        >
+          <p className="flex items-center gap-1.5 text-[11px] font-semibold tracking-widest text-muted-foreground uppercase">
+            <Film className="size-3.5" />
+            Wallpaper Studio
+          </p>
+          <WallpaperStudio />
+        </section>
+
+        <Separator className="bg-white/[0.07]" />
+
         {/* personalization */}
         <section
           id="settings-personalization"
@@ -2534,7 +2462,7 @@ export function SettingsDialog({
           className="scroll-mt-20 flex flex-col gap-2"
         >
           <p className="flex items-center gap-1.5 text-[11px] font-semibold tracking-widest text-muted-foreground uppercase">
-            <Sparkles className="size-3.5" />
+            <Brush className="size-3.5" />
             Personalization
           </p>
           <ToggleRow
@@ -2569,7 +2497,7 @@ export function SettingsDialog({
             <button
               type="button"
               onClick={() => avatarInputRef.current?.click()}
-              className="group relative flex size-14 shrink-0 items-center justify-center overflow-hidden rounded-full bg-[rgb(var(--tint))] text-lg font-bold text-black ring-2 ring-white/10 transition-transform hover:scale-105"
+              className="group relative flex size-14 shrink-0 items-center justify-center overflow-hidden rounded-full bg-[rgb(var(--tint-fill))] text-lg font-bold text-black ring-2 ring-white/10 transition-colors hover:ring-white/25"
               aria-label="Change profile picture"
             >
               {user?.image ? (
@@ -2704,19 +2632,19 @@ export function SettingsDialog({
             <Keyboard className="size-3.5" />
             Keyboard shortcuts
           </p>
-          <div className="grid grid-cols-2 gap-x-4 gap-y-1 rounded-xl border border-white/[0.07] bg-white/[0.03] px-3 py-2.5">
-            {SHORTCUTS.map(([key, label]) => (
-              <div
-                key={key}
-                className="flex items-center justify-between gap-2 text-xs"
+          <ShortcutsDialog
+            trigger={
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                className="w-full justify-start gap-2"
               >
-                <kbd className="rounded border border-white/10 bg-white/[0.06] px-1.5 py-0.5 font-mono text-[10px] text-foreground">
-                  {key}
-                </kbd>
-                <span className="truncate text-muted-foreground">{label}</span>
-              </div>
-            ))}
-          </div>
+                <Keyboard className="size-4" />
+                View all keyboard shortcuts
+              </Button>
+            }
+          />
         </section>
 
         <Separator className="bg-white/[0.07]" />
@@ -2872,7 +2800,7 @@ function InstallAppRow() {
           onClick={() => {
             void install();
           }}
-          className="shrink-0 rounded-full bg-[rgb(var(--tint))] px-3 py-1.5 text-xs font-semibold text-black transition-transform hover:scale-105"
+          className="shrink-0 rounded-full bg-[rgb(var(--tint-fill))] px-3 py-1.5 text-xs font-semibold text-black transition-ui active:scale-[0.98]"
         >
           Install
         </button>
@@ -2967,17 +2895,26 @@ function ToggleRow({
   description,
   on,
   onToggle,
+  disabled = false,
 }: {
   label: string;
   description: string;
   on: boolean;
   onToggle: () => void;
+  disabled?: boolean;
 }) {
   return (
     <button
       type="button"
-      onClick={onToggle}
-      className="flex items-center justify-between gap-3 rounded-xl border border-white/[0.07] bg-white/[0.03] px-3 py-2.5 text-left transition-colors hover:bg-white/[0.05]"
+      disabled={disabled}
+      onClick={disabled ? undefined : onToggle}
+      aria-disabled={disabled}
+      className={cn(
+        "flex items-center justify-between gap-3 rounded-xl border border-white/[0.07] bg-white/[0.03] px-3 py-2.5 text-left transition-colors",
+        disabled
+          ? "cursor-not-allowed opacity-50"
+          : "hover:bg-white/[0.05]",
+      )}
     >
       <span className="min-w-0">
         <span className="block text-sm font-medium">{label}</span>
@@ -2988,13 +2925,16 @@ function ToggleRow({
       <span
         className={cn(
           "relative h-5 w-9 shrink-0 rounded-full transition-colors",
-          on ? "bg-[rgb(var(--tint))]" : "bg-white/15",
+          on ? "bg-[rgb(var(--tint-fill))]" : "bg-white/15",
         )}
       >
+        {/* The knob slides with `translate`, not by swapping `left`. `left` is
+            a layout property, so the old version relaid out the row on every
+            frame of the 16px travel; this one is compositor-only. */}
         <span
           className={cn(
-            "absolute top-0.5 size-4 rounded-full bg-white shadow transition-all",
-            on ? "left-[18px]" : "left-0.5",
+            "absolute top-0.5 left-0.5 size-4 rounded-full bg-white shadow transition-ui",
+            on ? "translate-x-4" : "translate-x-0",
           )}
         />
       </span>

@@ -1,8 +1,9 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "react-router";
 
 import { RemoteTrackRow } from "@/components/tracks/RemoteTrackRow";
 import { SoundCloudResults } from "@/components/search/SoundCloudResults";
+import { useShellStore } from "@/lib/shell";
 import { api } from "@/convex/_generated/api";
 import { toPlayableYoutube } from "@/lib/playable";
 import { cleanArtistName, type YtItem } from "@/lib/youtube";
@@ -15,12 +16,10 @@ import {
   Dices,
   Loader2,
   RefreshCw,
-  Search as SearchIcon,
   SearchX,
   Globe,
   Music2,
   Play,
-  X,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { toast } from "sonner";
@@ -350,7 +349,7 @@ function MixCard({ mix }: { mix: (typeof POPULAR_MIXES)[number] }) {
       type="button"
       onClick={() => void play()}
       className={cn(
-        "group relative flex h-36 w-36 shrink-0 flex-col justify-end overflow-hidden rounded-2xl border border-white/20 bg-gradient-to-br p-3.5 text-left outline outline-1 outline-white/10 ring-1 ring-white/10 transition-[transform,border-color,outline-color,box-shadow] hover:scale-[1.03] hover:border-white/40 hover:outline-white/20 hover:ring-white/25 sm:w-44",
+        "group relative flex h-36 w-36 shrink-0 flex-col justify-end overflow-hidden rounded-2xl border border-white/20 bg-gradient-to-br p-3.5 text-left outline outline-1 outline-white/10 ring-1 ring-white/10 transition-[transform,border-color,outline-color,box-shadow] [@media(hover:hover)]:hover:scale-[1.03] hover:border-white/40 hover:outline-white/20 hover:ring-white/25 sm:w-44",
         mix.gradient,
       )}
     >
@@ -375,26 +374,53 @@ export default function Search() {
   // Shared links open with ?q=… pre-filled — share → open → play.
   const [searchParams, setSearchParams] = useSearchParams();
   const sharedQuery = searchParams.get("q");
-  const [typedQuery, setTypedQuery] = useState("");
   /**
-   * Adopt a query and clear the `?q=` it may have come from.
+   * THE query. One value, owned by the shell store and read by the global
+   * search bar as well, so there is no second input and no second copy of the
+   * text to drift. This page never renders its own search field.
    *
-   * The param used to be read once in a useState initialiser and then wiped
-   * from the URL in an effect. That initializer only ever runs on mount, so a
-   * `?q=` arriving while the page was ALREADY open was thrown away and then
-   * erased — which is exactly what tapping the artist in the player bar does
-   * when the user is on the search page. The query is now derived from the URL
-   * on every render, so the link works from any page, any number of times.
+   * The URL is the durable half of the same state: `/search?q=…` is what a
+   * shared link, a reload, and the back/forward buttons all restore, and the
+   * two are mirrored here so neither can quietly disagree with the other.
+   */
+  const query = useShellStore((s) => s.searchQuery);
+  const setSearchQuery = useShellStore((s) => s.setSearchQuery);
+  const setSearchSuggestions = useShellStore((s) => s.setSearchSuggestions);
+  // The global source selector (top bar) decides which index leads the
+  // results; the other source stays available below, clearly labelled.
+  const searchSource = useShellStore((s) => s.searchSource);
+
+  // URL -> store. A deep link, or a back/forward step, wins over stale typing.
+  // The `lastParamRef` guard keeps a plain visit to /search (sidebar click)
+  // from wiping text the user just typed in the global bar, while still
+  // honouring a real Back from `?q=…` to the bare route (which clears it).
+  const lastParamRef = useRef<string | null>(sharedQuery);
+  useEffect(() => {
+    if (sharedQuery !== null) setSearchQuery(sharedQuery);
+    else if (lastParamRef.current !== null) setSearchQuery("");
+    lastParamRef.current = sharedQuery;
+  }, [sharedQuery, setSearchQuery]);
+
+  /**
+   * Commit a query: the store carries it, and the URL records it as its own
+   * history entry.
+   *
+   * The URL is written HERE and not from an effect on the store, on purpose.
+   * An effect that mirrored every keystroke (with `replace`) rewrote the entry
+   * of the previous search as you typed the next one, so Back jumped straight
+   * over it. Only a committed search — Enter, a suggestion, a chip, a recent
+   * search — becomes an entry, which is what makes Back/Forward land on the
+   * previous search every time. Live typing still updates the results, because
+   * the page and the top bar share the one store.
    */
   const applyQuery = useCallback(
     (next: string) => {
-      setTypedQuery(next);
-      if (searchParams.has("q")) setSearchParams({}, { replace: true });
+      setSearchQuery(next);
+      const trimmed = next.trim();
+      setSearchParams(trimmed ? { q: trimmed } : {});
     },
-    [searchParams, setSearchParams],
+    [setSearchQuery, setSearchParams],
   );
-  /** The URL wins while it is present, so a fresh link beats stale typing. */
-  const query = sharedQuery ?? typedQuery;
   const [ytResults, setYtResults] = useState<YtItem[] | null>(null);
   // Kept separate from the primary Songs results by design. These uploads
   // must never be merged into the first result list or its radio queue.
@@ -584,8 +610,6 @@ export default function Search() {
   );
 
   const hasQuery = query.trim().length > 0;
-  const [suggestOpen, setSuggestOpen] = useState(false);
-  const [activeSuggestion, setActiveSuggestion] = useState(-1);
   /**
    * Type-ahead suggestions drawn from metadata already in memory — loaded
    * result titles/artists plus this device's search history. Deliberately no
@@ -604,6 +628,13 @@ export default function Search() {
     for (const entry of searchHistory) candidates.push(entry);
     return buildSuggestions(typed, candidates, 6);
   }, [query, ytResults, lyricResults, searchHistory]);
+  // Hand these to the global search bar instead of rendering a second list
+  // here. It draws them under its own field, which is the only search input
+  // that exists now — no dropdown is ever rendered twice.
+  useEffect(() => {
+    setSearchSuggestions(suggestions);
+    return () => setSearchSuggestions([]);
+  }, [suggestions, setSearchSuggestions]);
   const [surpriseLoading, setSurpriseLoading] = useState(false);
   const surpriseMe = async () => {
     if (surpriseLoading) return;
@@ -661,8 +692,9 @@ export default function Search() {
             Search
           </h1>
           <p className="mt-1 text-sm text-muted-foreground">
-            Find any song — search across all our music sources and stream it
-            instantly.
+            {hasQuery
+              ? `Results for “${query.trim()}” · ${searchSource === "soundcloud" ? "SoundCloud" : "YouTube Music"}`
+              : "Find any song — search from the field above and press Enter."}
           </p>
         </div>
         <button
@@ -679,106 +711,6 @@ export default function Search() {
           Surprise me
         </button>
       </header>
-
-      {/* search input. `z-20` puts the whole input + suggestions group above
-          the results section, so no result row can ever paint over the open
-          dropdown (result rows are themselves `relative`). */}
-      <div className="relative z-20 max-w-xl">
-        <SearchIcon className="pointer-events-none absolute top-1/2 left-4 size-5 -translate-y-1/2 text-muted-foreground" />
-        <input
-          autoFocus
-          value={query}
-          role="combobox"
-          aria-expanded={suggestOpen}
-          aria-controls="synq-search-suggestions"
-          aria-autocomplete="list"
-          onChange={(e) => {
-            setActiveSuggestion(-1);
-            applyQuery(e.target.value);
-          }}
-          onFocus={() => setSuggestOpen(true)}
-          onBlur={() => setSuggestOpen(false)}
-          onKeyDown={(e) => {
-            if (e.key === "Escape") {
-              setSuggestOpen(false);
-              return;
-            }
-            if (!suggestions.length || !suggestOpen) return;
-            if (e.key === "ArrowDown") {
-              e.preventDefault();
-              setActiveSuggestion((i) => (i + 1) % suggestions.length);
-            } else if (e.key === "ArrowUp") {
-              e.preventDefault();
-              setActiveSuggestion((i) =>
-                i <= 0 ? suggestions.length - 1 : i - 1,
-              );
-            } else if (e.key === "Enter" && activeSuggestion >= 0) {
-              e.preventDefault();
-              const pick = suggestions[activeSuggestion];
-              setSuggestOpen(false);
-              if (pick) applyQuery(pick);
-            }
-          }}
-          placeholder="Search a song, artist or album…"
-          className="h-12 w-full rounded-full border border-white/10 bg-white/[0.05] pr-12 pl-12 text-[15px] text-foreground placeholder:text-muted-foreground/70 focus:border-[rgb(var(--tint)_/_0.6)] focus:ring-2 focus:ring-[rgb(var(--tint)_/_0.25)] focus:outline-none"
-        />
-        {searching && (
-          <Loader2 className="absolute top-1/2 right-4 size-4 -translate-y-1/2 animate-spin text-muted-foreground" />
-        )}
-        {!searching && hasQuery && (
-          <button
-            type="button"
-            aria-label="Clear search"
-            onClick={() => applyQuery("")}
-            className="absolute top-1/2 right-3 flex size-7 -translate-y-1/2 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-white/10 hover:text-foreground"
-          >
-            <X className="size-3.5" />
-          </button>
-        )}
-        {/* Suggestions are built from titles/artists already in memory, so
-            they cost no extra request. `onMouseDown` prevents the default so
-            the input does not blur before the click lands. */}
-        {suggestOpen && suggestions.length > 0 && (
-          <ul
-            id="synq-search-suggestions"
-            role="listbox"
-            // This panel MUST be opaque. It used to ask for
-            // `bg-[rgb(var(--panel))]`, but no `--panel` custom property is
-            // defined anywhere in the theme — so the declaration was invalid,
-            // the background silently fell back to transparent, and the whole
-            // result list (titles, artist names, artwork) bled straight
-            // through the open dropdown. `--panel` -> `bg-popover`, which is
-            // an opaque theme token in every mode. `z-50` + `isolate` keep it
-            // above the results section and out of the caller's stacking
-            // context; the blur is gone because there is nothing to blur once
-            // the surface is solid.
-            className="isolate absolute top-full right-0 left-0 z-50 mt-1.5 overflow-hidden rounded-2xl border border-white/10 bg-popover py-1 shadow-2xl shadow-black/40 ring-1 ring-black/20"
-          >
-            {suggestions.map((suggestion, i) => (
-              <li key={suggestion} role="option" aria-selected={i === activeSuggestion}>
-                <button
-                  type="button"
-                  onMouseDown={(e) => e.preventDefault()}
-                  onClick={() => {
-                    setSuggestOpen(false);
-                    applyQuery(suggestion);
-                  }}
-                  onMouseEnter={() => setActiveSuggestion(i)}
-                  className={cn(
-                    "flex w-full items-center gap-2.5 px-4 py-2 text-left text-sm transition-colors",
-                    i === activeSuggestion
-                      ? "bg-white/[0.08] text-foreground"
-                      : "text-muted-foreground hover:bg-white/[0.05]",
-                  )}
-                >
-                  <SearchIcon className="size-3.5 shrink-0 opacity-60" />
-                  <span className="truncate">{suggestion}</span>
-                </button>
-              </li>
-            ))}
-          </ul>
-        )}
-      </div>
 
       {!hasQuery ? (
         <>
@@ -814,6 +746,12 @@ export default function Search() {
         </>
       ) : (
         <div className="flex flex-col gap-10">
+          {/* The selected source's results lead. SoundCloud rows play from
+              SoundCloud itself through the decks; when it leads, the YouTube
+              matches stay below as a clearly-labelled second option. */}
+          {searchSource === "soundcloud" && hasQuery ? (
+            <SoundCloudResults query={query} />
+          ) : null}
           <section>
             {/* Ranked matches, not "related" content. The old heading told the
                 user these were loosely related when the list is in fact the
@@ -821,9 +759,11 @@ export default function Search() {
             <div className="mb-2 flex items-center gap-2">
               <Globe className="size-4 text-[rgb(var(--tint))]" />
               <h2 className="text-[11px] font-semibold tracking-widest text-muted-foreground uppercase">
-                {ytResults && ytResults.length > 0
-                  ? `Top matches (${ytResults.length})`
-                  : "Top matches"}
+                {searchSource === "soundcloud"
+                  ? "Also on YouTube Music"
+                  : ytResults && ytResults.length > 0
+                    ? `Top matches (${ytResults.length})`
+                    : "Top matches"}
               </h2>
             </div>
 
@@ -843,7 +783,7 @@ export default function Search() {
                 ))}
               </div>
             ) : searchError ? (
-              <div className="flex flex-col items-center gap-3 rounded-2xl border border-dashed border-white/10 py-12 text-center">
+              <div className="flex flex-col items-center gap-3 rounded-2xl border border-white/[0.07] bg-white/[0.02] py-12 text-center">
                 <SearchX className="size-8 text-muted-foreground/40" />
                 <p className="max-w-sm text-sm text-muted-foreground">
                   {searchError}
@@ -861,7 +801,7 @@ export default function Search() {
               /* An honest empty state. The old one asserted a single cause
                  ("try a different spelling") for what can be four different
                  problems, and gave the user no next action. */
-              <div className="flex flex-col items-center gap-4 rounded-2xl border border-dashed border-white/10 px-6 py-12 text-center">
+              <div className="flex flex-col items-center gap-4 rounded-2xl border border-white/[0.07] bg-white/[0.02] px-6 py-12 text-center">
                 <SearchX className="size-8 text-muted-foreground/40" />
                 <div className="space-y-1">
                   <p className="text-sm font-medium text-foreground">
@@ -917,9 +857,12 @@ export default function Search() {
 
           {/* SoundCloud is a first-class playable source (unlike Jamendo, which
               stayed a discovery index): its rows play from SoundCloud's own
-              progressive streams through the decks. Rendered whenever there is
-              something to look for; it owns its loading and failure states. */}
-          {hasQuery ? <SoundCloudResults query={query} /> : null}
+              progressive streams through the decks. When it is the SELECTED
+              source it already leads above; this secondary render covers the
+              YouTube-Music-selected default so both indexes stay reachable. */}
+          {hasQuery && searchSource !== "soundcloud" ? (
+            <SoundCloudResults query={query} />
+          ) : null}
 
           {/* Jamendo is intentionally NOT rendered here.
               Creative Commons discovery lives behind the header CC switch,
@@ -1055,7 +998,7 @@ function BrowseView({ onPick }: { onPick: (q: string) => void }) {
               key={mood}
               type="button"
               onClick={() => onPick(MOOD_QUERIES[mood] ?? mood)}
-              className="rounded-full border border-white/20 bg-white/[0.06] px-4 py-1.5 text-sm font-medium text-foreground/90 outline outline-1 outline-white/10 transition-all hover:border-[rgb(var(--tint)_/_0.65)] hover:bg-[rgb(var(--tint)_/_0.12)] hover:outline-[rgb(var(--tint)_/_0.3)]"
+              className="rounded-full border border-white/20 bg-white/[0.06] px-4 py-1.5 text-sm font-medium text-foreground/90 outline outline-1 outline-white/10 transition-ui hover:border-[rgb(var(--tint)_/_0.65)] hover:bg-[rgb(var(--tint)_/_0.12)] hover:outline-[rgb(var(--tint)_/_0.3)]"
             >
               {mood}
             </button>
@@ -1073,7 +1016,7 @@ function BrowseView({ onPick }: { onPick: (q: string) => void }) {
               key={genre}
               type="button"
               onClick={() => onPick(`${genre} songs`)}
-              className="rounded-full border border-white/20 bg-gradient-to-br from-white/[0.09] to-white/[0.025] px-4 py-1.5 text-sm font-medium text-foreground/90 outline outline-1 outline-white/10 transition-all hover:border-[rgb(var(--tint)_/_0.65)] hover:from-[rgb(var(--tint)_/_0.14)] hover:outline-[rgb(var(--tint)_/_0.3)]"
+              className="rounded-full border border-white/20 bg-gradient-to-br from-white/[0.09] to-white/[0.025] px-4 py-1.5 text-sm font-medium text-foreground/90 outline outline-1 outline-white/10 transition-ui hover:border-[rgb(var(--tint)_/_0.65)] hover:from-[rgb(var(--tint)_/_0.14)] hover:outline-[rgb(var(--tint)_/_0.3)]"
             >
               {genre}
             </button>

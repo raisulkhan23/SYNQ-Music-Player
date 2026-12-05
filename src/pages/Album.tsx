@@ -1,6 +1,6 @@
-import { Link, useParams } from "react-router";
+import { Link, useNavigate, useParams } from "react-router";
 import { useAction } from "convex/react";
-import { Disc3, Loader2, Play, Search } from "lucide-react";
+import { ArrowLeft, Disc3, Loader2, Play, Search } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
 
@@ -34,6 +34,7 @@ import { readTracklist, useArtistCatalog } from "@/hooks/useArtistCatalog";
  * for anything the release list does not contain, and says so when it is used.
  */
 export default function Album() {
+  const navigate = useNavigate();
   const params = useParams();
   const route = useMemo(
     () => parseAlbumRoute(params.artist, params.album),
@@ -262,28 +263,42 @@ export default function Album() {
 
   return (
     <div className="flex flex-col gap-9 sm:gap-12">
-      <header className="flex flex-col gap-5 sm:flex-row sm:items-end">
+      {/* melo's hero treatment: the artwork becomes a blurred banner behind
+          the identity block, with a back affordance — same panel corner as
+          the artist page and the shell. */}
+      <header className="relative overflow-hidden rounded-[var(--radius-panel)] border border-white/[0.06]">
         {artwork ? (
-          <img
-            src={artwork}
-            alt=""
-            className="size-28 shrink-0 rounded-2xl object-cover ring-1 ring-white/10 sm:size-40"
-          />
-        ) : (
-          <span className="flex size-28 shrink-0 items-center justify-center rounded-2xl bg-[rgb(var(--tint)_/_0.12)] text-[rgb(var(--tint))] sm:size-40">
-            <Disc3 className="size-8" />
-          </span>
-        )}
-        <div className="min-w-0 flex-1">
-          <p className="text-[10px] font-semibold tracking-[0.2em] text-[rgb(var(--tint))] uppercase">
-            {release?.kind === "single"
-              ? "Single"
-              : release?.kind === "ep"
-                ? "EP"
-                : release?.kind === "live"
-                  ? "Live release"
-                  : "Album"}
-          </p>
+          <div className="absolute inset-0" aria-hidden="true">
+            <img
+              src={artwork}
+              alt=""
+              className="size-full scale-110 object-cover opacity-35 blur-md"
+            />
+            <div className="absolute inset-0 bg-gradient-to-t from-[var(--surface-low)] via-black/35 to-black/10" />
+          </div>
+        ) : null}
+        <button
+          type="button"
+          aria-label="Go back"
+          title="Back"
+          onClick={() => navigate(-1)}
+          className="press-98 absolute top-4 left-4 z-20 inline-flex size-9 items-center justify-center rounded-full border border-white/10 bg-black/40 text-foreground backdrop-blur-sm transition-colors hover:bg-black/60"
+        >
+          <ArrowLeft className="size-4" />
+        </button>
+        <div className="relative z-10 flex flex-col gap-5 p-6 sm:flex-row sm:items-end sm:p-8">
+          {artwork ? (
+            <img
+              src={artwork}
+              alt=""
+              className="size-28 shrink-0 rounded-[var(--radius-cover)] object-cover shadow-[0_18px_50px_rgba(0,0,0,0.5)] ring-1 ring-white/10 sm:size-40"
+            />
+          ) : (
+            <span className="flex size-28 shrink-0 items-center justify-center rounded-[var(--radius-cover)] bg-[rgb(var(--area)_/_0.12)] text-[rgb(var(--area))] ring-1 ring-white/10 sm:size-40">
+              <Disc3 className="size-8" />
+            </span>
+          )}
+          <div className="min-w-0 flex-1">
           {artistHref ? (
             <Link
               to={artistHref}
@@ -295,19 +310,17 @@ export default function Album() {
           <h1 className="font-display mt-1 text-2xl font-bold tracking-tight sm:text-4xl">
             {route.album}
           </h1>
-          <p className="mt-1 text-sm text-muted-foreground">
+          <p className="mt-2 text-sm text-muted-foreground">
             {loading
               ? "Loading tracklist…"
-              : `${items.length} ${items.length === 1 ? "track" : "tracks"}${
-                  release?.year ? ` · ${release.year}` : ""
-                }`}
+              : `${release?.kind === "single" ? "Single" : release?.kind === "ep" ? "EP" : release?.kind === "live" ? "Live release" : "Album"} · ${items.length} ${items.length === 1 ? "track" : "tracks"}${release?.year ? ` · ${release.year}` : ""}`}
           </p>
           <div className="mt-4 flex flex-wrap items-center gap-2">
             {items.length > 0 ? (
               <button
                 type="button"
                 onClick={playAll}
-                className="inline-flex items-center gap-2 rounded-full bg-[rgb(var(--tint))] px-5 py-2.5 text-sm font-bold text-black transition-transform hover:scale-[1.02]"
+                className="inline-flex items-center gap-2 rounded-full bg-[rgb(var(--tint-fill))] px-5 py-2.5 text-sm font-bold text-black transition-transform [@media(hover:hover)]:hover:scale-[1.02]"
               >
                 <Play className="size-4 fill-current" />
                 Play album
@@ -321,6 +334,7 @@ export default function Album() {
               Search
             </Link>
           </div>
+        </div>
         </div>
       </header>
 
@@ -370,7 +384,7 @@ export default function Album() {
           </p>
           <Link
             to={`/search?q=${encodeURIComponent(`${route.artist} ${route.album}`)}`}
-            className="mt-4 inline-flex items-center gap-2 rounded-full bg-[rgb(var(--tint))] px-4 py-2 text-sm font-bold text-black"
+            className="mt-4 inline-flex items-center gap-2 rounded-full bg-[rgb(var(--tint-fill))] px-4 py-2 text-sm font-bold text-black"
           >
             <Search className="size-4" />
             Search instead

@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState, type RefObject } from "react";
 import { Reorder, useDragControls } from "framer-motion";
 import { useMutation } from "convex/react";
 
@@ -14,6 +14,7 @@ import { formatTime } from "@/lib/format";
 import { toPlayableYoutube, type Playable } from "@/lib/playable";
 import type { YtItem } from "@/lib/youtube";
 import { usePlayerStore } from "@/store/player";
+import { titleOverride, useTrackTitleMap } from "@/lib/trackTitles";
 import { toast } from "sonner";
 import {
   ArrowLeftRight,
@@ -23,12 +24,15 @@ import {
   CopyMinus,
   Eraser,
   GripVertical,
+  Layers3,
   Link2,
   ListMusic,
   Plus,
   Save,
   Shuffle,
-  Sparkles,
+  Dices,
+  // Aliased: the icon's bare name shadows the global `Infinity`.
+  Infinity as InfinityIcon,
   Trash2,
   X,
 } from "lucide-react";
@@ -47,7 +51,52 @@ type QueueReorderRowProps = {
   undoRemoveFromQueue: () => void;
   onMove: (from: number, to: number) => void;
   reorderKey: string;
+  /** Called when the grip starts a drag, so the panel can auto-scroll. */
+  onDragStart: () => void;
 };
+
+/**
+ * melo's drag autoscroll, ported verbatim: while a row is being dragged, a
+ * pointer within 40px of the list's top or bottom edge scrolls the list 8px
+ * per 16ms (~480px/s). Without it, dragging a song toward a long queue's far
+ * end meant dropping it blindly and grabbing again — one repetition per few
+ * rows on a 100-track queue. The loop runs every frame but exits after one
+ * boolean check while no drag is active.
+ */
+function useQueueDragAutoscroll(
+  containerRef: RefObject<HTMLUListElement | null>,
+  draggingRef: RefObject<boolean>,
+): void {
+  useEffect(() => {
+    let raf = 0;
+    let lastY = -1;
+    const onMove = (event: PointerEvent) => {
+      lastY = event.clientY;
+    };
+    const stop = () => {
+      draggingRef.current = false;
+    };
+    const tick = () => {
+      const el = containerRef.current;
+      if (el && draggingRef.current && lastY >= 0) {
+        const rect = el.getBoundingClientRect();
+        if (lastY < rect.top + 40) el.scrollTop -= 8;
+        else if (lastY > rect.bottom - 40) el.scrollTop += 8;
+      }
+      raf = requestAnimationFrame(tick);
+    };
+    window.addEventListener("pointermove", onMove, { passive: true });
+    window.addEventListener("pointerup", stop, { passive: true });
+    window.addEventListener("pointercancel", stop, { passive: true });
+    raf = requestAnimationFrame(tick);
+    return () => {
+      window.removeEventListener("pointermove", onMove);
+      window.removeEventListener("pointerup", stop);
+      window.removeEventListener("pointercancel", stop);
+      cancelAnimationFrame(raf);
+    };
+  }, [containerRef, draggingRef]);
+}
 
 function QueueReorderRow({
   track,
@@ -59,6 +108,7 @@ function QueueReorderRow({
   undoRemoveFromQueue,
   onMove,
   reorderKey,
+  onDragStart,
 }: QueueReorderRowProps) {
   const controls = useDragControls();
 
@@ -66,7 +116,10 @@ function QueueReorderRow({
     <Reorder.Item
       value={reorderKey}
       dragListener={false}
-      className="group flex items-center gap-2 rounded-lg px-1 py-1.5 transition-colors hover:bg-white/[0.05]"
+      /* melo lifts the row under the pointer (scale 1.02) so it reads as the
+         one being carried, not the list reflowing underneath it. */
+      whileDrag={{ scale: 1.02, zIndex: 30 }}
+      className="group relative flex items-center gap-1.5 rounded-lg px-1 py-1.5 transition-colors hover:bg-white/[0.05] sm:gap-2"
     >
       <button
         type="button"
@@ -76,10 +129,14 @@ function QueueReorderRow({
           // Only the grip starts reordering. The rest of the row keeps the
           // browser's native touch scrolling behavior.
           event.stopPropagation();
+          onDragStart();
           controls.start(event);
         }}
         onClick={(event) => event.stopPropagation()}
-        className="flex size-6 shrink-0 touch-none cursor-grab items-center justify-center rounded text-muted-foreground/50 active:cursor-grabbing hover:text-muted-foreground"
+        // The grip is a pointer affordance; below sm the move buttons are the
+        // reorder path (drag is unreliable on touch), and its 32px is better
+        // spent on the title.
+        className="hidden size-6 shrink-0 touch-none cursor-grab items-center justify-center rounded text-muted-foreground/50 active:cursor-grabbing hover:text-muted-foreground sm:flex"
       >
         <GripVertical className="size-4" />
       </button>
@@ -93,7 +150,9 @@ function QueueReorderRow({
         onPointerDown={(event) => event.stopPropagation()}
         onClick={() => playIndex(queueIndex + 1 + rowIndex)}
       >
-        <p className="truncate text-sm font-medium">{track.title}</p>
+        <p className="truncate text-sm font-medium">
+        {titleOverride(track.id) ?? track.title}
+      </p>
         <p className="truncate text-xs text-muted-foreground">
           {track.artistName}
         </p>
@@ -106,7 +165,11 @@ function QueueReorderRow({
           one tap and are keyboard reachable. Grouped into one pill with a
           divider so they read as a single control rather than two loose
           chevrons squashed against the remove button. */}
-      <span className="flex shrink-0 flex-col divide-y divide-white/[0.08] overflow-hidden rounded-md border border-white/10 bg-white/[0.03]">
+      {/* Phones show the three controls in a row at a 44px pitch, so each
+          gets a full invisible 44px target (`.tap-target`) without touching
+          the next; the row is already taller than that. From sm up the
+          pointer is precise enough for the original stacked pill. */}
+      <span className="flex shrink-0 flex-row items-center gap-4 sm:flex-col sm:gap-0 sm:divide-y sm:divide-white/[0.08] sm:overflow-hidden sm:rounded-md sm:border sm:border-white/10 sm:bg-white/[0.03]">
         <button
           type="button"
           aria-label={`Move ${track.title} up`}
@@ -116,7 +179,7 @@ function QueueReorderRow({
             event.stopPropagation();
             onMove(rowIndex, rowIndex - 1);
           }}
-          className="flex size-7 touch-manipulation items-center justify-center text-muted-foreground/70 transition-colors hover:bg-white/10 hover:text-foreground active:bg-white/15 disabled:pointer-events-none disabled:opacity-25"
+          className="tap-target flex size-7 touch-manipulation items-center justify-center text-muted-foreground/70 transition-colors hover:bg-white/10 hover:text-foreground active:bg-white/15 disabled:pointer-events-none disabled:opacity-25"
         >
           <ChevronUp className="size-4" />
         </button>
@@ -129,7 +192,7 @@ function QueueReorderRow({
             event.stopPropagation();
             onMove(rowIndex, rowIndex + 1);
           }}
-          className="flex size-7 touch-manipulation items-center justify-center text-muted-foreground/70 transition-colors hover:bg-white/10 hover:text-foreground active:bg-white/15 disabled:pointer-events-none disabled:opacity-25"
+          className="tap-target flex size-7 touch-manipulation items-center justify-center text-muted-foreground/70 transition-colors hover:bg-white/10 hover:text-foreground active:bg-white/15 disabled:pointer-events-none disabled:opacity-25"
         >
           <ChevronDown className="size-4" />
         </button>
@@ -146,7 +209,7 @@ function QueueReorderRow({
             },
           });
         }}
-        className="shrink-0 rounded-full p-1.5 text-muted-foreground/60 transition-colors hover:bg-white/10 hover:text-foreground"
+        className="tap-target ml-[11px] shrink-0 rounded-full p-1.5 text-muted-foreground/60 transition-colors hover:bg-white/10 hover:text-foreground sm:ml-0"
       >
         <X className="size-3.5" />
       </button>
@@ -181,6 +244,12 @@ export function QueuePanel() {
   const open = usePlayerStore((s) => s.queueOpen);
   const setOpen = usePlayerStore((s) => s.setQueueOpen);
   const current = usePlayerStore((s) => s.current);
+  const titleOverrides = useTrackTitleMap();
+  const localCover = usePlayerStore((s) => s.localCover);
+  const currentCover =
+    localCover && current && localCover.trackId === current.id
+      ? localCover.url
+      : current?.coverUrl;
   const queue = usePlayerStore((s) => s.queue);
   const queueIndex = usePlayerStore((s) => s.queueIndex);
   const isPlaying = usePlayerStore((s) => s.isPlaying);
@@ -291,6 +360,12 @@ export function QueuePanel() {
     if (keys) handleReorder(keys);
   };
 
+  // melo's drag autoscroll: the reorder list scrolls itself while a row is
+  // carried near its edges. See useQueueDragAutoscroll for the numbers.
+  const reorderGroupRef = useRef<HTMLUListElement>(null);
+  const draggingRef = useRef(false);
+  useQueueDragAutoscroll(reorderGroupRef, draggingRef);
+
   return (
     <Sheet open={open} onOpenChange={setOpen}>
       <SheetContent
@@ -298,9 +373,9 @@ export function QueuePanel() {
         /* The sheet is `fixed inset-y-0`, so on a notched phone the "Queue"
            header sat under the status bar and the bottom controls under the
            home indicator. */
-        className="w-full border-l border-white/[0.08] bg-[#0e0f15]/95 p-0 pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)] backdrop-blur-2xl sm:max-w-md"
+        className="glass-frosted w-full p-0 pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)] sm:max-w-md"
       >
-        <SheetHeader className="flex flex-row flex-wrap items-center justify-between gap-y-2 border-b border-white/[0.06] py-3 pr-12 pl-4 sm:py-4 sm:pl-5">
+        <SheetHeader className="flex flex-row flex-wrap items-center justify-between gap-y-2 border-b border-white/[0.06] py-3 pr-14 pl-4 sm:py-4 sm:pr-12 sm:pl-5">
           <SheetTitle className="flex items-center gap-2 font-display text-base">
             <ListMusic className="size-4 text-[rgb(var(--tint))]" />
             Queue
@@ -326,7 +401,7 @@ export function QueuePanel() {
                   : "text-muted-foreground hover:bg-white/5 hover:text-foreground",
               )}
             >
-              <Sparkles className="size-3.5" />
+              <Dices className="size-3.5" />
               Smart
             </button>
             {/* plain shuffle */}
@@ -371,7 +446,7 @@ export function QueuePanel() {
                   : "text-muted-foreground hover:bg-white/5 hover:text-foreground",
               )}
             >
-              <Sparkles className="size-3.5" />
+              <InfinityIcon className="size-3.5" />
               Auto
             </button>
             {/* save queue as playlist */}
@@ -474,13 +549,13 @@ export function QueuePanel() {
               </p>
               <div className="flex items-center gap-3">
                 <img
-                  src={current.coverUrl}
+                  src={currentCover}
                   alt=""
                   className="size-11 shrink-0 rounded-md object-cover"
                 />
                 <div className="min-w-0 flex-1">
                   <p className="truncate text-sm font-semibold">
-                    {current.title}
+                    {titleOverrides[current.id] ?? current.title}
                   </p>
                   <p className="truncate text-xs text-muted-foreground">
                     {current.artistName}
@@ -534,11 +609,12 @@ export function QueuePanel() {
               {/* Own scroll area, capped height — long queues used to push the
                   suggestions block into the drag rows and they collided. */}
               <Reorder.Group
+                ref={reorderGroupRef}
                 axis="y"
                 values={upcomingKeys}
                 onReorder={handleReorder}
                 layoutScroll
-                className="max-h-[42vh] space-y-1 overflow-y-auto overscroll-contain pr-1"
+                className="max-h-[42vh] space-y-1 overflow-y-auto overscroll-contain pr-2"
               >
                 {upcoming.map((track, rowIndex) => (
                   <QueueReorderRow
@@ -552,6 +628,9 @@ export function QueuePanel() {
                     removeFromQueue={removeFromQueue}
                     undoRemoveFromQueue={undoRemoveFromQueue}
                     onMove={moveRow}
+                    onDragStart={() => {
+                      draggingRef.current = true;
+                    }}
                   />
                 ))}
               </Reorder.Group>
@@ -562,7 +641,7 @@ export function QueuePanel() {
           {(suggestions.length > 0 || current) && (
             <section>
               <p className="flex items-center gap-1.5 px-1 pb-2 text-[11px] font-semibold tracking-widest text-muted-foreground uppercase">
-                <Sparkles className="size-3" />
+                <Layers3 className="size-3" />
                 Suggested for the queue
               </p>
               <div className="space-y-1">
@@ -578,7 +657,7 @@ export function QueuePanel() {
                     />
                     <div className="min-w-0 flex-1">
                       <p className="truncate text-sm font-medium">
-                        {track.title}
+                        {titleOverrides[track.id] ?? track.title}
                       </p>
                       <p className="truncate text-xs text-muted-foreground">
                         Matches what&apos;s playing
@@ -605,7 +684,7 @@ export function QueuePanel() {
                   onClick={extendQueue}
                   className="mt-1 flex w-full items-center justify-center gap-2 rounded-xl border border-white/[0.07] bg-white/[0.03] px-3 py-2.5 text-sm font-semibold transition-colors hover:border-[rgb(var(--tint)_/_0.35)] hover:bg-white/[0.05]"
                 >
-                  <Sparkles className="size-4 text-[rgb(var(--tint))]" />
+                  <ListMusic className="size-4 text-[rgb(var(--tint))]" />
                   Add similar songs automatically
                 </button>
               </div>

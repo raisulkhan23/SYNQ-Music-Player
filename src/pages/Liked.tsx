@@ -2,7 +2,7 @@ import { useNavigate } from "react-router";
 import { RemoteTrackRow } from "@/components/tracks/RemoteTrackRow";
 import { api } from "@/convex/_generated/api";
 import { formatTime } from "@/lib/format";
-import { toPlayableYoutube } from "@/lib/playable";
+import { toPlayableSoundcloud, toPlayableYoutube } from "@/lib/playable";
 import type { Playable } from "@/lib/playable";
 import { cleanArtistName, type YtItem } from "@/lib/youtube";
 import { toast } from "sonner";
@@ -43,6 +43,23 @@ export default function Liked() {
       const list = buildLikedQueue(first, firstIsRemote);
       return options?.shuffle ? shuffleList(list) : list;
     };
+
+    // A SoundCloud like is the upload itself, not a search for it: replay it
+    // from SoundCloud instead of resolving a YouTube match that may be a
+    // different recording (a remix, a sped-up edit, a cover).
+    if (row.source === "soundcloud") {
+      const playable = toPlayableSoundcloud({
+        id: row.trackId.replace(/^sc:/, ""),
+        title: row.title,
+        artist: cleanArtistName(row.artistName, row.title),
+        durationMs: Math.round(row.duration * 1000),
+        artwork: row.coverUrl,
+        permalinkUrl: "",
+        explicit: false,
+      });
+      start(playable, queueFor(playable, row.trackId));
+      return;
+    }
 
     // Liked remote rows already carry the resolved YouTube id. Use it
     // directly instead of making the user wait for a second search request.
@@ -112,6 +129,20 @@ export default function Liked() {
         firstInserted = true;
         continue;
       }
+      if (row.source === "soundcloud") {
+        out.push(
+          toPlayableSoundcloud({
+            id: row.trackId.replace(/^sc:/, ""),
+            title: row.title,
+            artist: cleanArtistName(row.artistName, row.title),
+            durationMs: Math.round(row.duration * 1000),
+            artwork: row.coverUrl,
+            permalinkUrl: "",
+            explicit: false,
+          }),
+        );
+        continue;
+      }
       const item: YtItem = {
         id: row.trackId,
         title: row.title,
@@ -151,32 +182,23 @@ export default function Liked() {
   return (
     <div className="flex flex-col gap-6">
       {/* header */}
-      <div className="relative overflow-hidden rounded-3xl p-6 sm:p-8">
-        <div className="absolute inset-0 bg-gradient-to-br from-rose-500/25 via-fuchsia-500/10 to-transparent" />
-        <div className="absolute inset-0 bg-gradient-to-t from-background via-transparent to-transparent opacity-70" />
-        <div className="relative flex items-end gap-5">
-          <div className="relative flex size-24 shrink-0 items-center justify-center overflow-hidden rounded-2xl border border-white/10 bg-[#111b1b] shadow-2xl sm:size-32">
-            <span className="absolute -left-8 -top-8 size-24 rounded-full bg-[rgb(var(--tint)/0.5)] blur-2xl" />
-            <span className="absolute -bottom-10 -right-6 size-28 rounded-full bg-emerald-400/20 blur-2xl" />
-            <Heart className="relative z-10 size-12 text-[rgb(var(--tint))] sm:size-16" />
-          </div>
-          <div className="min-w-0">
-            <p className="text-[11px] font-semibold tracking-[0.2em] text-white/60 uppercase">
-              Playlist
-            </p>
-            <h1 className="mt-1 truncate font-display text-3xl font-bold tracking-tight sm:text-4xl">
-              Liked Songs
-            </h1>
-            <p className="mt-1.5 text-sm text-muted-foreground">
-              {likedLoaded
-                ? totalCount > 0
-                  ? `${totalCount} ${totalCount === 1 ? "song" : "songs"} · ${formatTime(total)}`
-                  : "Nothing here yet"
-                : "Loading…"}
-            </p>
-          </div>
+      <header className="flex flex-wrap items-end gap-5">
+        <div className="flex size-24 shrink-0 items-center justify-center rounded-[var(--radius-cover)] bg-[rgb(var(--area)_/_0.12)] text-[rgb(var(--area))] ring-1 ring-white/[0.08] sm:size-32">
+          <Heart className="size-9 sm:size-12" />
         </div>
-      </div>
+        <div className="min-w-0 flex-1">
+          <h1 className="font-display truncate text-[30px] leading-[1.04] font-semibold tracking-[-0.03em] sm:text-[40px]">
+            Liked Songs
+          </h1>
+          <p className="mt-2 text-sm text-muted-foreground">
+            {likedLoaded
+              ? totalCount > 0
+                ? `${totalCount} ${totalCount === 1 ? "song" : "songs"}, ${formatTime(total)}`
+                : "Nothing here yet"
+              : "Loading…"}
+          </p>
+        </div>
+      </header>
 
       {totalCount > 0 ? (
         <>
@@ -185,7 +207,7 @@ export default function Liked() {
               type="button"
               onClick={playAll}
               disabled={resolvingRemoteId !== null}
-              className="flex shrink-0 items-center gap-2 rounded-full bg-[rgb(var(--tint))] px-5 py-2.5 text-sm font-semibold text-black shadow-[0_8px_30px_rgb(var(--tint)/0.35)] transition-all hover:scale-[1.03] active:scale-95 disabled:opacity-60"
+              className="flex shrink-0 items-center gap-2 rounded-full bg-[rgb(var(--area))] px-5 py-2.5 text-sm font-semibold text-[rgb(var(--area-ink))] transition-colors duration-150 hover:brightness-105 active:brightness-95 disabled:opacity-60"
             >
               <Play className="size-4 fill-current" />
               Play all
@@ -194,7 +216,7 @@ export default function Liked() {
               type="button"
               onClick={shuffleAll}
               disabled={resolvingRemoteId !== null}
-              className="flex shrink-0 items-center gap-2 rounded-full border border-white/15 bg-white/[0.05] px-5 py-2.5 text-sm font-semibold transition-colors hover:bg-white/[0.1] disabled:opacity-60"
+              className="flex shrink-0 items-center gap-2 rounded-full border border-white/10 px-5 py-2.5 text-sm font-medium text-muted-foreground transition-colors hover:border-white/20 hover:text-foreground disabled:opacity-60"
             >
               {resolvingRemoteId !== null ? (
                 <Loader2 className="size-4 animate-spin" />
@@ -204,7 +226,7 @@ export default function Liked() {
               Shuffle
             </button>
           </div>
-          <div className="flex flex-col gap-0.5">
+          <div className="stagger-in flex flex-col gap-0.5">
             {remoteLikes.map((row, i) => (
               <RemoteTrackRow
                 key={row.trackId}
@@ -237,7 +259,7 @@ export default function Liked() {
           <button
             type="button"
             onClick={() => navigate("/search")}
-            className="mt-1 rounded-full bg-[rgb(var(--tint))] px-5 py-2.5 text-sm font-semibold text-black shadow-[0_8px_30px_rgb(var(--tint)/0.35)] transition-transform hover:scale-[1.03]"
+            className="mt-1 rounded-full bg-[rgb(var(--area))] px-5 py-2.5 text-sm font-semibold text-[rgb(var(--area-ink))] transition-colors hover:brightness-105"
           >
             Find music
           </button>

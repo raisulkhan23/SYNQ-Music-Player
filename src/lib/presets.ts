@@ -86,8 +86,8 @@ export const PRESETS: ReadonlyArray<PresetMeta> = [
     tagline: "SYNQ's default, tuned for music-first focus",
     category: "Recommended",
     scene: "studio",
-    accentFamily: "SYNQ Lime",
-    preview: "203 244 143",
+    accentFamily: "SYNQ Brass",
+    preview: "227 182 98",
   },
   {
     id: "snqx-midnight",
@@ -110,7 +110,7 @@ export const PRESETS: ReadonlyArray<PresetMeta> = [
   {
     id: "snqx-neon-lime",
     name: "Neon Lime",
-    tagline: "SYNQ's own accent, with control around it",
+    tagline: "The original lime, kept for anyone who wants it",
     category: "Recommended",
     scene: "studio",
     accentFamily: "SYNQ Lime",
@@ -125,13 +125,13 @@ export const PRESETS: ReadonlyArray<PresetMeta> = [
     tagline: "The official SYNQ atmosphere, unhurried",
     category: "SYNQ Originals",
     scene: "studio",
-    accentFamily: "SYNQ Lime",
-    preview: "203 244 143",
+    accentFamily: "SYNQ Brass",
+    preview: "227 182 98",
   },
   {
     id: "snqx-original-night",
     name: "SYNQ Night",
-    tagline: "Darker default, lime keeps its place",
+    tagline: "The dark default, with the brass kept",
     category: "SYNQ Originals",
     scene: "night",
     accentFamily: "SYNQ Lime",
@@ -289,8 +289,8 @@ export const PRESETS: ReadonlyArray<PresetMeta> = [
     tagline: "True black, minimal surfaces, low glow",
     category: "Minimal",
     scene: "pure-amoled",
-    accentFamily: "SYNQ Lime",
-    tint: "203 244 143",
+    accentFamily: "SYNQ Brass",
+    tint: "227 182 98",
     calm: true,
   },
   {
@@ -380,7 +380,7 @@ if (_PRESET_IDS.length !== new Set(_PRESET_IDS).size) {
   );
 }
 
-for (const [key, value] of Object.entries(PRESET_BY_ID)) {
+for (const [key] of Object.entries(PRESET_BY_ID)) {
   const typed = key as PresetId;
   if (!PRESETS.some((p) => p.id === typed)) {
     throw new Error(

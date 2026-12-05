@@ -1,0 +1,670 @@
+/* ==========================================================================
+   melo's player chrome.
+
+   Every number below is transcribed from the reference's own stylesheets
+   (D:\melo\src\renderer\styles.css): .playbar, .playbar-left, .playbar-center,
+   .playback-controls, .control-btn, .btn-play-pause, .scrubber-bar-wrapper,
+   .time-label, .btn-icon-pill, .volume-range, plus melo-theme.css for the
+   surface ladder. The accent stays SYNQ's --tint, which is the same lime melo
+   ships (#cbf48f here, #D0BCFF only in its untouched Material default).
+
+   The bar is one instrument at every width (88px and three columns on
+   desktop, the same three clusters wrapped on a phone) and the maximised
+   player reuses .mpb-btn / .mpb-play / .melo-seek / .mpb-range so its
+   transport is identical to the bar's rather than a second design.
+   ========================================================================== */
+
+:root {
+  --melo-fg: #fafafa;
+  --melo-muted: #a1a1aa;
+  --melo-faint: #71717a;
+  --melo-surface: #18181b;
+  --melo-surface-high: #27272a;
+  --melo-line: rgb(255 255 255 / 0.06);
+  --melo-ink: #0a0c05;
+}
+
+/* ---------- the bar ---------- */
+
+.melo-bar {
+  position: relative;
+  display: block;
+  margin: 0 14px 14px;
+  border-radius: 28px;
+  /* Liquid glass, built from the same three layers as .glass-liquid: the
+     artwork's tint bleeding in from the top left, the light catching the upper
+     edge, and a dark card colour underneath that keeps the title, timecodes and
+     controls at full contrast over any wallpaper. */
+  background:
+    radial-gradient(
+      120% 180% at 10% 0%,
+      rgb(var(--tint) / 0.09),
+      transparent 58%
+    ),
+    linear-gradient(180deg, rgb(255 255 255 / 0.055), transparent 46%),
+    color-mix(in srgb, #0c0d12 72%, transparent);
+  border: 1px solid rgb(255 255 255 / 0.11);
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.1),
+    inset 0 -1px 0 rgb(0 0 0 / 0.32),
+    0 18px 48px rgb(0 0 0 / 0.4),
+    0 0 40px rgb(var(--tint) / 0.055);
+  backdrop-filter: blur(24px) saturate(160%);
+  -webkit-backdrop-filter: blur(24px) saturate(160%);
+  isolation: isolate;
+  transition:
+    border-color 240ms var(--ease-out),
+    box-shadow 240ms var(--ease-out);
+}
+
+/* While something is playing the bar's edge picks up a little more of the
+   current tint, which is the only "now playing" glow in the shell. */
+.melo-bar[data-playing="true"] {
+  border-color: rgb(var(--tint) / 0.24);
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.12),
+    inset 0 -1px 0 rgb(0 0 0 / 0.32),
+    0 18px 48px rgb(0 0 0 / 0.4),
+    0 0 46px rgb(var(--tint) / 0.1);
+}
+
+/* melo's playbar is a three-column grid: now playing | transport | tools. */
+@media (min-width: 768px) {
+  .melo-bar {
+    display: grid;
+    /* Equal side columns are what put the transport in the middle of the bar.
+       With a wider left column the play button sat ~60px right of centre; the
+       title now gets its width from the left column not sharing a row with the
+       action pills (see .melo-bar-info), so the columns can stay symmetric. */
+    grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+    align-items: center;
+    /* 12px instead of 18px on both axes: that 12px back is what lets a full
+       "Ishq (Female Version)" title render instead of marquee-clipping to
+       "…(Female Version)" at the common 1008–1280 window widths. */
+    gap: 12px;
+    height: 88px;
+    padding: 0 12px;
+  }
+}
+
+/* There is one bar at every width. `.melo-bar-wide` used to be the desktop
+   half of a two-row switch; now its three clusters ARE the bar, and the phone
+   layout below reflows those same clusters instead of swapping in a second,
+   reduced row. */
+.melo-bar-wide {
+  display: contents;
+}
+
+/* The compact bar is the same instrument with the breathing room removed. */
+.melo-bar[data-compact="true"] {
+  height: 72px;
+}
+
+/* ---------- now playing ---------- */
+
+.melo-bar-left {
+  display: flex;
+  align-items: center;
+  /* melo's .playbar-left gap, tightened by 4px because the action cluster has
+     to share this column with the title at typical window widths. */
+  gap: 10px;
+  min-width: 0;
+}
+
+.melo-bar-art {
+  /* melo's .artwork-wrapper: 72px square, --md-shape-corner-medium (12px). */
+  width: 72px;
+  height: 72px;
+  flex: none;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  border-radius: 12px;
+  background: var(--melo-surface);
+  color: var(--melo-faint);
+  transition: transform 140ms var(--ease-out, ease-out);
+}
+
+.melo-bar-art:active {
+  transform: scale(0.96);
+}
+
+.melo-bar-art img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+/* Title over artist over actions, all inside the now-playing column: keeping
+   the four action pills out of the title's row is what lets the title render
+   in full while the transport stays centred. */
+.melo-bar-info {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 3px;
+  min-width: 0;
+  flex: 1;
+}
+
+.melo-bar-meta {
+  min-width: 0;
+}
+
+.melo-bar-title {
+  font-size: 13.5px;
+  font-weight: 650;
+  line-height: 1.3;
+  color: var(--melo-fg);
+}
+
+.melo-bar-artist {
+  margin-top: 2px;
+  font-size: 12px;
+  line-height: 1.3;
+  color: var(--melo-muted);
+}
+
+
+/* melo's action cluster: 36px pills, 10px apart, right after the title. The
+   reference hides edit, then favourite and download, in its narrow layout
+   instead of squeezing the title to nothing, so the same tiers apply here:
+   four pills from 1180px, the three that matter most from 900px, none below
+   that (a phone reaches every one of them from the fullscreen player). */
+.melo-bar-actions {
+  display: flex;
+  align-items: center;
+  /* Matches the tools column so both clusters read as one weight. */
+  gap: 8px;
+  flex: none;
+}
+
+@media (max-width: 899px) {
+  .melo-bar-actions {
+    display: none;
+  }
+}
+
+/* Below 1280 the bar keeps all four actions, so the name gets its room back
+   from the transport instead: the scrubber narrows with the window and never
+   drops under 300px, which is what lets a 169px title render fully at the
+   default 1008px window. */
+@media (max-width: 1279px) {
+  .melo-bar-center {
+    max-width: clamp(300px, calc(100vw - 820px), 440px);
+  }
+}
+
+.melo-bar-heart {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 999px;
+  color: var(--melo-muted);
+  transition:
+    color 180ms var(--ease-out, ease-out),
+    background-color 180ms var(--ease-out, ease-out),
+    transform 120ms var(--ease-out, ease-out);
+}
+
+.melo-bar-heart:hover {
+  color: var(--melo-fg);
+  background: var(--melo-surface);
+}
+
+.melo-bar-heart[data-on="true"] {
+  color: rgb(var(--tint));
+}
+
+.melo-bar-heart:active {
+  transform: scale(0.9);
+}
+
+/* ---------- transport ---------- */
+
+.melo-bar-center {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  width: clamp(340px, 40vw, 580px);
+  margin: 0 auto;
+}
+
+.melo-controls {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.mpb-btn {
+  display: grid;
+  place-items: center;
+  width: 38px;
+  height: 38px;
+  flex: none;
+  border-radius: 999px;
+  color: var(--melo-muted);
+  transition:
+    color 180ms var(--ease-out, ease-out),
+    background-color 180ms var(--ease-out, ease-out),
+    transform 120ms var(--ease-out, ease-out);
+}
+
+.mpb-btn:hover {
+  color: var(--melo-fg);
+  background: var(--melo-surface);
+}
+
+.mpb-btn[data-on="true"] {
+  color: rgb(var(--tint));
+}
+
+.mpb-btn:active {
+  transform: scale(0.92);
+}
+
+.mpb-btn:disabled {
+  opacity: 0.35;
+  pointer-events: none;
+}
+
+/* melo's .btn-play-pause: a 48px circle that widens into a 70px pill while
+   the song plays, on a spring that overshoots slightly, and grows another
+   16px under the finger. Width is animated here rather than a transform
+   because the pill is the button's real hit area. */
+.mpb-play {
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  flex: none;
+  border-radius: 24px;
+  background: rgb(var(--tint));
+  color: var(--melo-ink);
+  transition:
+    width 200ms cubic-bezier(0.34, 1.56, 0.64, 1),
+    border-radius 200ms cubic-bezier(0.34, 1.56, 0.64, 1),
+    filter 160ms var(--ease-out, ease-out);
+}
+
+.mpb-play:hover {
+  filter: brightness(1.07);
+}
+
+.mpb-play:active {
+  width: 64px;
+}
+
+.mpb-play[data-playing="true"] {
+  width: 70px;
+  border-radius: 18px;
+  /* The transport's own light, so the control that started the sound is the
+     brightest thing on the bar. */
+  box-shadow:
+    0 0 0 1px rgb(255 255 255 / 0.07),
+    0 6px 22px rgb(var(--tint) / 0.32);
+}
+
+.mpb-play[data-playing="true"]:active {
+  width: 86px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mpb-play {
+    transition: filter 160ms var(--ease-out, ease-out);
+  }
+}
+
+.mpb-play:disabled {
+  opacity: 0.35;
+  pointer-events: none;
+}
+
+/* ---------- scrubber ---------- */
+
+.mpb-scrub {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+}
+
+.melo-time {
+  min-width: 34px;
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  color: var(--melo-faint);
+}
+
+.melo-time[data-side="right"] {
+  text-align: right;
+}
+
+.melo-seek-rail {
+  position: relative;
+  height: 4px;
+  border-radius: 999px;
+  background: rgb(255 255 255 / 0.14);
+  transition: height 160ms var(--ease-out, ease-out);
+}
+
+.melo-seek:hover .melo-seek-rail,
+.melo-seek[data-dragging="true"] .melo-seek-rail {
+  height: 6px;
+}
+
+.melo-seek-buffer,
+.melo-seek-played {
+  position: absolute;
+  inset-block: 0;
+  left: 0;
+  border-radius: 999px;
+}
+
+.melo-seek-buffer {
+  background: rgb(255 255 255 / 0.1);
+}
+
+.melo-seek-played {
+  background: rgb(var(--tint));
+}
+
+.melo-seek-thumb {
+  position: absolute;
+  top: 50%;
+  width: 12px;
+  height: 12px;
+  translate: -50% -50%;
+  border-radius: 999px;
+  background: #fff;
+  box-shadow: 0 0 0 3px rgb(var(--tint) / 0.18);
+  pointer-events: none;
+  transition: scale 140ms var(--ease-out, ease-out);
+}
+
+.melo-seek:hover .melo-seek-thumb {
+  scale: 1.15;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .melo-seek-rail,
+  .melo-seek-thumb {
+    transition: none;
+  }
+}
+
+/* ---------- tools ---------- */
+
+.melo-bar-right {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  min-width: 0;
+}
+
+.mpb-pill {
+  display: grid;
+  place-items: center;
+  /* 30px on both sides of the bar: the left action cluster and the right tool
+     cluster are the same size, which leaves the title more room. */
+  width: 30px;
+  height: 30px;
+  flex: none;
+  border-radius: 999px;
+  color: var(--melo-muted);
+  transition:
+    color 180ms var(--ease-out, ease-out),
+    background-color 180ms var(--ease-out, ease-out),
+    transform 120ms var(--ease-out, ease-out);
+}
+
+.mpb-pill:hover {
+  color: var(--melo-fg);
+  /* A colour, not the `background` shorthand: the fullscreen pills carry the
+     glass tier's gradient, and the shorthand would wipe it on hover. */
+  background-color: var(--melo-surface);
+}
+
+.mpb-pill[data-on="true"] {
+  color: rgb(var(--tint));
+}
+
+.mpb-pill:active {
+  transform: scale(0.92);
+}
+
+.mpb-volume {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 132px;
+}
+
+/* The volume group is 132px and the tools column is a third of the bar. At
+   1024 that column is 256px, so five 36px pills and the slider do not coexist:
+   the group slid left over the scrubber instead of shrinking. Below 1280 the
+   slider is dropped (mute is still there, and the maximised player keeps the
+   slider), exactly like melo's own right-cluster rules. */
+.mpb-bar-volume {
+  display: none;
+}
+
+@media (min-width: 1280px) {
+  .mpb-bar-volume {
+    display: flex;
+  }
+}
+
+/* Same reason on the maximised player: its row is shared with the transport,
+   so the slider only appears where there is room for it. */
+.mpb-fs-volume {
+  display: none;
+}
+
+@media (min-width: 640px) {
+  .mpb-fs-volume {
+    display: flex;
+  }
+}
+
+.mpb-range {
+  -webkit-appearance: none;
+  appearance: none;
+  flex: 1;
+  min-width: 0;
+  height: 16px;
+  background: transparent;
+  outline: none;
+  cursor: pointer;
+}
+
+.mpb-range::-webkit-slider-runnable-track {
+  height: 4px;
+  border-radius: 999px;
+  background: linear-gradient(
+    to right,
+    rgb(var(--tint)) 0%,
+    rgb(var(--tint)) var(--melo-fill, 0%),
+    rgb(255 255 255 / 0.14) var(--melo-fill, 0%),
+    rgb(255 255 255 / 0.14) 100%
+  );
+}
+
+.mpb-range::-moz-range-track {
+  height: 4px;
+  border-radius: 999px;
+  background: rgb(255 255 255 / 0.14);
+}
+
+.mpb-range::-moz-range-progress {
+  height: 4px;
+  border-radius: 999px;
+  background: rgb(var(--tint));
+}
+
+.mpb-range::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 12px;
+  height: 12px;
+  margin-top: -4px;
+  border: none;
+  border-radius: 999px;
+  background: rgb(var(--tint));
+  box-shadow: 0 0 0 3px rgb(var(--tint) / 0.16);
+  transition: scale 150ms var(--ease-out, ease-out);
+}
+
+.mpb-range::-moz-range-thumb {
+  width: 12px;
+  height: 12px;
+  border: none;
+  border-radius: 999px;
+  background: rgb(var(--tint));
+}
+
+.mpb-range:hover::-webkit-slider-thumb {
+  scale: 1.15;
+}
+
+/* ---------- phones ---------- */
+
+/* Same three clusters, same order, same controls. A narrow screen wraps the
+   now-playing row above the transport instead of setting them side by side,
+   and the tools cluster waits in the fullscreen player, which already carries
+   every one of those controls at a tappable size. */
+@media (max-width: 767px) {
+  .melo-bar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px 10px;
+    height: auto;
+    padding: 10px 12px 12px;
+    border-radius: 20px;
+    /* Clear the home indicator: the bar is the last thing on the screen. */
+    margin: 0 8px calc(8px + env(safe-area-inset-bottom));
+  }
+
+  .melo-bar[data-compact="true"] {
+    height: auto;
+  }
+
+  .melo-bar-left {
+    flex: 1 1 100%;
+  }
+
+  .melo-bar-art {
+    width: 48px;
+    height: 48px;
+  }
+
+  .melo-bar-center {
+    flex: 1 1 100%;
+    width: 100%;
+    max-width: none;
+  }
+
+  .melo-bar-right {
+    display: none;
+  }
+
+  /* melo's rail sizes are pointer sizes. A thumb needs 44pt to hit reliably,
+     and a 16px seek strip is a miss waiting to happen, so the targets grow
+     while the rail and the type stay the size they were. */
+  .melo-bar .mpb-btn {
+    width: 44px;
+    height: 44px;
+  }
+
+  .melo-bar .melo-seek {
+    height: 28px;
+  }
+
+  .melo-bar .melo-seek-thumb {
+    width: 14px;
+    height: 14px;
+  }
+
+  /* The 28px offset used on desktop put the time bubble over the transport
+     row here, where the scrubber sits under the buttons rather than beside
+     them. At this size the gap between the two rows fits a 14px chip exactly,
+     so it hovers just above the rail and clears Pause, Next and the rest. */
+  .melo-bar .melo-seek-tip {
+    top: -3px;
+    padding-block: 2px;
+    line-height: 1;
+  }
+}
+
+/* ---------- fullscreen surface ---------- */
+
+/* melo's surfaces are near-black with a single container step; the maximised
+   player uses the same ladder so the two surfaces are one design. */
+.melo-fs {
+  background: #09090b;
+}
+
+.melo-fs-panel {
+  background: color-mix(in srgb, var(--melo-surface) 72%, transparent);
+  border: 1px solid var(--melo-line);
+  backdrop-filter: blur(24px) saturate(150%);
+}
+
+/* ---------- fullscreen touch targets ---------- */
+
+/* The maximised player's icon buttons are melo sizes: 30px pills in the header,
+   38px transport steps, 32-40px sleep and like. Those are fine for a pointer
+   and too small for a thumb, and they were the last controls in the shell
+   under 44px. Growing the buttons themselves would make the header read
+   heavier and push the transport apart, so each one keeps its painted circle
+   and gains the rest of the square through a ::after overlay (the same trick
+   the shell's menu button uses). Pitch is what keeps that honest: the header
+   row stands 14px apart and the transport 10px apart, so neighbouring hit
+   areas meet without ever overlapping. */
+/* 14px between the header's circles is the whole point: two 30px pills with
+   the overlay below stand exactly 44px apart, which is the closest they can be
+   while every target stays a separate 44px square. */
+.melo-fs-actions {
+  gap: 14px;
+}
+
+.melo-fs-actions > button,
+.melo-fs-transport-extra > button,
+.melo-fs .mpb-btn {
+  position: relative;
+}
+
+/* 30px pills and 32-42px header actions: a fixed 44px box centred on the
+   button. An inset is relative to the PADDING box, so the glass tier's 1px
+   border shrank a 30px button's -7px target to 42px; a fixed size cannot. */
+.melo-fs-actions > button::after {
+  content: "";
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 44px;
+  height: 44px;
+  translate: -50% -50%;
+  border-radius: 999px;
+}
+
+/* 38px transport steps -> 44px, inside the transport's own 10px rhythm. */
+.melo-fs .mpb-btn::after {
+  content: "";
+  position: absolute;
+  inset: -3px;
+  border-radius: 999px;
+}
+
+/* 36px like / queue beside the transport -> 44px. */
+.melo-fs-transport-extra > button::after {
+  content: "";
+  position: absolute;
+  inset: -4px;
+  border-radius: 999px;
+}

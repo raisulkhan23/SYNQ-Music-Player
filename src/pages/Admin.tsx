@@ -23,7 +23,7 @@ import {
   Radio,
   Shield,
   ShieldCheck,
-  Sparkles,
+  Disc3,
   TrendingUp,
   Users,
 } from "lucide-react";
@@ -658,7 +658,7 @@ export default function Admin() {
           {recentSignups !== undefined && recentSignups.length > 0 && (
             <div className="rounded-2xl border border-white/[0.07] bg-white/[0.03] p-5">
               <p className="flex items-center gap-2 text-sm font-semibold">
-                <Sparkles className="size-4 text-[rgb(var(--tint))]" />
+                <Disc3 className="size-4 text-[rgb(var(--tint))]" />
                 Recent signups
               </p>
               <div className="mt-3 flex flex-col gap-2">
@@ -1339,7 +1339,7 @@ export default function Admin() {
                             />
                             <button
                               type="submit"
-                              className="rounded-full bg-[rgb(var(--tint))] px-3 py-1.5 text-xs font-semibold text-black"
+                              className="rounded-full bg-[rgb(var(--tint-fill))] px-3 py-1.5 text-xs font-semibold text-black"
                             >
                               Save
                             </button>
@@ -1464,7 +1464,7 @@ export default function Admin() {
                       className="group relative z-10 flex h-full min-w-0 flex-1 flex-col items-center gap-1 hover:z-20"
                     >
                       <div
-                        className="relative w-full rounded-t bg-[rgb(var(--tint)_/_0.55)] transition-colors group-hover:bg-[rgb(var(--tint))]"
+                        className="relative w-full rounded-t bg-[rgb(var(--tint)_/_0.55)] transition-colors group-hover:bg-[rgb(var(--tint-fill))]"
                         style={{
                           height: `${Math.max(3, (d.plays / max) * 100)}%`,
                         }}
@@ -1642,10 +1642,13 @@ export default function Admin() {
         </TabsContent>
       </Tabs>
 
-      {/* GitHub profile popover */}
+      {/* GitHub profile popover. `z-[60]`, not `z-50`: this overlay is rendered
+          inside the page rather than portalled to the body, so at `z-50` it tied
+          with the phone bottom bar and lost on document order — the nav painted
+          straight over it. */}
       {gh && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4"
+          className="fixed inset-0 z-[60] flex items-center justify-center bg-black/60 p-4"
           onClick={() => setGh(null)}
         >
           <div

@@ -88,7 +88,7 @@ export function VisitAnalytics({
                   aria-pressed={range === d}
                   className={
                     range === d
-                      ? "rounded-full bg-[rgb(var(--tint))] px-3 py-1 text-xs font-semibold text-black"
+                      ? "rounded-full bg-[rgb(var(--tint-fill))] px-3 py-1 text-xs font-semibold text-black"
                       : "rounded-full px-3 py-1 text-xs font-medium text-muted-foreground transition-colors hover:text-foreground"
                   }
                 >
@@ -152,7 +152,7 @@ export function VisitAnalytics({
                 className="group relative z-10 flex h-full min-w-0 flex-1 flex-col items-center gap-1 hover:z-20"
               >
                 <div
-                  className="relative w-full rounded-t bg-[rgb(var(--tint)_/_0.55)] transition-colors group-hover:bg-[rgb(var(--tint))]"
+                  className="relative w-full rounded-t bg-[rgb(var(--tint)_/_0.55)] transition-colors group-hover:bg-[rgb(var(--tint-fill))]"
                   style={{
                     height: `${Math.max(3, (point.views / max) * 100)}%`,
                   }}

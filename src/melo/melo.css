@@ -1,0 +1,4352 @@
+/* Melo design system, scoped to .melo-app so it never leaks into the rest of SYNQ. */
+
+.melo-app {
+  /* Graphite and brass: warm bone type on near-black panels, one muted metal
+     accent. The old lime and blue glows read as template colour, so the light
+     comes from a single soft source at the top instead. */
+  --m-accent: 214 197 160;
+  --m-primary: rgb(var(--m-accent));
+  --m-primary-ink: #0a0804;
+  --m-surface: rgba(21, 21, 23, 0.74);
+  --m-surface-strong: rgba(25, 25, 27, 0.92);
+  --m-surface-soft: rgba(255, 255, 255, 0.035);
+  --m-line: rgba(255, 255, 255, 0.075);
+  --m-line-soft: rgba(255, 255, 255, 0.045);
+  --m-text: #f3f1ec;
+  --m-muted: rgba(243, 241, 236, 0.6);
+  --m-faint: rgba(243, 241, 236, 0.36);
+  --m-radius-xl: 28px;
+  --m-radius-lg: 20px;
+  --m-radius-md: 14px;
+  --m-radius-sm: 10px;
+  --m-ease: cubic-bezier(0.2, 0, 0, 1);
+  --m-titlebar: 48px;
+  --m-topnav: 64px;
+  --m-playbar: 92px;
+  --m-rail: 76px;
+
+  /*
+   * The shell reflows down to 440px — the narrowest width a track row's title
+   * stays readable at. Lyrics panel drops at 1120, playbar stacks at 900, rail
+   * and gutters tighten at 640. Below 440 the shell scrolls sideways inside
+   * itself, so the right edge is reachable instead of clipped.
+   */
+  position: fixed;
+  inset: 0;
+  display: grid;
+  /* The playbar row is auto: it grows to whatever its contents need at the
+     current width. A fixed row plus a taller two-row playbar pushed the scrub
+     row out of the surface and off the bottom of the window. */
+  grid-template-rows: var(--m-titlebar) var(--m-topnav) 1fr auto;
+  background:
+    radial-gradient(900px 400px at 50% -14%, rgba(var(--m-accent) / 0.07), transparent 64%),
+    linear-gradient(180deg, #0c0c0d 0%, #101011 44%, #09090a 100%);
+  color: var(--m-text);
+  font-family: "Google Sans", "Google Sans Text", system-ui, -apple-system, "Segoe UI", sans-serif;
+  font-optical-sizing: auto;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  text-rendering: optimizeLegibility;
+  overflow: hidden;
+  isolation: isolate;
+}
+
+.melo-app *,
+.melo-app *::before,
+.melo-app *::after {
+  box-sizing: border-box;
+}
+
+.melo-app button {
+  font: inherit;
+  color: inherit;
+  background: none;
+  border: 0;
+  cursor: pointer;
+}
+
+.melo-app input {
+  font: inherit;
+  color: inherit;
+}
+
+/* Glass reads as a material when its top edge catches light. One inset line
+   per floating surface, no outer glow. */
+.melo-rail,
+.melo-playbar,
+.melo-panel {
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.05);
+}
+
+/* ---------- titlebar ---------- */
+
+.melo-titlebar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 12px 0 18px;
+  -webkit-app-region: drag;
+  user-select: none;
+}
+
+.melo-titlebar-logo {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  color: var(--m-muted);
+}
+
+.melo-titlebar-logo span.dot {
+  width: 18px;
+  height: 18px;
+  border-radius: 6px;
+  background: var(--m-primary);
+  box-shadow: 0 0 18px rgba(var(--m-accent) / 0.5);
+}
+
+.melo-titlebar-actions {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  -webkit-app-region: no-drag;
+}
+
+.melo-window-btn {
+  width: 34px;
+  height: 30px;
+  display: grid;
+  place-items: center;
+  border-radius: 8px;
+  color: var(--m-muted);
+  transition: background 160ms var(--m-ease), color 160ms var(--m-ease);
+}
+
+.melo-window-btn:hover {
+  background: var(--m-surface-soft);
+  color: var(--m-text);
+}
+
+.melo-window-btn.close:hover {
+  background: #c93a3a;
+  color: #fff;
+}
+
+/* ---------- top nav ---------- */
+
+.melo-topnav {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 6px 20px 12px;
+}
+
+.melo-search {
+  flex: 1;
+  max-width: 560px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: 46px;
+  padding: 0 6px 0 16px;
+  border-radius: 999px;
+  background: var(--m-surface-soft);
+  border: 1px solid var(--m-line-soft);
+  transition: border-color 180ms var(--m-ease), background 180ms var(--m-ease);
+}
+
+.melo-search:focus-within {
+  background: rgba(255, 255, 255, 0.07);
+  border-color: rgba(var(--m-accent) / 0.5);
+  /* The pill is the focus target, so the ring belongs on the pill — not as a
+     browser rectangle inside it around the bare input. */
+  box-shadow: 0 0 0 3px rgba(var(--m-accent) / 0.14);
+}
+
+.melo-app .melo-search input:focus,
+.melo-app .melo-search input:focus-visible {
+  outline: none;
+}
+
+.melo-search input {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  font-size: 14px;
+}
+
+.melo-search input::placeholder {
+  color: var(--m-faint);
+}
+
+.melo-platform {
+  margin-left: auto;
+  display: flex;
+  gap: 4px;
+  padding: 4px;
+  border-radius: 999px;
+  background: var(--m-surface-soft);
+  border: 1px solid var(--m-line-soft);
+}
+
+.melo-platform button {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  height: 36px;
+  padding: 0 14px;
+  border-radius: 999px;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--m-muted);
+  transition: background 180ms var(--m-ease), color 180ms var(--m-ease);
+}
+
+.melo-platform button:hover {
+  color: var(--m-text);
+}
+
+.melo-platform button.active {
+  background: var(--m-primary);
+  color: var(--m-primary-ink);
+}
+
+/* ---------- workspace ---------- */
+
+.melo-workspace {
+  display: grid;
+  grid-template-columns: var(--m-rail) minmax(0, 1fr) var(--m-panel, 360px);
+  gap: 14px;
+  padding: 0 14px 14px;
+  min-height: 0;
+}
+
+.melo-workspace.panel-closed {
+  grid-template-columns: var(--m-rail) minmax(0, 1fr) 0;
+}
+
+/* ---------- rail ---------- */
+
+/* The rail column holds the drawer too, so the drawer hangs off the rail's
+   real edge at every breakpoint instead of a hard-coded gutter. */
+.melo-rail-wrap {
+  position: relative;
+  display: flex;
+  min-width: 0;
+  min-height: 0;
+}
+
+.melo-rail {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  padding: 10px 0;
+  border-radius: var(--m-radius-xl);
+  background: var(--m-surface);
+  border: 1px solid var(--m-line-soft);
+  backdrop-filter: blur(24px) saturate(150%);
+  overflow: hidden auto;
+}
+
+.melo-rail-item {
+  position: relative;
+  width: 52px;
+  height: 46px;
+  display: grid;
+  place-items: center;
+  border-radius: 16px;
+  color: var(--m-muted);
+  transition: background 180ms var(--m-ease), color 180ms var(--m-ease), transform 120ms var(--m-ease);
+}
+
+.melo-rail-item:hover {
+  background: var(--m-surface-soft);
+  color: var(--m-text);
+}
+
+.melo-rail-item:active {
+  transform: scale(0.94);
+}
+
+.melo-rail-item.active {
+  background: rgba(var(--m-accent) / 0.16);
+  color: var(--m-primary);
+}
+
+.melo-rail-item.active::before {
+  content: "";
+  position: absolute;
+  left: -10px;
+  width: 3px;
+  height: 22px;
+  border-radius: 999px;
+  background: var(--m-primary);
+  box-shadow: 0 0 12px rgba(var(--m-accent) / 0.7);
+}
+
+.melo-rail-badge {
+  position: absolute;
+  top: 4px;
+  right: 5px;
+  min-width: 16px;
+  height: 16px;
+  padding: 0 4px;
+  border-radius: 999px;
+  background: var(--m-primary);
+  color: var(--m-primary-ink);
+  font-size: 9.5px;
+  font-weight: 700;
+  display: grid;
+  place-items: center;
+  line-height: 1;
+}
+
+.melo-rail-spacer {
+  flex: 1;
+}
+
+.melo-rail-divider {
+  width: 26px;
+  height: 1px;
+  background: var(--m-line);
+  margin: 4px 0;
+}
+
+/* Melo's rail drawer: a 220px presets surface hanging off the rail, over the
+   pane. It stays mounted so the open/close transition can be reversed
+   mid-flight, with melo's 180ms opacity / 220ms transform. */
+.melo-rail-drawer {
+  position: absolute;
+  left: calc(100% - 1px);
+  top: 0;
+  bottom: 0;
+  z-index: 40;
+  width: 220px;
+  max-width: calc(100vw - var(--m-rail) - 26px);
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 16px 12px;
+  border: 1px solid var(--m-line-soft);
+  border-left: 0;
+  border-radius: 0 var(--m-radius-xl) var(--m-radius-xl) 0;
+  background: var(--m-surface-strong);
+  backdrop-filter: blur(24px) saturate(150%);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.05),
+    0 18px 40px rgba(0, 0, 0, 0.45);
+  opacity: 0;
+  transform: translateX(-14px) scale(0.98);
+  transform-origin: left center;
+  visibility: hidden;
+  pointer-events: none;
+  transition:
+    opacity 180ms ease,
+    transform 220ms cubic-bezier(0.2, 0, 0, 1),
+    visibility 0s linear 220ms;
+}
+
+.melo-rail-drawer.open {
+  opacity: 1;
+  transform: none;
+  visibility: visible;
+  pointer-events: auto;
+  transition:
+    opacity 180ms ease,
+    transform 220ms cubic-bezier(0.2, 0, 0, 1),
+    visibility 0s;
+}
+
+/* The reference keeps #presets-container and #playlists-list side by side in
+   #rail-drawer and swaps which one is showing. Both stay mounted so the swap
+   keeps its height and the outgoing section can fade; the incoming one enters
+   from the side its rail button lives on. */
+.melo-drawer-body {
+  display: grid;
+  flex: 1 1 auto;
+  min-height: 0;
+  min-width: 0;
+}
+
+.melo-drawer-section {
+  grid-area: 1 / 1;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-height: 0;
+  min-width: 0;
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transform: translateY(10px);
+  transition:
+    opacity 160ms ease,
+    transform 220ms cubic-bezier(0.2, 0, 0, 1),
+    visibility 0s linear 220ms;
+}
+
+.melo-drawer-body[data-mode="presets"] #presets-container,
+.melo-drawer-body[data-mode="playlists"] #playlists-list {
+  opacity: 1;
+  visibility: visible;
+  pointer-events: auto;
+  transform: none;
+  transition:
+    opacity 160ms ease,
+    transform 220ms cubic-bezier(0.2, 0, 0, 1),
+    visibility 0s;
+}
+
+.melo-drawer-body[data-mode="presets"] #playlists-list {
+  transform: translateY(10px);
+}
+
+.melo-drawer-body[data-mode="playlists"] #presets-container {
+  transform: translateY(-10px);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .melo-drawer-section {
+    transform: none !important;
+  }
+}
+
+.melo-rail-drawer-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  height: 40px;
+  padding: 0 2px 0 4px;
+}
+
+.melo-rail-drawer-title {
+  font-size: 18px;
+  font-weight: 700;
+  letter-spacing: -0.015em;
+  line-height: 1;
+}
+
+.melo-rail-drawer-actions {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.melo-rail-drawer-actions .melo-icon-btn {
+  width: 36px;
+  height: 36px;
+}
+
+.melo-rail-drawer-actions .melo-icon-btn:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+  background: none;
+}
+
+.melo-rail-drawer-actions .melo-icon-btn:disabled:active {
+  transform: none;
+}
+
+.melo-preset-chips {
+  display: flex;
+  flex: 1 1 auto;
+  flex-wrap: wrap;
+  align-content: flex-start;
+  gap: 6px;
+  padding: 2px 4px;
+  overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(255, 255, 255, 0.16) transparent;
+}
+
+.melo-preset-chips.fade-top {
+  mask-image: linear-gradient(to bottom, transparent 0, #000 20px);
+}
+
+.melo-preset-chips.fade-bottom {
+  mask-image: linear-gradient(to bottom, #000 calc(100% - 20px), transparent 100%);
+}
+
+.melo-preset-chips.fade-top.fade-bottom {
+  mask-image: linear-gradient(
+    to bottom,
+    transparent 0,
+    #000 20px,
+    #000 calc(100% - 20px),
+    transparent 100%
+  );
+}
+
+.melo-preset-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  max-width: 100%;
+  border-radius: 999px;
+  background: var(--m-surface-soft);
+  color: var(--m-muted);
+  transition:
+    background 160ms var(--m-ease),
+    color 160ms var(--m-ease),
+    transform 120ms var(--m-ease);
+}
+
+.melo-preset-chip.custom {
+  padding-right: 2px;
+  cursor: grab;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.melo-preset-chip.custom .melo-preset-pick {
+  cursor: inherit;
+}
+
+/* Saved chips can be dragged into a new order; the six shipped ones cannot,
+   so only a custom chip ever lifts off the list. */
+.melo-preset-chip.custom.dragging {
+  position: relative;
+  z-index: 2;
+  cursor: grabbing;
+  transform: scale(1.04);
+  box-shadow: 0 8px 22px rgba(0, 0, 0, 0.45);
+}
+
+/* Named with the chip as ancestor so it outranks `.melo-app button`, whose
+   `font: inherit` would otherwise reset the chip's 11.5px type. */
+.melo-preset-chip .melo-preset-pick {
+  display: inline-flex;
+  align-items: center;
+  min-width: 0;
+  padding: 5px 12px;
+  border: 0;
+  border-radius: 999px;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-size: 11.5px;
+  font-weight: 500;
+  line-height: 1.35;
+  cursor: pointer;
+}
+
+.melo-preset-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.melo-preset-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  flex-shrink: 0;
+}
+
+.melo-preset-action {
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  min-width: 22px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: none;
+  color: inherit;
+  opacity: 0.72;
+  cursor: pointer;
+  transition:
+    background 140ms var(--m-ease),
+    opacity 140ms var(--m-ease),
+    transform 120ms var(--m-ease);
+}
+
+.melo-preset-action:hover {
+  background: rgba(255, 255, 255, 0.08);
+  opacity: 1;
+}
+
+.melo-preset-action:active {
+  transform: scale(0.92);
+}
+
+.melo-preset-chip:hover {
+  background: rgba(255, 255, 255, 0.075);
+  color: var(--m-text);
+}
+
+.melo-preset-chip:active {
+  transform: scale(0.98);
+}
+
+.melo-preset-chip.active {
+  background: rgba(var(--m-accent) / 0.18);
+  color: var(--m-primary);
+}
+
+.melo-preset-chip.active:active {
+  transform: none;
+}
+
+/* ---------- content ---------- */
+
+.melo-main {
+  min-width: 0;
+  overflow: hidden auto;
+  padding: 2px 6px 24px 6px;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(255, 255, 255, 0.16) transparent;
+}
+
+.melo-main::-webkit-scrollbar {
+  width: 8px;
+}
+
+.melo-main::-webkit-scrollbar-thumb {
+  background: rgba(255, 255, 255, 0.14);
+  border-radius: 999px;
+}
+
+.melo-view-head {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 14px 10px 18px;
+}
+
+.melo-view-head h2 {
+  margin: 0;
+  font-size: 30px;
+  font-weight: 700;
+  letter-spacing: -0.025em;
+  line-height: 1.05;
+  text-wrap: balance;
+}
+
+.melo-view-sub {
+  display: block;
+  margin-top: 6px;
+  font-size: 13px;
+  color: var(--m-muted);
+}
+
+/* Melo's per-view search field (favorites, my files): a quiet pill that only
+   lifts when it has focus, so it never competes with the header. */
+.melo-filter {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  height: 38px;
+  max-width: 360px;
+  margin: 0 10px 14px;
+  padding: 0 14px;
+  border-radius: 999px;
+  border: 1px solid var(--m-line);
+  background: var(--m-surface-soft);
+  color: var(--m-muted);
+  transition: border-color 160ms var(--m-ease), background 160ms var(--m-ease);
+}
+
+.melo-filter:focus-within {
+  border-color: rgba(var(--m-accent) / 0.55);
+  background: rgba(255, 255, 255, 0.06);
+  box-shadow: 0 0 0 3px rgba(var(--m-accent) / 0.12);
+}
+
+.melo-app .melo-filter input:focus,
+.melo-app .melo-filter input:focus-visible {
+  outline: none;
+}
+
+.melo-filter input {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  font: inherit;
+  font-size: 13px;
+  color: var(--m-text);
+}
+
+.melo-filter input::placeholder {
+  color: var(--m-faint);
+}
+
+.melo-pill {
+  display: inline-flex;
+  align-items: center;
+  flex: none;
+  gap: 7px;
+  height: 36px;
+  white-space: nowrap;
+  padding: 0 16px;
+  border-radius: 999px;
+  font-size: 12.5px;
+  font-weight: 600;
+  border: 1px solid var(--m-line);
+  color: var(--m-text);
+  transition: background 160ms var(--m-ease), border-color 160ms var(--m-ease), transform 120ms var(--m-ease);
+}
+
+.melo-pill:hover {
+  background: var(--m-surface-soft);
+}
+
+.melo-pill:active {
+  transform: scale(0.96);
+}
+
+.melo-pill.primary {
+  background: var(--m-primary);
+  border-color: transparent;
+  color: var(--m-primary-ink);
+}
+
+.melo-pill.primary:hover {
+  filter: brightness(1.06);
+  background: var(--m-primary);
+}
+
+.melo-section {
+  margin: 6px 0 22px;
+}
+
+.melo-section-head {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 0 10px 12px;
+}
+
+.melo-section-head h3 {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 650;
+  letter-spacing: -0.01em;
+}
+
+.melo-section-head .spacer {
+  flex: 1;
+}
+
+.melo-carousel {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: 172px;
+  gap: 14px;
+  overflow: auto hidden;
+  padding: 2px 10px 8px;
+  scrollbar-width: none;
+}
+
+.melo-carousel::-webkit-scrollbar {
+  display: none;
+}
+
+.melo-card {
+  display: flex;
+  flex-direction: column;
+  /* A button's UA style centres its children; every card child must instead
+     stretch to the track, or a long title takes its max-content width and
+     draws over the next card. */
+  align-items: stretch;
+  gap: 10px;
+  /* A button is shrink-to-fit by default, so a long title made one card wider
+     than its grid track and the row lost its rhythm. Fill the track instead. */
+  width: 100%;
+  min-width: 0;
+  padding: 10px;
+  border-radius: var(--m-radius-lg);
+  border: 1px solid transparent;
+  background: transparent;
+  text-align: left;
+  transition: background 180ms var(--m-ease), border-color 180ms var(--m-ease), transform 160ms var(--m-ease);
+}
+
+.melo-card:hover {
+  background: var(--m-surface-soft);
+  border-color: var(--m-line-soft);
+}
+
+.melo-card:active {
+  transform: scale(0.985);
+}
+
+.melo-art {
+  position: relative;
+  aspect-ratio: 1;
+  width: 100%;
+  border-radius: var(--m-radius-md);
+  overflow: hidden;
+  background: linear-gradient(135deg, rgba(255, 255, 255, 0.12), rgba(255, 255, 255, 0.03));
+  display: grid;
+  place-items: center;
+  color: var(--m-faint);
+}
+
+.melo-art img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.melo-card-title {
+  font-size: 13.5px;
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.melo-card-sub {
+  font-size: 12px;
+  color: var(--m-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* ---------- track list ---------- */
+
+.melo-list {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 0 4px;
+}
+
+.melo-row {
+  display: grid;
+  grid-template-columns: 34px 46px minmax(0, 1.6fr) minmax(0, 1fr) 54px auto;
+  align-items: center;
+  gap: 12px;
+  padding: 7px 12px;
+  border-radius: var(--m-radius-sm);
+  text-align: left;
+  transition: background 150ms var(--m-ease);
+}
+
+.melo-row:hover {
+  background: var(--m-surface-soft);
+}
+
+.melo-row.playing {
+  background: rgba(var(--m-accent) / 0.1);
+}
+
+.melo-row-index {
+  font-size: 12px;
+  color: var(--m-faint);
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+}
+
+.melo-row-art {
+  width: 46px;
+  height: 46px;
+  border-radius: 10px;
+  overflow: hidden;
+  background: var(--m-surface-soft);
+  display: grid;
+  place-items: center;
+  color: var(--m-faint);
+}
+
+.melo-row-art img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.melo-row-title {
+  min-width: 0;
+}
+
+.melo-row-title strong {
+  display: block;
+  font-size: 13.5px;
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.melo-row-title span {
+  display: block;
+  margin-top: 2px;
+  font-size: 12px;
+  color: var(--m-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.melo-row-album {
+  font-size: 12px;
+  color: var(--m-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.melo-row-time {
+  font-size: 12px;
+  color: var(--m-faint);
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+.melo-icon-btn {
+  width: 34px;
+  height: 34px;
+  display: grid;
+  place-items: center;
+  border-radius: 999px;
+  color: var(--m-muted);
+  transition: background 150ms var(--m-ease), color 150ms var(--m-ease), transform 120ms var(--m-ease);
+}
+
+.melo-icon-btn:hover {
+  background: var(--m-surface-soft);
+  color: var(--m-text);
+}
+
+.melo-icon-btn:active {
+  transform: scale(0.92);
+}
+
+.melo-icon-btn.liked {
+  color: var(--m-primary);
+}
+
+.melo-empty {
+  margin: 26px 10px;
+  padding: 46px 22px;
+  border-radius: var(--m-radius-lg);
+  border: 1px dashed var(--m-line);
+  text-align: center;
+  color: var(--m-muted);
+  font-size: 13.5px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+}
+
+.melo-empty strong {
+  color: var(--m-text);
+  font-size: 15px;
+}
+
+/* ---------- right panel ---------- */
+
+.melo-panel {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  border-radius: var(--m-radius-xl);
+  background: var(--m-surface);
+  border: 1px solid var(--m-line-soft);
+  backdrop-filter: blur(28px) saturate(150%);
+  overflow: hidden;
+  transition: opacity 200ms var(--m-ease);
+}
+
+.melo-workspace.panel-closed .melo-panel {
+  display: none;
+}
+
+.melo-panel-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 12px 14px;
+}
+
+.melo-panel-head .grow {
+  flex: 1;
+}
+
+.melo-panel-art {
+  margin: 0 18px;
+  aspect-ratio: 1;
+  border-radius: var(--m-radius-lg);
+  overflow: hidden;
+  background: linear-gradient(135deg, rgba(255, 255, 255, 0.14), rgba(255, 255, 255, 0.03));
+  display: grid;
+  place-items: center;
+  color: var(--m-faint);
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.45);
+}
+
+.melo-panel-art img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.melo-panel-meta {
+  padding: 16px 18px 10px;
+}
+
+.melo-panel-meta h3 {
+  margin: 0;
+  font-size: 18px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.melo-panel-meta span {
+  display: block;
+  margin-top: 4px;
+  font-size: 12.5px;
+  color: var(--m-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.melo-lyrics {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  padding: 8px 18px 24px;
+  scrollbar-width: none;
+}
+
+.melo-lyrics::-webkit-scrollbar {
+  display: none;
+}
+
+.melo-lyric {
+  display: block;
+  width: 100%;
+  text-align: left;
+  padding: 7px 0;
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 1.35;
+  color: var(--m-faint);
+  transition: color var(--m-lyric-dur, 220ms) var(--m-ease),
+    transform var(--m-lyric-dur, 220ms) var(--m-ease);
+  transform-origin: left center;
+}
+
+.melo-lyric:hover {
+  color: var(--m-muted);
+}
+
+.melo-lyric.active {
+  color: var(--m-text);
+  transform: scale(1.04);
+}
+
+.melo-lyric.blank {
+  pointer-events: none;
+  opacity: 0.3;
+}
+
+/* The line whose timing is being edited. A ring rather than a colour change,
+   so it reads as "selected" next to the active line's accent. */
+.melo-lyric.selected {
+  box-shadow: inset 2px 0 0 rgb(var(--m-accent));
+  padding-left: 8px;
+  margin-left: -8px;
+}
+
+/* ---------- lyric timing ---------- */
+
+.melo-lyric-sync,
+.melo-line-nudge {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 16px 8px;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--m-faint);
+}
+
+.melo-line-nudge {
+  padding-bottom: 10px;
+}
+
+.melo-sync-label {
+  white-space: nowrap;
+}
+
+.melo-sync-steps {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  border-radius: 999px;
+  border: 1px solid var(--m-line-soft);
+  padding: 2px;
+}
+
+.melo-sync-steps button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 999px;
+  color: var(--m-muted);
+  transition: background-color 160ms var(--m-ease), color 160ms var(--m-ease),
+    transform 120ms var(--m-ease);
+}
+
+.melo-sync-steps button:hover {
+  background: var(--m-surface-soft);
+  color: var(--m-text);
+}
+
+.melo-sync-steps button:active {
+  transform: scale(0.94);
+}
+
+.melo-sync-steps .melo-sync-value {
+  width: auto;
+  min-width: 52px;
+  padding: 0 4px;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.02em;
+  text-transform: none;
+  font-size: 11px;
+}
+
+.melo-sync-reset {
+  margin-left: auto;
+  color: var(--m-muted);
+  text-transform: none;
+  letter-spacing: 0;
+  font-size: 11px;
+  transition: color 160ms var(--m-ease);
+}
+
+.melo-sync-reset:hover {
+  color: var(--m-text);
+}
+
+/* The panel lives at >=1121px, where the extra row costs no lyrics height
+   that matters; below that it is not rendered at all. */
+@media (max-width: 1120px) {
+  .melo-lyric-sync,
+  .melo-line-nudge {
+    display: none;
+  }
+}
+
+/* ---------- playbar ---------- */
+
+.melo-playbar {
+  display: grid;
+  grid-template-columns: minmax(220px, 1fr) minmax(320px, 1.4fr) minmax(220px, 1fr);
+  align-items: center;
+  gap: 18px;
+  margin: 0 14px 14px;
+  padding: 0 18px;
+  border-radius: var(--m-radius-xl);
+  background: var(--m-surface-strong);
+  border: 1px solid var(--m-line-soft);
+  backdrop-filter: blur(30px) saturate(160%);
+}
+
+.melo-playbar-left {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+
+.melo-playbar-art {
+  width: 56px;
+  height: 56px;
+  border-radius: 14px;
+  overflow: hidden;
+  background: var(--m-surface-soft);
+  display: grid;
+  place-items: center;
+  color: var(--m-faint);
+  flex: none;
+}
+
+.melo-playbar-art img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.melo-playbar-meta {
+  min-width: 0;
+}
+
+.melo-playbar-meta strong {
+  display: block;
+  font-size: 13.5px;
+  font-weight: 650;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.melo-playbar-meta span {
+  display: block;
+  margin-top: 2px;
+  font-size: 12px;
+  color: var(--m-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.melo-playbar-center {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+}
+
+.melo-transport {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.melo-transport .melo-icon-btn {
+  width: 38px;
+  height: 38px;
+}
+
+.melo-transport .melo-icon-btn.on {
+  color: var(--m-primary);
+}
+
+.melo-app .melo-play {
+  width: 46px;
+  height: 46px;
+  display: grid;
+  place-items: center;
+  border-radius: 999px;
+  background: var(--m-primary);
+  color: var(--m-primary-ink);
+  transition: transform 120ms var(--m-ease), filter 160ms var(--m-ease);
+}
+
+.melo-play:hover {
+  filter: brightness(1.07);
+}
+
+.melo-play:active {
+  transform: scale(0.94);
+}
+
+/* Starting: the transport's job is to explain the wait, not hide it. A brass
+   arc on the ink circle reads as work in progress without a second surface. */
+.melo-spinner {
+  width: 17px;
+  height: 17px;
+  border-radius: 999px;
+  border: 2px solid rgba(10, 8, 4, 0.28);
+  border-top-color: var(--m-primary-ink);
+  animation: melo-spin 720ms linear infinite;
+}
+
+@keyframes melo-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+/* Reduced motion keeps the state, drops the rotation. */
+@media (prefers-reduced-motion: reduce) {
+  .melo-spinner {
+    animation: none;
+    border-top-color: rgba(10, 8, 4, 0.28);
+    border-left-color: var(--m-primary-ink);
+  }
+}
+
+.melo-scrub {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.melo-scrub span {
+  font-size: 11px;
+  color: var(--m-faint);
+  font-variant-numeric: tabular-nums;
+  min-width: 34px;
+}
+
+.melo-scrub span:last-child {
+  text-align: right;
+}
+
+.melo-range {
+  flex: 1;
+  /* Range inputs carry an intrinsic width; without this the volume group is
+     wider than the box that holds it and spills out of the playbar. */
+  min-width: 0;
+  height: 4px;
+  appearance: none;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.14);
+  outline: 0;
+  cursor: pointer;
+}
+
+.melo-range::-webkit-slider-thumb {
+  appearance: none;
+  width: 12px;
+  height: 12px;
+  border-radius: 999px;
+  background: var(--m-primary);
+  box-shadow: 0 0 0 4px rgba(var(--m-accent) / 0.18);
+  opacity: 0;
+  transition: opacity 160ms var(--m-ease);
+}
+
+.melo-scrub:hover .melo-range::-webkit-slider-thumb,
+.melo-volume:hover .melo-range::-webkit-slider-thumb {
+  opacity: 1;
+}
+
+.melo-playbar-right {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.melo-volume {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 132px;
+}
+
+/* ---------- settings ---------- */
+
+.melo-settings {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 4px 8px 20px;
+}
+
+.melo-settings-group {
+  border-radius: var(--m-radius-lg);
+  border: 1px solid var(--m-line-soft);
+  background: var(--m-surface-soft);
+  overflow: hidden;
+}
+
+.melo-settings-group h3 {
+  margin: 0;
+  padding: 14px 18px 8px;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--m-faint);
+}
+
+.melo-setting {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 13px 18px;
+  border-top: 1px solid var(--m-line-soft);
+}
+
+.melo-setting:first-of-type {
+  border-top: 0;
+}
+
+.melo-setting-text {
+  flex: 1;
+  min-width: 0;
+}
+
+.melo-setting-text strong {
+  display: block;
+  font-size: 13.5px;
+  font-weight: 600;
+}
+
+.melo-setting-text span {
+  display: block;
+  margin-top: 3px;
+  font-size: 12px;
+  color: var(--m-muted);
+}
+
+.melo-switch {
+  position: relative;
+  width: 46px;
+  height: 26px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.14);
+  flex: none;
+  transition: background 200ms var(--m-ease);
+}
+
+.melo-switch::after {
+  content: "";
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: 20px;
+  height: 20px;
+  border-radius: 999px;
+  background: #fff;
+  transition: transform 220ms var(--m-ease);
+}
+
+.melo-switch.on {
+  background: var(--m-primary);
+}
+
+.melo-switch.on::after {
+  transform: translateX(20px);
+  background: var(--m-primary-ink);
+}
+
+.melo-seg {
+  display: inline-flex;
+  gap: 3px;
+  padding: 3px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.07);
+  flex: none;
+}
+
+.melo-seg button {
+  height: 28px;
+  padding: 0 12px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--m-muted);
+  transition: background 180ms var(--m-ease), color 180ms var(--m-ease);
+}
+
+.melo-seg button.on {
+  background: var(--m-primary);
+  color: var(--m-primary-ink);
+}
+
+/* ---------- focus ---------- */
+
+.melo-app :focus-visible {
+  outline: 2px solid rgba(var(--m-accent) / 0.8);
+  outline-offset: 2px;
+}
+
+.melo-app ::selection {
+  background: rgba(var(--m-accent) / 0.26);
+  color: var(--m-text);
+}
+
+.melo-modal:focus-visible {
+  outline: none;
+}
+
+/* ---------- detail views ---------- */
+
+.melo-detail {
+  padding: 0 4px 28px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.melo-back {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  align-self: flex-start;
+  height: 34px;
+  padding: 0 14px 0 10px;
+  margin: 6px 0 2px 6px;
+  border-radius: 999px;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--m-muted);
+  transition: background 160ms var(--m-ease), color 160ms var(--m-ease);
+}
+
+.melo-back:hover {
+  background: var(--m-surface-soft);
+  color: var(--m-text);
+}
+
+.melo-detail-head {
+  display: flex;
+  align-items: flex-end;
+  gap: 26px;
+  padding: 8px 14px 26px;
+}
+
+.melo-detail-art {
+  width: 196px;
+  height: 196px;
+  flex: none;
+  border-radius: var(--m-radius-lg);
+  overflow: hidden;
+  display: grid;
+  place-items: center;
+  color: var(--m-faint);
+  background: linear-gradient(135deg, rgba(255, 255, 255, 0.13), rgba(255, 255, 255, 0.03));
+  box-shadow: 0 26px 60px rgba(0, 0, 0, 0.5);
+}
+
+.melo-detail-art img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.melo-detail-copy {
+  min-width: 0;
+  padding-bottom: 6px;
+}
+
+.melo-detail-copy h2 {
+  margin: 0;
+  font-size: clamp(28px, 3.4vw, 46px);
+  font-weight: 800;
+  letter-spacing: -0.035em;
+  line-height: 1.02;
+  /* `anywhere` splits a word that would fit on the next line just to fill
+     this one (`Sessio / ns`); break-word only breaks a word too long for
+     its own line. */
+  overflow-wrap: break-word;
+}
+
+.melo-detail-meta {
+  display: block;
+  margin-top: 10px;
+  font-size: 13px;
+  color: var(--m-muted);
+}
+
+.melo-detail-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 9px;
+  margin-top: 20px;
+}
+
+.melo-detail-more {
+  margin-left: 2px;
+}
+
+.melo-detail-loading {
+  margin: 20px 14px;
+  font-size: 13px;
+  color: var(--m-muted);
+}
+
+.melo-pill.on {
+  border-color: rgba(var(--m-accent) / 0.6);
+  color: var(--m-primary);
+}
+
+.melo-pill.follow:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.melo-unsupported-line {
+  margin: 0 14px 14px;
+  font-size: 12px;
+  color: var(--m-faint);
+}
+
+.melo-row.detail {
+  grid-template-columns: 34px 46px minmax(0, 1.6fr) minmax(0, 1fr) 54px auto;
+}
+
+.melo-row-controls {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  opacity: 0.65;
+  transition: opacity 150ms var(--m-ease);
+}
+
+.melo-row:hover .melo-row-controls,
+.melo-row:focus-within .melo-row-controls {
+  opacity: 1;
+}
+
+.melo-eq {
+  display: inline-flex;
+  align-items: flex-end;
+  gap: 2px;
+  height: 13px;
+}
+
+.melo-eq i {
+  display: block;
+  width: 2.5px;
+  border-radius: 999px;
+  background: var(--m-primary);
+  animation: melo-eq 900ms ease-in-out infinite alternate;
+}
+
+.melo-eq i:nth-child(1) {
+  height: 6px;
+}
+
+.melo-eq i:nth-child(2) {
+  height: 13px;
+  animation-delay: 140ms;
+}
+
+.melo-eq i:nth-child(3) {
+  height: 9px;
+  animation-delay: 280ms;
+}
+
+@keyframes melo-eq {
+  from {
+    transform: scaleY(0.4);
+  }
+  to {
+    transform: scaleY(1);
+  }
+}
+
+.melo-release-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(148px, 1fr));
+  gap: 12px;
+  padding: 0 10px 12px;
+}
+
+.melo-playlist-card {
+  position: relative;
+}
+
+.melo-playlist-more {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  background: rgba(10, 11, 14, 0.6);
+  backdrop-filter: blur(10px);
+  opacity: 0;
+  transition: opacity 150ms var(--m-ease);
+}
+
+.melo-playlist-card:hover .melo-playlist-more,
+.melo-playlist-more:focus-visible {
+  opacity: 1;
+}
+
+.melo-card-wrap {
+  position: relative;
+}
+
+.melo-card-more {
+  position: absolute;
+  top: 16px;
+  right: 16px;
+  background: rgba(10, 11, 14, 0.55);
+  backdrop-filter: blur(10px);
+  opacity: 0;
+  transition: opacity 150ms var(--m-ease);
+}
+
+.melo-card-wrap:hover .melo-card-more,
+.melo-card-more:focus-visible {
+  opacity: 1;
+}
+
+.melo-new-card .melo-art.new {
+  border: 1px dashed var(--m-line);
+  background: transparent;
+  color: var(--m-muted);
+}
+
+/* ---------- overlay scrim + modal ---------- */
+
+.melo-scrim {
+  position: fixed;
+  inset: 0;
+  z-index: 80;
+  display: grid;
+  place-items: center;
+  padding: 24px;
+  background: rgba(4, 5, 7, 0.64);
+  backdrop-filter: blur(7px);
+  animation: melo-scrim-in 160ms var(--m-ease);
+}
+
+.melo-modal {
+  width: 100%;
+  max-width: 430px;
+  max-height: min(82vh, 760px);
+  display: flex;
+  flex-direction: column;
+  border-radius: var(--m-radius-lg);
+  background: #17171a;
+  border: 1px solid var(--m-line);
+  box-shadow:
+    0 32px 80px rgba(0, 0, 0, 0.55),
+    inset 0 1px 0 rgba(255, 255, 255, 0.04);
+  transform-origin: center;
+  animation: melo-modal-in 200ms cubic-bezier(0.23, 1, 0.32, 1);
+}
+
+.melo-modal-head {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 20px 20px 12px;
+}
+
+.melo-modal-icon {
+  width: 34px;
+  height: 34px;
+  flex: none;
+  display: grid;
+  place-items: center;
+  border-radius: 11px;
+  background: rgba(var(--m-accent) / 0.15);
+  color: var(--m-primary);
+}
+
+.melo-modal-heading {
+  flex: 1;
+  min-width: 0;
+}
+
+.melo-modal-heading h2 {
+  margin: 0;
+  font-size: 17px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
+
+.melo-modal-heading p {
+  margin: 5px 0 0;
+  font-size: 12.5px;
+  line-height: 1.45;
+  color: var(--m-muted);
+}
+
+.melo-modal-body {
+  padding: 4px 20px 18px;
+  overflow: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.melo-modal-foot {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  padding: 14px 20px 18px;
+  border-top: 1px solid var(--m-line-soft);
+}
+
+.melo-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  height: 38px;
+  padding: 0 18px;
+  border-radius: 999px;
+  border: 1px solid var(--m-line);
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--m-text);
+  transition: background 160ms var(--m-ease), transform 120ms var(--m-ease), filter 160ms var(--m-ease);
+}
+
+.melo-btn:hover {
+  background: var(--m-surface-soft);
+}
+
+.melo-btn:active {
+  transform: scale(0.97);
+}
+
+.melo-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.melo-btn.primary {
+  background: var(--m-primary);
+  border-color: transparent;
+  color: var(--m-primary-ink);
+}
+
+.melo-btn.primary:hover {
+  background: var(--m-primary);
+  filter: brightness(1.07);
+}
+
+.melo-btn.danger {
+  background: #c8443f;
+  border-color: transparent;
+  color: #fff;
+}
+
+.melo-css-editor {
+  width: 100%;
+  min-height: 220px;
+  margin: 4px 0 12px;
+  padding: 12px 14px;
+  border-radius: var(--m-radius-sm);
+  border: 1px solid var(--m-line-soft);
+  background: rgba(0, 0, 0, 0.28);
+  color: var(--m-text);
+  font-family: var(--m-font-mono, ui-monospace, SFMono-Regular, Menlo, monospace);
+  font-size: 12.5px;
+  line-height: 1.6;
+  resize: vertical;
+  tab-size: 2;
+  transition: border-color 160ms var(--m-ease);
+}
+
+.melo-css-editor:focus {
+  outline: none;
+  border-color: rgb(var(--m-accent));
+}
+
+.melo-css-editor::placeholder {
+  color: var(--m-faint);
+}
+
+.melo-input {
+  width: 100%;
+  height: 44px;
+  padding: 0 14px;
+  border-radius: var(--m-radius-sm);
+  border: 1px solid var(--m-line);
+  background: rgba(255, 255, 255, 0.04);
+  font-size: 14px;
+  outline: 0;
+  transition: border-color 160ms var(--m-ease), background 160ms var(--m-ease);
+}
+
+.melo-input:focus {
+  border-color: rgba(var(--m-accent) / 0.55);
+  background: rgba(255, 255, 255, 0.06);
+}
+
+.melo-input.mono {
+  font-family: ui-monospace, "JetBrains Mono", monospace;
+  font-size: 12.5px;
+}
+
+/* ---------- picker ---------- */
+
+.melo-dialog-search {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  height: 40px;
+  padding: 0 13px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid var(--m-line-soft);
+  color: var(--m-muted);
+}
+
+.melo-dialog-search input {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  font-size: 13px;
+}
+
+.melo-picker-list {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  max-height: 320px;
+  overflow: auto;
+}
+
+.melo-picker-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 10px;
+  border-radius: var(--m-radius-sm);
+  text-align: left;
+  transition: background 150ms var(--m-ease);
+}
+
+.melo-picker-row:hover:not(:disabled) {
+  background: var(--m-surface-soft);
+}
+
+.melo-picker-row:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+
+.melo-picker-row.new .melo-picker-art {
+  background: rgba(var(--m-accent) / 0.16);
+  color: var(--m-primary);
+}
+
+.melo-picker-art {
+  width: 40px;
+  height: 40px;
+  flex: none;
+  display: grid;
+  place-items: center;
+  border-radius: 10px;
+  overflow: hidden;
+  background: var(--m-surface-soft);
+  color: var(--m-muted);
+}
+
+.melo-picker-text {
+  flex: 1;
+  min-width: 0;
+}
+
+.melo-picker-text strong {
+  display: block;
+  font-size: 13.5px;
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.melo-picker-text span {
+  display: block;
+  margin-top: 2px;
+  font-size: 12px;
+  color: var(--m-muted);
+}
+
+.melo-dialog-note {
+  margin: 0;
+  font-size: 12.5px;
+  line-height: 1.5;
+  color: var(--m-muted);
+}
+
+.melo-dialog-status {
+  margin: 0;
+  padding: 10px 12px;
+  border-radius: var(--m-radius-sm);
+  background: rgba(var(--m-accent) / 0.1);
+  border: 1px solid rgba(var(--m-accent) / 0.24);
+  font-size: 12.5px;
+  color: var(--m-text);
+}
+
+/* ---------- share / download / bio ---------- */
+
+.melo-share {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.melo-share-art {
+  width: 54px;
+  height: 54px;
+  border-radius: 12px;
+  overflow: hidden;
+  display: grid;
+  place-items: center;
+  background: var(--m-surface-soft);
+  color: var(--m-faint);
+  flex: none;
+}
+
+.melo-share-art img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.melo-share-meta strong {
+  display: block;
+  font-size: 14px;
+  font-weight: 650;
+}
+
+.melo-share-meta span {
+  display: block;
+  margin-top: 3px;
+  font-size: 12.5px;
+  color: var(--m-muted);
+}
+
+.melo-facts {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  margin: 0;
+  border-radius: var(--m-radius-sm);
+  overflow: hidden;
+  border: 1px solid var(--m-line-soft);
+}
+
+.melo-facts div {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 10px 12px;
+  background: rgba(255, 255, 255, 0.03);
+}
+
+.melo-facts dt {
+  font-size: 12px;
+  color: var(--m-muted);
+}
+
+.melo-facts dd {
+  margin: 0;
+  font-size: 12.5px;
+  font-weight: 600;
+  text-align: right;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* ---------- download formats ---------- */
+
+.melo-format-list {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  margin: 12px 0;
+  border-radius: var(--m-radius-sm);
+  overflow: hidden;
+  border: 1px solid var(--m-line-soft);
+}
+
+.melo-format-option {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 10px 12px;
+  text-align: left;
+  background: rgba(255, 255, 255, 0.03);
+  transition: background-color 160ms var(--m-ease);
+}
+
+.melo-format-option:hover:not(:disabled) {
+  background: rgba(255, 255, 255, 0.06);
+}
+
+.melo-format-option:disabled {
+  cursor: not-allowed;
+  opacity: 0.55;
+}
+
+.melo-format-dot {
+  flex: none;
+  width: 14px;
+  height: 14px;
+  margin-top: 2px;
+  border-radius: 999px;
+  border: 1px solid var(--m-line-soft);
+  transition: border-color 160ms var(--m-ease), box-shadow 160ms var(--m-ease);
+}
+
+.melo-format-option[data-selected="on"] .melo-format-dot {
+  border-color: rgb(var(--m-accent));
+  box-shadow: inset 0 0 0 3px rgb(var(--m-accent));
+}
+
+.melo-format-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.melo-format-copy strong {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--m-text);
+}
+
+.melo-format-copy span {
+  font-size: 11.5px;
+  line-height: 1.4;
+  color: var(--m-muted);
+}
+
+.melo-format-unavailable {
+  font-style: normal;
+  font-size: 9.5px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--m-faint);
+  border: 1px solid var(--m-line-soft);
+  border-radius: 999px;
+  padding: 1px 6px;
+}
+
+.melo-bio {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.melo-bio-art {
+  width: 62px;
+  height: 62px;
+  border-radius: 999px;
+  overflow: hidden;
+  display: grid;
+  place-items: center;
+  background: var(--m-surface-soft);
+  color: var(--m-faint);
+  flex: none;
+}
+
+.melo-bio-art img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.melo-bio strong {
+  display: block;
+  font-size: 15px;
+  font-weight: 700;
+}
+
+.melo-bio span {
+  display: block;
+  margin-top: 3px;
+  font-size: 12px;
+  color: var(--m-muted);
+}
+
+.melo-bio-text {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.6;
+  color: var(--m-muted);
+  white-space: pre-line;
+}
+
+.melo-unsupported {
+  display: flex;
+  gap: 10px;
+  padding: 11px 13px;
+  border-radius: var(--m-radius-sm);
+  border: 1px dashed var(--m-line);
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--m-muted);
+}
+
+/* ---------- radio options + shortcuts ---------- */
+
+.melo-option-list {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.melo-option {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 11px 12px;
+  border-radius: var(--m-radius-sm);
+  border: 1px solid transparent;
+  text-align: left;
+  transition: background 160ms var(--m-ease), border-color 160ms var(--m-ease);
+}
+
+.melo-option:hover {
+  background: var(--m-surface-soft);
+}
+
+.melo-option.on {
+  background: rgba(var(--m-accent) / 0.1);
+  border-color: rgba(var(--m-accent) / 0.35);
+}
+
+.melo-option-mark {
+  width: 16px;
+  height: 16px;
+  flex: none;
+  margin-top: 2px;
+  border-radius: 999px;
+  border: 1.5px solid var(--m-line);
+  transition: border-color 160ms var(--m-ease), box-shadow 160ms var(--m-ease);
+}
+
+.melo-option.on .melo-option-mark {
+  border-color: var(--m-primary);
+  box-shadow: inset 0 0 0 4px var(--m-primary);
+}
+
+.melo-option-text strong {
+  display: block;
+  font-size: 13.5px;
+  font-weight: 600;
+}
+
+.melo-option-text span {
+  display: block;
+  margin-top: 3px;
+  font-size: 12px;
+  line-height: 1.45;
+  color: var(--m-muted);
+}
+
+.melo-shortcuts {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.melo-shortcuts li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 7px 8px;
+  border-radius: var(--m-radius-sm);
+  font-size: 12.5px;
+  color: var(--m-muted);
+}
+
+.melo-shortcuts li:hover {
+  background: var(--m-surface-soft);
+}
+
+.melo-keys {
+  display: inline-flex;
+  gap: 4px;
+  flex: none;
+}
+
+.melo-keys kbd {
+  min-width: 24px;
+  padding: 3px 7px;
+  border-radius: 6px;
+  border: 1px solid var(--m-line);
+  background: rgba(255, 255, 255, 0.06);
+  font-family: ui-monospace, "JetBrains Mono", monospace;
+  font-size: 11px;
+  text-align: center;
+  color: var(--m-text);
+}
+
+/* ---------- context menu ---------- */
+
+.melo-menu-layer {
+  position: fixed;
+  inset: 0;
+  z-index: 90;
+}
+
+.melo-menu {
+  position: fixed;
+  min-width: 232px;
+  max-width: 300px;
+  padding: 6px;
+  border-radius: var(--m-radius-md);
+  background: #17191e;
+  border: 1px solid var(--m-line);
+  box-shadow: 0 26px 60px rgba(0, 0, 0, 0.6);
+  transform-origin: top left;
+  animation: melo-menu-in 150ms cubic-bezier(0.23, 1, 0.32, 1);
+}
+
+.melo-menu-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 9px 10px;
+  border-radius: 8px;
+  font-size: 13px;
+  text-align: left;
+  color: var(--m-text);
+  transition: background 130ms var(--m-ease);
+}
+
+.melo-menu-item:hover:not(:disabled),
+.melo-menu-item:focus-visible {
+  background: var(--m-surface-soft);
+  outline: none;
+}
+
+.melo-menu-item:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.melo-menu-item.danger {
+  color: #ff9188;
+}
+
+.melo-menu-item svg {
+  flex: none;
+  color: currentColor;
+  opacity: 0.85;
+}
+
+.melo-menu-label {
+  flex: 1;
+}
+
+.melo-menu-hint {
+  font-size: 11px;
+  color: var(--m-faint);
+}
+
+.melo-menu-dot {
+  width: 15px;
+  height: 15px;
+  flex: none;
+}
+
+/* ---------- toasts ---------- */
+
+.melo-toasts {
+  position: fixed;
+  left: 50%;
+  bottom: calc(var(--m-playbar) + 32px);
+  transform: translateX(-50%);
+  z-index: 95;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  align-items: stretch;
+  pointer-events: none;
+}
+
+.melo-toast {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 260px;
+  max-width: 420px;
+  padding: 9px 9px 9px 16px;
+  border-radius: 999px;
+  background: #1b1e23;
+  border: 1px solid var(--m-line);
+  box-shadow: 0 18px 44px rgba(0, 0, 0, 0.5);
+  font-size: 12.5px;
+  pointer-events: auto;
+  animation: melo-toast-in 200ms cubic-bezier(0.23, 1, 0.32, 1);
+}
+
+.melo-toast span {
+  flex: 1;
+}
+
+.melo-toast.success {
+  border-color: rgba(var(--m-accent) / 0.4);
+}
+
+.melo-toast.error {
+  border-color: rgba(255, 100, 92, 0.45);
+}
+
+@keyframes melo-scrim-in {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes melo-modal-in {
+  from {
+    opacity: 0;
+    transform: translateY(10px) scale(0.97);
+  }
+}
+
+@keyframes melo-menu-in {
+  from {
+    opacity: 0;
+    transform: scale(0.96);
+  }
+}
+
+@keyframes melo-toast-in {
+  from {
+    opacity: 0;
+    transform: translateY(10px) scale(0.97);
+  }
+}
+
+@media (max-width: 760px) {
+  .melo-detail-head {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 16px;
+  }
+
+  .melo-detail-art {
+    width: 136px;
+    height: 136px;
+  }
+
+  .melo-row-album {
+    display: none;
+  }
+
+  .melo-row.detail,
+  .melo-row {
+    grid-template-columns: 26px 42px minmax(0, 1fr) 44px auto;
+  }
+}
+
+/* ---------- motion / accessibility ---------- */
+
+@media (prefers-reduced-motion: reduce) {
+  .melo-app *,
+  .melo-app *::before,
+  .melo-app *::after {
+    transition-duration: 1ms !important;
+    animation-duration: 1ms !important;
+  }
+}
+
+@media (max-width: 1120px) {
+  .melo-workspace {
+    grid-template-columns: var(--m-rail) minmax(0, 1fr);
+  }
+  .melo-panel {
+    display: none;
+  }
+}
+
+@media (max-width: 760px) {
+  /* Keep the short code (YT / YTM / SC) and drop only the long provider
+     name: hiding every span left three blank pills with no way to tell them
+     apart. */
+  .melo-platform button span:last-child {
+    display: none;
+  }
+  .melo-platform button {
+    padding: 0 10px;
+  }
+}
+
+/* The three-track playbar needs ~860px. Below that, give it two rows rather
+   than hiding the transport: the track identity stays beside the volume and
+   the scrub spans the full width underneath. */
+@media (max-width: 900px) {
+  .melo-app {
+    /* Only the toast offset still reads this; the row itself is auto now. */
+    --m-playbar: 165px;
+  }
+
+  .melo-playbar {
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas:
+      "left right"
+      "center center";
+    gap: 6px 14px;
+    padding: 10px 16px;
+  }
+
+  .melo-playbar-left {
+    grid-area: left;
+  }
+
+  .melo-playbar-right {
+    grid-area: right;
+  }
+
+  .melo-playbar-center {
+    grid-area: center;
+  }
+}
+
+/* Narrower still: the rail tightens, the page gutters shrink, and volume gives
+   its 132px back to the track identity. Mute stays one tap away next to it. */
+@media (max-width: 640px) {
+  .melo-app {
+    --m-rail: 64px;
+  }
+
+  .melo-topnav {
+    gap: 10px;
+    padding: 6px 12px 10px;
+  }
+
+  .melo-workspace {
+    gap: 10px;
+    padding: 0 10px 10px;
+  }
+
+  .melo-playbar {
+    gap: 6px 10px;
+    margin: 0 10px 10px;
+    padding: 10px 12px;
+  }
+
+  /* Give the volume slider's width back to the track identity, but keep the
+     mute button: hiding the whole group took mute off the bar entirely. */
+  .melo-volume {
+    width: auto;
+  }
+
+  .melo-volume .melo-range {
+    display: none;
+  }
+
+  /* Row numbers are the first thing to go: the track identity, its duration
+     and the three row actions all still fit at 360. */
+  .melo-row-index {
+    display: none;
+  }
+
+  .melo-row,
+  .melo-row.detail {
+    grid-template-columns: 42px minmax(0, 1fr) 44px auto;
+  }
+
+  .melo-row-controls .melo-icon-btn {
+    width: 30px;
+    height: 30px;
+  }
+
+  .melo-list {
+    padding: 0;
+  }
+}
+
+/* Phone width (420 and under): the rail and gutters give back enough that the
+   whole shell still fits without a sideways scroll. Melo's compact window is
+   narrower than its desktop minimum too, so this is a real width, not a
+   degraded one. */
+@media (max-width: 439px) {
+  .melo-app {
+    --m-rail: 54px;
+    overflow-x: hidden;
+  }
+
+  .melo-app > * {
+    min-width: 0;
+  }
+
+  .melo-topnav {
+    gap: 8px;
+    padding: 6px 8px 8px;
+  }
+
+  .melo-search {
+    gap: 8px;
+    padding-left: 12px;
+  }
+
+  .melo-platform {
+    gap: 4px;
+  }
+
+  .melo-platform button {
+    padding: 0 8px;
+  }
+
+  .melo-workspace {
+    gap: 8px;
+    padding: 0 8px 8px;
+  }
+
+  .melo-playbar {
+    gap: 6px 8px;
+    margin: 0 8px 8px;
+    padding: 8px 10px;
+  }
+
+  .melo-playbar-left {
+    gap: 8px;
+  }
+
+  .melo-playbar-art {
+    width: 34px;
+    height: 34px;
+    border-radius: 10px;
+  }
+
+  .melo-view-head,
+  .melo-section-head {
+    padding-left: 4px;
+  }
+
+  .melo-detail-copy h2 {
+    font-size: 24px;
+    letter-spacing: -0.02em;
+  }
+
+  .melo-filter {
+    margin-left: 4px;
+    margin-right: 4px;
+  }
+}
+
+
+/* ---------- audio sheet ---------- */
+
+/* Melo's Audio card is a settings card, not a dialog: wider than the app's
+   other modals because the tab rail sits beside the pane, not above it. */
+.melo-modal.wide {
+  max-width: 620px;
+}
+
+.melo-modal.wide .melo-modal-body {
+  padding: 0 14px 14px;
+}
+
+.melo-audio {
+  display: flex;
+  gap: 8px;
+  min-height: 0;
+}
+
+.melo-audio-tabs {
+  flex: none;
+  width: 160px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 2px 0 4px;
+}
+
+.melo-audio-tab {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  height: 38px;
+  padding: 0 12px;
+  border-radius: 999px;
+  font-size: 12.5px;
+  font-weight: 600;
+  text-align: left;
+  color: var(--m-muted);
+  transition:
+    background 160ms var(--m-ease),
+    color 160ms var(--m-ease);
+}
+
+.melo-audio-tab:hover {
+  background: rgba(255, 255, 255, 0.04);
+  color: var(--m-text);
+}
+
+.melo-audio-tab.on {
+  background: rgba(var(--m-accent) / 0.14);
+  color: var(--m-primary);
+}
+
+.melo-audio-body {
+  flex: 1;
+  min-width: 0;
+  max-height: min(54vh, 460px);
+  overflow-y: auto;
+  padding: 6px 6px 4px 14px;
+  border-left: 1px solid var(--m-line-soft);
+}
+
+.melo-audio-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.melo-audio-setting {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+}
+
+.melo-audio-setting.disabled {
+  opacity: 0.5;
+}
+
+.melo-audio-top {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.melo-audio-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+
+.melo-audio-name {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.melo-audio-value {
+  flex: none;
+  font-size: 12px;
+  color: var(--m-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.melo-audio-hint {
+  font-size: 11.5px;
+  line-height: 1.45;
+  color: var(--m-faint);
+}
+
+.melo-audio-note {
+  margin: 0;
+  font-size: 11.5px;
+  line-height: 1.5;
+  color: var(--m-faint);
+}
+
+.melo-audio-modified {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin: 2px 0 0;
+  font-size: 11px;
+  color: var(--m-faint);
+}
+
+.melo-audio-modified span {
+  width: 6px;
+  height: 6px;
+  border-radius: 999px;
+  background: var(--m-primary);
+}
+
+.melo-audio-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+/* Inline actions inside the sheet: Melo's outline pills, given a touch more
+   surface than the shell's because here they sit on a card with no other
+   affordance around them. */
+.melo-audio .melo-pill {
+  height: 32px;
+  padding: 0 14px;
+  background: rgba(255, 255, 255, 0.05);
+  border-color: rgba(255, 255, 255, 0.13);
+  font-size: 12px;
+}
+
+.melo-audio .melo-pill:hover {
+  background: rgba(255, 255, 255, 0.09);
+}
+
+.melo-audio .melo-pill.on {
+  background: rgba(var(--m-accent) / 0.16);
+  border-color: rgba(var(--m-accent) / 0.4);
+  color: var(--m-primary);
+}
+
+.melo-badge {
+  padding: 2px 5px;
+  border-radius: 5px;
+  background: rgba(var(--m-accent) / 0.16);
+  color: var(--m-primary);
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 0.09em;
+}
+
+.melo-select {
+  width: 100%;
+  height: 34px;
+  padding: 0 10px;
+  border-radius: var(--m-radius-sm);
+  border: 1px solid var(--m-line);
+  background: rgba(255, 255, 255, 0.04);
+  color: var(--m-text);
+  font-size: 12.5px;
+}
+
+.melo-select:disabled {
+  opacity: 0.55;
+}
+
+/* A range with a thumb that is always visible: these sliders live in a sheet,
+   not under the playbar, so there is no hover state to reveal it. */
+.melo-audio-range {
+  appearance: none;
+  width: 100%;
+  height: 4px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.14);
+  cursor: pointer;
+}
+
+.melo-audio-range::-webkit-slider-thumb {
+  appearance: none;
+  width: 13px;
+  height: 13px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--m-primary);
+  box-shadow: 0 0 0 4px rgba(var(--m-accent) / 0.16);
+}
+
+.melo-audio-range::-moz-range-thumb {
+  width: 13px;
+  height: 13px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--m-primary);
+}
+
+.melo-audio-range:disabled {
+  cursor: not-allowed;
+}
+
+.melo-eq-block {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding-top: 12px;
+  border-top: 1px solid var(--m-line-soft);
+}
+
+.melo-eq-faders {
+  display: flex;
+  gap: 8px;
+}
+
+.melo-eq-scale {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  padding: 14px 0 17px;
+  font-size: 9.5px;
+  color: var(--m-faint);
+  font-variant-numeric: tabular-nums;
+}
+
+.melo-eq-bands {
+  flex: 1;
+  display: grid;
+  grid-template-columns: repeat(10, minmax(0, 1fr));
+  gap: 2px;
+}
+
+.melo-eq-band {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  cursor: pointer;
+}
+
+.melo-eq-gain {
+  height: 12px;
+  font-size: 9px;
+  color: var(--m-faint);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.melo-eq-fader {
+  appearance: none;
+  /* Vertical faders: the modern way, and the only way that keeps the native
+     thumb geometry. The min/max ends read -12 at the bottom, +12 at the top. */
+  writing-mode: vertical-lr;
+  direction: rtl;
+  width: 4px;
+  height: 112px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.14);
+  cursor: pointer;
+}
+
+.melo-eq-fader::-webkit-slider-thumb {
+  appearance: none;
+  width: 14px;
+  height: 14px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--m-primary);
+  box-shadow: 0 0 0 3px rgba(var(--m-accent) / 0.16);
+}
+
+.melo-eq-fader::-moz-range-thumb {
+  width: 14px;
+  height: 14px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--m-primary);
+}
+
+.melo-eq-label {
+  font-size: 9.5px;
+  color: var(--m-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+@media (max-width: 640px) {
+  .melo-audio {
+    flex-direction: column;
+    gap: 4px;
+  }
+
+  .melo-audio-tabs {
+    width: auto;
+    flex-direction: row;
+    overflow-x: auto;
+    padding-bottom: 6px;
+  }
+
+  /* Melo drops the labels on a phone and splits the row evenly: five 44px
+     targets beat a horizontally scrolling rail. */
+  .melo-audio-tabs {
+    overflow: visible;
+  }
+
+  .melo-audio-tab {
+    flex: 1;
+    justify-content: center;
+    padding: 0 8px;
+  }
+
+  .melo-audio-tab span {
+    display: none;
+  }
+
+  .melo-audio-body {
+    max-height: min(48vh, 380px);
+    padding: 10px 2px 2px;
+    border-left: 0;
+    border-top: 1px solid var(--m-line-soft);
+  }
+}
+
+/* ---------- settings sheet ---------- */
+
+/* The wallpaper layer paints above the app's own background but below every
+   child, which is why the app needs a stacking context of its own: a negative
+   z-index child would otherwise fall behind the background and vanish. */
+.melo-app {
+  isolation: isolate;
+}
+
+.melo-app[data-wallpaper="on"]::before {
+  content: "";
+  position: fixed;
+  inset: -3%;
+  z-index: -1;
+  pointer-events: none;
+  background-image: var(--melo-wallpaper);
+  background-size: cover;
+  background-position: center;
+  opacity: var(--melo-wallpaper-opacity, 1);
+  filter: blur(var(--melo-wallpaper-blur, 0px));
+}
+
+.melo-settings-modal {
+  max-width: min(1060px, 94vw);
+  height: min(780px, 90vh);
+  max-height: 90vh;
+}
+
+.melo-settings-modal .melo-modal-body {
+  flex: 1;
+  min-height: 0;
+  padding: 0;
+  gap: 0;
+  overflow: hidden;
+}
+
+.melo-set-layout {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+  width: 100%;
+}
+
+.melo-set-nav {
+  flex: 0 0 210px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 8px;
+  margin: 0 0 14px 14px;
+  border-radius: var(--m-radius-lg);
+  background: var(--m-surface-soft);
+  border: 1px solid var(--m-line-soft);
+  overflow-y: auto;
+  scrollbar-width: none;
+}
+
+.melo-set-nav::-webkit-scrollbar {
+  display: none;
+}
+
+.melo-set-nav-btn {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  flex: none;
+  height: 42px;
+  padding: 0 13px;
+  border-radius: 999px;
+  color: var(--m-muted);
+  font-size: 13px;
+  font-weight: 500;
+  text-align: left;
+  transition:
+    background 160ms var(--m-ease),
+    color 160ms var(--m-ease);
+}
+
+.melo-set-nav-btn svg {
+  flex: none;
+  opacity: 0.9;
+}
+
+.melo-set-nav-btn:hover:not(.active) {
+  background: rgba(255, 255, 255, 0.06);
+  color: var(--m-text);
+}
+
+.melo-set-nav-btn.active {
+  background: var(--m-primary);
+  color: var(--m-primary-ink);
+  font-weight: 650;
+}
+
+.melo-set-nav-btn:active {
+  transform: scale(0.985);
+}
+
+.melo-set-pane {
+  flex: 1;
+  min-width: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 0 18px 20px 12px;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(255, 255, 255, 0.16) transparent;
+}
+
+.melo-set-pane-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 6px 8px 12px;
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  background: linear-gradient(#17171a 76%, rgba(23, 23, 26, 0));
+}
+
+.melo-set-pane-head h3 {
+  margin: 0;
+  font-size: 11px;
+  font-weight: 650;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+  color: var(--m-muted);
+}
+
+.melo-set-pane-head span {
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+  color: var(--m-faint);
+}
+
+.melo-set-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  animation: melo-set-in 180ms var(--m-ease);
+}
+
+@keyframes melo-set-in {
+  from {
+    opacity: 0;
+    transform: translateY(5px);
+  }
+}
+
+.melo-set-group {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.melo-set-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 18px;
+  padding: 14px 16px;
+  border-radius: var(--m-radius-sm);
+  background: var(--m-surface-soft);
+  border: 1px solid var(--m-line-soft);
+}
+
+.melo-set-row.stack {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 10px;
+}
+
+.melo-set-row.is-disabled .melo-set-text strong {
+  color: var(--m-muted);
+}
+
+.melo-set-row.is-disabled .melo-set-note {
+  color: rgba(243, 241, 236, 0.55);
+}
+
+.melo-set-row.is-disabled .melo-set-control {
+  opacity: 0.7;
+}
+
+.melo-set-text {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.melo-set-text strong {
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.3;
+}
+
+.melo-set-text > span {
+  font-size: 11.5px;
+  line-height: 1.4;
+  color: var(--m-muted);
+}
+
+/* Honest absence, said in the row itself rather than in a tooltip. */
+.melo-set-note {
+  font-size: 11px;
+  font-style: normal;
+  line-height: 1.4;
+  color: rgba(243, 241, 236, 0.55);
+}
+
+.melo-set-control {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: none;
+  max-width: 58%;
+}
+
+.melo-set-range-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 14px;
+}
+
+.melo-set-value {
+  flex: none;
+  font-size: 12px;
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+  color: var(--m-primary);
+  padding-top: 1px;
+}
+
+.melo-set-select {
+  width: 176px;
+  max-width: 100%;
+}
+
+.melo-set-select:disabled,
+.melo-seg button:disabled,
+.melo-switch:disabled {
+  cursor: not-allowed;
+}
+
+.melo-set-select option {
+  background: #1b1b1e;
+  color: var(--m-text);
+}
+
+.melo-set-swatches {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.melo-set-swatch {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 30px;
+  padding: 0 10px;
+  border-radius: 999px;
+  border: 1px solid var(--m-line);
+  color: var(--m-muted);
+  font-size: 11.5px;
+  font-weight: 600;
+  transition:
+    border-color 160ms var(--m-ease),
+    color 160ms var(--m-ease),
+    background 160ms var(--m-ease);
+}
+
+.melo-set-swatch .dot {
+  width: 13px;
+  height: 13px;
+  border-radius: 999px;
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.24);
+}
+
+.melo-set-swatch:hover {
+  border-color: rgba(255, 255, 255, 0.24);
+  color: var(--m-text);
+}
+
+.melo-set-swatch.on {
+  border-color: rgba(var(--m-accent) / 0.6);
+  background: rgba(var(--m-accent) / 0.12);
+  color: var(--m-text);
+}
+
+.melo-set-swatch:active {
+  transform: scale(0.97);
+}
+
+.melo-set-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.melo-set-file {
+  display: none;
+}
+
+.melo-set-app {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+
+.melo-set-app-icon,
+.melo-set-hero-mark {
+  display: grid;
+  place-items: center;
+  flex: none;
+  border-radius: 999px;
+  background: rgba(var(--m-accent) / 0.14);
+}
+
+.melo-set-app-icon {
+  width: 34px;
+  height: 34px;
+}
+
+.melo-set-app-icon .dot,
+.melo-set-hero-mark .dot,
+.melo-titlebar-logo .dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 999px;
+  background: var(--m-primary);
+}
+
+.melo-set-hero {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 18px 18px 16px;
+  border-radius: var(--m-radius-lg);
+  border: 1px solid var(--m-line-soft);
+  background:
+    radial-gradient(120% 160% at 12% 0%, rgba(var(--m-accent) / 0.18), transparent 62%),
+    var(--m-surface-soft);
+}
+
+.melo-set-hero-mark {
+  width: 52px;
+  height: 52px;
+}
+
+.melo-set-hero-mark .dot {
+  width: 14px;
+  height: 14px;
+}
+
+.melo-set-hero-word {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.melo-set-hero-word strong {
+  font-size: 19px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
+
+.melo-set-hero-word span {
+  font-size: 11.5px;
+  color: var(--m-muted);
+}
+
+.melo-set-intro {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  padding: 16px 18px;
+  border-radius: var(--m-radius-lg);
+  border: 1px solid var(--m-line-soft);
+  background: var(--m-surface-soft);
+  font-size: 12px;
+  line-height: 1.55;
+  color: var(--m-muted);
+}
+
+.melo-set-intro p {
+  margin: 0;
+}
+
+.melo-set-intro code {
+  font-family: var(--m-mono, ui-monospace, SFMono-Regular, Menlo, monospace);
+  font-size: 11px;
+  padding: 1px 4px;
+  border-radius: 4px;
+  background: rgba(255, 255, 255, 0.06);
+  color: var(--m-text);
+}
+
+.melo-set-toolbar {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 4px 2px;
+}
+
+.melo-set-empty {
+  padding: 26px 18px;
+  border-radius: var(--m-radius-lg);
+  border: 1px dashed var(--m-line);
+  color: rgba(243, 241, 236, 0.55);
+  font-size: 12px;
+  text-align: center;
+}
+
+@media (max-width: 760px) {
+  .melo-settings-modal {
+    min-width: 0;
+    max-width: 100%;
+    height: min(760px, 92vh);
+    max-height: 92vh;
+  }
+
+  .melo-set-layout {
+    flex-direction: column;
+    min-width: 0;
+  }
+
+  .melo-set-nav {
+    flex: none;
+    min-width: 0;
+    flex-direction: row;
+    gap: 4px;
+    width: auto;
+    margin: 0 12px;
+    padding: 6px;
+    overflow-x: auto;
+    overflow-y: hidden;
+  }
+
+  .melo-set-nav-btn {
+    height: 38px;
+    padding: 0 10px;
+  }
+
+  .melo-set-nav-btn span {
+    display: none;
+  }
+
+  .melo-set-nav-btn.active span {
+    display: inline;
+  }
+
+  .melo-set-pane {
+    padding: 0 12px 18px;
+  }
+
+  .melo-set-pane-head {
+    padding: 8px 6px 10px;
+  }
+
+  .melo-set-pane-head span {
+    display: none;
+  }
+
+  .melo-set-row {
+    align-items: flex-start;
+    flex-direction: column;
+    gap: 10px;
+  }
+
+  .melo-set-control {
+    max-width: 100%;
+    width: 100%;
+  }
+
+  .melo-set-select {
+    width: 100%;
+  }
+
+  .melo-set-actions {
+    width: 100%;
+    justify-content: flex-end;
+  }
+
+  .melo-seg {
+    max-width: 100%;
+    overflow-x: auto;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .melo-set-stack {
+    animation: none;
+  }
+}
+
+/* ---------- mini player ----------
+ *
+ * Melo's compact window: a 380×160 surface with a 28px titlebar and the
+ * playbar occupying the rest. The reference resizes the real BrowserWindow;
+ * here the same window is a floating card over the shell, with the same
+ * internal measurements (24vmin artwork, 32/40 transport, 18px scrubber,
+ * 13/11px meta) evaluated at that 380×160 size.
+ */
+
+.melo-app[data-mini="on"] .melo-playbar {
+  display: none;
+}
+
+/* The compact window is viewport-fixed chrome. It must fit the window even
+   when the shell below 440px keeps its own minimum and scrolls. */
+.melo-app > .melo-mini {
+  min-width: 0;
+}
+
+.melo-mini {
+  position: fixed;
+  right: 18px;
+  bottom: 18px;
+  z-index: 60;
+  width: min(380px, calc(100vw - 24px));
+  height: 160px;
+  display: flex;
+  flex-direction: column;
+  border-radius: var(--m-radius-md);
+  background: var(--m-surface-strong);
+  border: 1px solid var(--m-line-soft);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.06),
+    0 26px 60px rgba(0, 0, 0, 0.55);
+  backdrop-filter: blur(30px) saturate(160%);
+  overflow: hidden;
+  animation: melo-mini-in 200ms var(--m-ease);
+  /* Anywhere without its own control opens the maximized player. */
+  cursor: pointer;
+}
+
+.melo-mini[data-lyrics="on"] {
+  height: min(360px, calc(100vh - 36px));
+}
+
+@keyframes melo-mini-in {
+  from {
+    opacity: 0;
+    transform: translateY(10px) scale(0.985);
+  }
+}
+
+.melo-mini-titlebar {
+  height: 28px;
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 4px 0 10px;
+  border-bottom: 1px solid var(--m-line-soft);
+  user-select: none;
+}
+
+.melo-mini-titlebar .melo-titlebar-logo {
+  gap: 7px;
+  font-size: 12px;
+}
+
+.melo-mini-titlebar .melo-titlebar-logo span.dot {
+  width: 12px;
+  height: 12px;
+  border-radius: 4px;
+  box-shadow: 0 0 12px rgba(var(--m-accent) / 0.45);
+}
+
+.melo-mini-titlebar .melo-titlebar-actions {
+  gap: 1px;
+}
+
+.melo-mini-titlebar .melo-window-btn {
+  width: 24px;
+  height: 24px;
+  border-radius: 7px;
+}
+
+.melo-mini-titlebar .melo-window-btn.active {
+  color: var(--m-primary);
+  background: rgba(var(--m-accent) / 0.12);
+}
+
+.melo-mini-titlebar .melo-window-btn:disabled {
+  opacity: 0.34;
+  cursor: not-allowed;
+}
+
+.melo-mini-titlebar .melo-window-btn:disabled:hover {
+  background: none;
+  color: var(--m-muted);
+}
+
+.melo-mini-body {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px 12px 12px;
+  --melo-mini-art: 48px;
+}
+
+.melo-mini[data-lyrics="on"] .melo-mini-body {
+  --melo-mini-art: 86px;
+  gap: 6px;
+  padding: 9px 12px 12px;
+}
+
+.melo-mini-main {
+  flex: none;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 10px;
+}
+
+.melo-mini-art {
+  width: var(--melo-mini-art);
+  height: var(--melo-mini-art);
+  border-radius: 12px;
+  overflow: hidden;
+  background: var(--m-surface-soft);
+  display: grid;
+  place-items: center;
+  color: var(--m-faint);
+  flex: none;
+}
+
+.melo-mini-art img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.melo-mini-meta {
+  min-width: 0;
+}
+
+.melo-mini-meta strong {
+  display: block;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.3;
+  letter-spacing: 0.01em;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.melo-mini-meta span {
+  display: block;
+  margin-top: 2px;
+  font-size: 11.5px;
+  color: rgba(243, 241, 236, 0.7);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.melo-mini-transport {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  justify-self: end;
+}
+
+.melo-mini button,
+.melo-mini input {
+  cursor: pointer;
+}
+
+.melo-mini-control {
+  width: 26px;
+  height: 26px;
+  display: grid;
+  place-items: center;
+  border-radius: 999px;
+  color: var(--m-muted);
+  transition:
+    color 160ms var(--m-ease),
+    background 160ms var(--m-ease),
+    transform 120ms var(--m-ease);
+}
+
+.melo-mini-control:hover:not(:disabled) {
+  color: var(--m-text);
+  background: var(--m-surface-soft);
+}
+
+.melo-mini-control:active:not(:disabled) {
+  transform: scale(0.94);
+}
+
+.melo-mini-control:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.melo-app .melo-mini-play {
+  width: 32px;
+  height: 32px;
+  display: grid;
+  place-items: center;
+  border-radius: 999px;
+  background: var(--m-primary);
+  color: var(--m-primary-ink);
+  transition:
+    transform 120ms var(--m-ease),
+    filter 160ms var(--m-ease);
+}
+
+.melo-mini-play:hover:not(:disabled) {
+  filter: brightness(1.07);
+}
+
+.melo-mini-play:active:not(:disabled) {
+  transform: scale(0.94);
+}
+
+.melo-mini-play:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.melo-mini-bottom {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  /* Reference places the progress strip along the bottom of the card. */
+  margin-top: auto;
+}
+
+.melo-mini-scrub {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+}
+
+.melo-mini-volume {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 96px;
+}
+
+.melo-mini-volume-btn {
+  width: 24px;
+  height: 24px;
+  flex: none;
+  display: grid;
+  place-items: center;
+  border-radius: 999px;
+  color: var(--m-muted);
+  transition:
+    color 160ms var(--m-ease),
+    background 160ms var(--m-ease);
+}
+
+.melo-mini-volume-btn:hover {
+  color: var(--m-text);
+  background: var(--m-surface-soft);
+}
+
+.melo-mini-volume-range {
+  flex: 1;
+  min-width: 0;
+  height: 18px;
+  appearance: none;
+  background: transparent;
+  outline: 0;
+  cursor: pointer;
+}
+
+.melo-mini-volume-range::-webkit-slider-runnable-track {
+  height: 3px;
+  border-radius: 999px;
+  background: linear-gradient(
+    90deg,
+    var(--m-primary) var(--melo-mini-volume, 0%),
+    rgba(255, 255, 255, 0.14) var(--melo-mini-volume, 0%)
+  );
+}
+
+.melo-mini-volume-range::-webkit-slider-thumb {
+  appearance: none;
+  width: 10px;
+  height: 10px;
+  border-radius: 999px;
+  background: var(--m-primary);
+  box-shadow: 0 0 0 3px rgba(var(--m-accent) / 0.18);
+  margin-top: -3.5px;
+  opacity: 0;
+  transition: opacity 160ms var(--m-ease);
+}
+
+.melo-mini-volume-range:hover::-webkit-slider-thumb,
+.melo-mini-volume-range:focus-visible::-webkit-slider-thumb {
+  opacity: 1;
+}
+
+/* The reference scrubber is an 18px-tall, 9px-radius strip with the played
+   portion drawn inside it. The hit area stays 18px; the visible bar is 4px. */
+.melo-mini-range {
+  width: 100%;
+  height: 18px;
+  background: transparent;
+}
+
+.melo-mini-range::-webkit-slider-runnable-track {
+  height: 4px;
+  border-radius: 999px;
+  background: linear-gradient(
+    90deg,
+    var(--m-primary) var(--melo-mini-progress, 0%),
+    rgba(255, 255, 255, 0.14) var(--melo-mini-progress, 0%)
+  );
+}
+
+.melo-mini-range::-webkit-slider-thumb {
+  appearance: none;
+  width: 12px;
+  height: 12px;
+  border-radius: 999px;
+  background: var(--m-primary);
+  box-shadow: 0 0 0 4px rgba(var(--m-accent) / 0.18);
+  margin-top: -4px;
+  opacity: 0;
+  transition: opacity 160ms var(--m-ease);
+}
+
+.melo-mini-range:hover::-webkit-slider-thumb,
+.melo-mini-range:focus-visible::-webkit-slider-thumb {
+  opacity: 1;
+}
+
+.melo-mini-range:disabled {
+  cursor: default;
+}
+
+.melo-mini-lyrics {
+  /* Positioned so each line's offsetTop is measured from the list itself —
+     the auto-centre maths depends on it. */
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  overflow-y: auto;
+  overflow-x: hidden;
+  overscroll-behavior: contain;
+  scroll-behavior: smooth;
+  padding: 6px 0;
+}
+
+.melo-mini-lyric {
+  display: block;
+  width: 100%;
+  flex: none;
+  padding: 3px 0;
+  font-size: 13px;
+  line-height: 1.5;
+  font-weight: 500;
+  text-align: center;
+  color: rgba(243, 241, 236, 0.56);
+  user-select: none;
+  border-radius: 6px;
+  transition:
+    color 200ms var(--m-ease),
+    font-size 200ms var(--m-ease),
+    font-weight 200ms var(--m-ease);
+}
+
+button.melo-mini-lyric {
+  cursor: pointer;
+}
+
+button.melo-mini-lyric:hover {
+  color: var(--m-text);
+}
+
+.melo-mini-lyric.active {
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--m-primary);
+}
+
+.melo-mini-lyric-gap {
+  width: 100%;
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  padding: 5px 0;
+  opacity: 0.4;
+}
+
+.melo-mini-lyric-gap i {
+  width: 3px;
+  height: 3px;
+  border-radius: 999px;
+  background: currentColor;
+}
+
+.melo-mini-lyrics-empty {
+  margin: auto;
+  color: var(--m-muted);
+  font-size: 13px;
+  font-weight: 500;
+  text-align: center;
+}
+
+.melo-mini-lyrics-note {
+  flex: none;
+  margin: 0 0 4px;
+  color: var(--m-muted);
+  font-size: 11px;
+  font-weight: 500;
+  letter-spacing: 0.04em;
+  text-align: center;
+}
+
+@media (max-width: 460px) {
+  .melo-mini {
+    right: 10px;
+    bottom: 10px;
+    width: calc(100vw - 20px);
+  }
+
+  .melo-mini-body {
+    --melo-mini-art: 44px;
+    gap: 6px;
+  }
+
+  .melo-mini[data-lyrics="on"] .melo-mini-body {
+    --melo-mini-art: 64px;
+  }
+
+  .melo-mini-main {
+    gap: 8px;
+  }
+}
+
+
+/* ---------- lyric actions, editor and tap-to-sync ---------- */
+
+.melo-lyric-actions {
+  display: flex;
+  gap: 6px;
+  padding: 0 14px 10px;
+}
+
+.melo-lyric-action {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 30px;
+  padding: 0 12px;
+  border-radius: 999px;
+  border: 1px solid var(--m-line-soft);
+  color: var(--m-muted);
+  font-size: 11.5px;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+  transition: background-color 160ms var(--m-ease), color 160ms var(--m-ease),
+    transform 120ms var(--m-ease);
+}
+
+.melo-lyric-action:hover:not(:disabled) {
+  background: var(--m-surface-soft);
+  color: var(--m-text);
+}
+
+.melo-lyric-action:active:not(:disabled) {
+  transform: scale(0.96);
+}
+
+.melo-lyric-action:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.melo-lyric-editor-text {
+  min-height: 320px;
+  font-family: "Space Grotesk", ui-monospace, monospace;
+  font-size: 12.5px;
+  line-height: 1.7;
+}
+
+.melo-lyric-editor-count {
+  margin: 8px 2px 0;
+  font-size: 11.5px;
+  color: var(--m-faint);
+}
+
+/* Tap-to-sync is the reference's sync-mode-overlay: a full scrim with one
+   enormous "next line", because the listener is looking at the song while
+   tapping, not at a form. */
+.melo-sync-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 96;
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto minmax(0, 1fr) auto;
+  gap: 12px;
+  padding: 20px clamp(16px, 4vw, 48px) 24px;
+  background: rgba(8, 8, 10, 0.92);
+  backdrop-filter: blur(24px) saturate(140%);
+  animation: melo-sync-in 180ms var(--m-ease);
+}
+
+@keyframes melo-sync-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+.melo-sync-head {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.melo-sync-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--m-muted);
+}
+
+.melo-sync-clock {
+  margin-left: auto;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+  color: var(--m-muted);
+}
+
+.melo-sync-stage {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 10px;
+  min-height: 0;
+  text-align: center;
+}
+
+.melo-sync-next {
+  margin: 0;
+  font-size: clamp(22px, 3vw, 44px);
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  line-height: 1.2;
+}
+
+.melo-sync-after {
+  margin: 0;
+  font-size: clamp(14px, 1.5vw, 22px);
+  color: var(--m-faint);
+  line-height: 1.3;
+}
+
+.melo-sync-empty {
+  margin: 0;
+  color: var(--m-muted);
+  font-size: 14px;
+}
+
+.melo-sync-controls {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+}
+
+.melo-sync-tap {
+  min-width: 220px;
+  height: 46px;
+  font-size: 14px;
+}
+
+.melo-sync-list {
+  min-height: 0;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 8px 4px;
+  scrollbar-width: thin;
+}
+
+.melo-sync-row {
+  display: flex;
+  gap: 12px;
+  padding: 6px 10px;
+  border-radius: 10px;
+  font-size: 13px;
+  color: var(--m-faint);
+}
+
+.melo-sync-row.done {
+  color: var(--m-muted);
+}
+
+.melo-sync-row.current {
+  background: rgba(var(--m-accent) / 0.1);
+  color: var(--m-text);
+}
+
+.melo-sync-row-time {
+  min-width: 64px;
+  font-variant-numeric: tabular-nums;
+  color: var(--m-faint);
+}
+
+.melo-sync-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: 11.5px;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--m-faint);
+}
+
+/* ---------- rail drawer: playlists ---------- */
+
+.melo-drawer-playlists {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  gap: 2px;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 2px 2px 12px;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(255, 255, 255, 0.16) transparent;
+}
+
+.melo-drawer-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 9px 10px;
+  border-radius: 10px;
+  color: var(--m-muted);
+  font-size: 13px;
+  font-weight: 500;
+  text-align: left;
+  transition: background-color 160ms var(--m-ease), color 160ms var(--m-ease);
+}
+
+.melo-drawer-row:hover {
+  background: var(--m-surface-soft);
+  color: var(--m-text);
+}
+
+.melo-drawer-row-name {
+  flex: 1;
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.melo-drawer-row-count {
+  font-size: 11px;
+  color: var(--m-faint);
+  font-variant-numeric: tabular-nums;
+}
+
+.melo-drawer-empty {
+  margin: 10px 12px;
+  font-size: 12.5px;
+  line-height: 1.5;
+  color: var(--m-faint);
+}
+
+/* ---------- cache + update dialogs ---------- */
+
+.melo-cache-meters {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.melo-cache-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 8px 12px;
+  align-items: center;
+}
+
+.melo-cache-label {
+  grid-column: 1 / 2;
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: 12.5px;
+  color: var(--m-muted);
+}
+
+.melo-cache-label span:last-child {
+  color: var(--m-faint);
+  font-variant-numeric: tabular-nums;
+}
+
+.melo-cache-bar {
+  grid-column: 1 / 2;
+  height: 6px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.1);
+  overflow: hidden;
+}
+
+.melo-cache-bar i {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: rgb(var(--m-accent));
+  transition: width 220ms var(--m-ease);
+}
+
+.melo-cache-row .melo-pill {
+  grid-column: 2 / 3;
+  grid-row: 1 / 3;
+}
+
+.melo-update-facts {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0 0 14px;
+}
+
+.melo-update-facts div {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: 12.5px;
+}
+
+.melo-update-facts dt {
+  color: var(--m-faint);
+}
+
+.melo-update-facts dd {
+  margin: 0;
+  color: var(--m-text);
+  font-variant-numeric: tabular-nums;
+}
+
+.melo-update-notes {
+  margin: 0;
+  padding-left: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 12.5px;
+  line-height: 1.5;
+  color: var(--m-muted);
+}
+
+.melo-spin {
+  animation: melo-spin 900ms linear infinite;
+}
+
+@keyframes melo-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.melo-option.is-disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+
+/* ---------- persisted interface preferences ---------- */
+
+.melo-app[data-engine-buttons="compact"] .melo-platform button {
+  padding: 0 10px;
+}
+
+.melo-app[data-engine-buttons="compact"] .melo-platform button span:last-child {
+  display: none;
+}
+
+.melo-app[data-no-hand="on"] button {
+  cursor: default;
+}
+
+.melo-app[data-highlight-buttons="on"] button:hover {
+  box-shadow: inset 0 0 0 1px rgba(var(--m-accent) / 0.45);
+}
+
+.melo-app[data-progress-knob="off"] .melo-range::-webkit-slider-thumb,
+.melo-app[data-progress-knob="off"] .melo-scrub:hover .melo-range::-webkit-slider-thumb,
+.melo-app[data-progress-knob="off"] .melo-volume:hover .melo-range::-webkit-slider-thumb {
+  opacity: 0;
+}
+
+.melo-app[data-progress-knob="off"] .melo-range::-moz-range-thumb {
+  opacity: 0;
+}
+
+.melo-app[data-progress-bg="off"] .melo-range {
+  background: transparent;
+}
+
+/* Searchbar placement. The top bar is a two-item flex row by default (search
+   left, engine group right); the other positions switch it to a grid so the
+   pill lands in a fixed column instead of drifting with content width. */
+.melo-app[data-searchbar="middle"] .melo-topnav,
+.melo-app[data-searchbar="right"] .melo-topnav {
+  display: grid;
+  align-items: center;
+}
+
+.melo-app[data-searchbar="middle"] .melo-topnav {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 560px) minmax(0, 1fr);
+}
+
+.melo-app[data-searchbar="middle"] .melo-search,
+.melo-app[data-searchbar="right"] .melo-search {
+  grid-column: 2;
+}
+
+.melo-app[data-searchbar="middle"] .melo-platform {
+  grid-column: 3;
+  justify-self: end;
+  margin-left: 0;
+}
+
+.melo-app[data-searchbar="right"] .melo-topnav {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 560px);
+}
+
+.melo-app[data-searchbar="right"] .melo-platform {
+  grid-column: 1;
+  justify-self: start;
+  margin-left: 0;
+}
+
+/* The reactive wave sits under the scrub row, inside the playbar. It is a
+   canvas, so opacity comes from the canvas itself (the slider), not CSS. */
+.melo-playbar-wave {
+  width: 100%;
+  height: 30px;
+  margin-top: 2px;
+  pointer-events: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .melo-sync-overlay,
+  .melo-spin {
+    animation: none;
+  }
+}

@@ -1,7 +1,7 @@
 export function dropzoneSurfaceClassNames(
-  interactive: boolean,
-  translucent: boolean,
-  isDragging: boolean,
+  _interactive: boolean,
+  _translucent: boolean,
+  _isDragging: boolean,
 ): string {
   return ""
 }

@@ -1,11 +1,10 @@
-import { useMemo, useState, useEffect } from "react";
-import { Sparkles, Palette, Check, Moon, Cloud, Sun, Monitor, Zap } from "lucide-react";
+import { useMemo, useState } from "react";
+import { Disc3, Palette, Check, Moon, Cloud, Sun, Monitor, Zap } from "lucide-react";
 import { cn } from "@/lib/utils";
 import {
   type PresetId,
   type PresetMeta,
   PRESET_BY_ID,
-  PRESETS,
   presetsByCategory,
   type PresetCategory,
   type PresetTokens,
@@ -35,15 +34,10 @@ export function PresetSelector() {
     }
   }, []);
 
-  // When a preset is already stored, keep the picker in sync after the first
-  // render without re-choosing on every key press.
+  // `storedId` is read once, in this same first render, so seeding the state
+  // from it IS the sync. An effect that assigned it again afterwards ran a
+  // second render to produce the value the first one already had.
   const [activeId, setActiveId] = useState<PresetId | null>(storedId);
-
-  useEffect(() => {
-    if (storedId && activeId !== storedId) {
-      setActiveId(storedId);
-    }
-  }, [storedId]);
 
   const selectedMeta = activeId ? PRESET_BY_ID[activeId] : null;
 
@@ -70,13 +64,13 @@ export function PresetSelector() {
             Pick an atmosphere, then keep the controls you like.
           </p>
         </div>
-        <Sparkles className="size-4 text-[rgb(var(--tint))]" />
+        <Palette className="size-4 text-[rgb(var(--tint))]" />
       </div>
 
       <div className="mb-3 flex flex-wrap gap-1.5">
         {[
           Palette,
-          Sparkles,
+          Disc3,
           Moon,
           Sun,
           Cloud,
@@ -187,7 +181,7 @@ function PresetCard({ meta, selected, onSelect }: PresetCardProps) {
       onClick={onSelect}
       aria-pressed={selected}
       className={cn(
-        "group relative flex flex-col gap-2 rounded-xl border p-3 text-left transition-all",
+        "group relative flex flex-col gap-2 rounded-xl border p-3 text-left transition-ui",
         selected
           ? "border-[rgb(var(--tint))] bg-white/[0.06] text-foreground shadow-[0_0_0_1px_rgba(var(--tint)/0.25)]"
           : "border-white/[0.08] bg-white/[0.03] text-muted-foreground hover:border-white/25 hover:text-foreground",
@@ -209,7 +203,7 @@ function PresetCard({ meta, selected, onSelect }: PresetCardProps) {
       </span>
 
       {selected ? (
-        <span className="pointer-events-none absolute right-2 top-2 flex size-5 items-center justify-center rounded-full bg-[rgb(var(--tint))] text-black">
+        <span className="pointer-events-none absolute right-2 top-2 flex size-5 items-center justify-center rounded-full bg-[rgb(var(--tint-fill))] text-black">
           <Check className="size-3" />
         </span>
       ) : null}

@@ -56,6 +56,7 @@ jobs:
           gradle-version: '8.14.3'
       - uses: android-actions/setup-android@v3
         with:
+          acceptAndroidSdkLicenses: true
           packages: 'platform-tools platforms;android-36 build-tools;36.0.0'
       - run: npm ci
       # Optional signed release build. If the keystore secrets are present we
@@ -91,10 +92,20 @@ jobs:
       # executable bit, so `./gradlew` is "Permission denied" on Linux runners.
       - name: Make the Gradle wrapper executable
         run: chmod +x android/gradlew
-      - name: Build web assets
-        run: npm run build
-      - name: Sync Capacitor
-        run: npx cap sync android
+      # Same backend as Pages. The VITE_CONVEX_URL process env override below
+      # survives .env.local; without it the runner's auth bundle could differ
+      # from the web app. .env.android has to override it just like it overrides a
+      # developer's .env.local locally.
+      - name: Pin the production backend for the packaged app
+        run: echo "VITE_CONVEX_URL=https://graceful-jaguar-949.convex.cloud" >> "$GITHUB_ENV"
+      # `android:sync`, not `bun run build` + `cap sync`: the APK needs the
+      # ANDROID build mode so the backend URL and landed-settings surfaces match
+      # production. A plain `npm run build` on a runner has no
+      # `.env.local` at all, so the packaged app shipped with NO Convex URL —
+      # it launched straight into its "running without the backend" state,
+      # which is why a CI-built APK could not sign anybody in.
+      - name: Build web assets and sync Capacitor
+        run: npm run android:sync
       - name: Build APK
         run: |
           cd android

@@ -1,4 +1,3 @@
-import { installDownloadAdapter } from "@/lib/installDownloadAdapter";
 import {
   useEffect,
   useRef,
@@ -19,8 +18,13 @@ import { PlayerBar } from "@/components/player/PlayerBar";
 import { QueuePanel } from "@/components/player/QueuePanel";
 import { useIntroTrim } from "@/components/player/useIntroTrim";
 import { Sidebar } from "@/components/layout/Sidebar";
-import { MobileMoreMenu } from "@/components/layout/MobileMoreMenu";
-import { Logo } from "@/components/brand/Logo";
+import { TopBar } from "@/components/shell/TopBar";
+import { DesktopMediaKeys } from "@/components/player/DesktopMediaKeys";
+import { DiscordPresence } from "@/components/player/DiscordPresence";
+import { LyricsDownloadSync } from "@/components/player/LyricsDownloadSync";
+import { RightPanel } from "@/components/shell/RightPanel";
+import { useShellStore } from "@/lib/shell";
+
 import { SiteFooter } from "@/components/landing/SiteFooter";
 import { VisitTracker } from "@/components/analytics/VisitTracker";
 import { PwaManager } from "@/components/pwa/PwaManager";
@@ -32,17 +36,7 @@ import { useTrayBridge } from "@/lib/trayBridge";
 import { api } from "@/convex/_generated/api";
 import { cn } from "@/lib/utils";
 import { useMutation, useQuery } from "convex/react";
-import {
-  BookOpen,
-  Briefcase,
-  House,
-  ListMusic,
-  Moon,
-  Search,
-  Settings,
-  UserRound,
-  WifiOff,
-} from "lucide-react";
+import { BookOpen, Briefcase, Moon, WifiOff } from "lucide-react";
 import { usePlayerStore, type RemoteLikeSnapshot } from "@/store/player";
 import { shuffleStateOf, shuffleToastFor } from "@/lib/shuffleState";
 import { track } from "@/lib/analytics";
@@ -54,15 +48,48 @@ import {
 } from "@/lib/wallpaperStorage";
 
 import { usePreferencesSync } from "@/hooks/usePreferencesSync";
+import { isRenderableWallpaper } from "@/lib/wallpaperPreference";
+import {
+  applyWallpaperLuminance,
+  measureWallpaperLuminance,
+} from "@/lib/wallpaperLuminance";
+import { accentTint, lightThemeTint } from "@/lib/accentColors";
+import { LiveWallpaperHost } from "@/components/wallpaper/LiveWallpaperCanvas";
+import { useLiveWallpaper } from "@/lib/liveWallpapers";
 
-const MOBILE_NAV = [
-  { to: "/home", label: "Home", icon: House },
-  { to: "/search", label: "Search", icon: Search },
-  { to: "/playlists", label: "Library", icon: ListMusic },
-  { to: "/profile", label: "Profile", icon: UserRound },
+/**
+ * The accent a route carries. One colour per screen, resolved from the path so
+ * nested routes inherit their section: `/album/x` and `/artist/x` are the
+ * library's album colour, `/playlists/x` is the playlists colour.
+ *
+ * Prefixes are checked longest-first so `/playlists` never falls through to a
+ * shorter match.
+ */
+const AREA_ROUTES: Array<[prefix: string, area: string]> = [
+  ["/discover", "discover"],
+  ["/search", "search"],
+  ["/liked", "liked"],
+  ["/albums", "albums"],
+  ["/album/", "albums"],
+  ["/artist/", "albums"],
+  ["/recent", "recent"],
+  ["/playlists", "playlists"],
+  ["/stats", "stats"],
+  ["/recap", "stats"],
+  ["/social", "social"],
+  ["/profile", "profile"],
+  ["/settings", "settings"],
+  ["/admin", "admin"],
 ];
 
-const DEFAULT_TINT = "203 244 143";
+function areaForPath(pathname: string): string {
+  for (const [prefix, area] of AREA_ROUTES) {
+    if (pathname === prefix || pathname.startsWith(`${prefix}/`)) return area;
+    if (prefix.endsWith("/") && pathname.startsWith(prefix)) return area;
+  }
+  return "home";
+}
+
 const DEFAULT_WALLPAPER_BLUR_AMOUNT = 24;
 const MAX_WALLPAPER_BLUR_AMOUNT = 48;
 const FOCUS_LAYOUT_IDS = ["off", "study", "work", "sleep"] as const;
@@ -111,15 +138,6 @@ function useAnimatedCssTint(
 ) {
   const currentRef = useRef(target);
   const frameRef = useRef<number | null>(null);
-
-  // The download adapter is installed here, at app level, because the track
-  // menu can start a download from any page — including ones where the
-  // Download hub is not mounted. Registering it on the hub's mount was one
-  // navigation too late and every menu-started download failed against a
-  // manager that had no adapter yet.
-  useEffect(() => {
-    installDownloadAdapter();
-  }, []);
 
   // Single-profile sync: hydrate server preferences on sign-in and push local
   // changes back, debounced. Transient state (currentTime, queue, fullscreen) is
@@ -374,10 +392,43 @@ export function AppShell() {
   }, []);
   const accent = usePlayerStore((s) => s.accent);
   const accentTheme = usePlayerStore((s) => s.accentTheme);
+  const themeMode = usePlayerStore((s) => s.themeMode);
   const compactMode = usePlayerStore((s) => s.compactMode);
+  // The lyrics / now-playing column (the reference's third workspace panel).
+  const rightPanelOpen = useShellStore((s) => s.rightPanelOpen);
+  const mobileNavOpen = useShellStore((s) => s.mobileNavOpen);
+  const setMobileNavOpen = useShellStore((s) => s.setMobileNavOpen);
   const ambientGlow = usePlayerStore((s) => s.ambientGlow);
   const wallpaper = usePlayerStore((s) => s.wallpaper);
+  const liveWallpaper = useLiveWallpaper().active;
+  // The wallpaper studio mounts only on the settings page, so the route is the
+  // whole signal: while /settings is open the shell draws a still frame and the
+  // video behind it stops decoding, because the studio animates that effect.
+  const wallpaperStill = location.pathname === "/settings";
   const wallpaperType = usePlayerStore((s) => s.wallpaperType);
+
+  // A bright personal wallpaper gets denser glass (see the bright-wallpaper
+  // block in glass.css) so muted copy stays legible on top of it. Measured once
+  // per wallpaper change, never per frame; a failed read leaves the tiers as
+  // they are.
+  useEffect(() => {
+    if (
+      !wallpaperEnabled ||
+      liveWallpaper ||
+      !wallpaper ||
+      !isRenderableWallpaper(wallpaper)
+    ) {
+      applyWallpaperLuminance(null);
+      return;
+    }
+    let cancelled = false;
+    void measureWallpaperLuminance(wallpaper, wallpaperType).then((luma) => {
+      if (!cancelled) applyWallpaperLuminance(luma);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [wallpaper, wallpaperType, wallpaperEnabled, liveWallpaper]);
   const fullscreen = usePlayerStore((s) => s.fullscreen);
   const isBuffering = usePlayerStore((s) => s.isBuffering);
   const pointerEffects = usePlayerStore((s) => s.pointerEffects);
@@ -394,15 +445,25 @@ export function AppShell() {
   // its own full-screen media layer active. Performance mode parks it outright:
   // a full-screen looping video is a per-frame decode no stylesheet rule can
   // reach, and its first frame stays on screen while it is paused.
+  // A studio preview is the one surface that should move: with it open, the
+  // shell's own wallpaper video pauses on its current frame (it stays visible
+  // behind the non-modal settings page, it just stops decoding twice).
   useEffect(() => {
     const video = wallpaperVideoRef.current;
     if (!video) return;
-    if (fullscreen || isBuffering || performanceMode) {
+    if (fullscreen || isBuffering || performanceMode || wallpaperStill) {
       video.pause();
     } else {
       void video.play().catch(() => undefined);
     }
-  }, [fullscreen, isBuffering, performanceMode, wallpaper, wallpaperType]);
+  }, [
+    fullscreen,
+    isBuffering,
+    performanceMode,
+    wallpaper,
+    wallpaperType,
+    wallpaperStill,
+  ]);
 
   const likedQuery = useQuery(api.likes.myLikedTrackIds);
   const toggleLikeMutation = useMutation(api.likes.toggleLike);
@@ -672,23 +733,14 @@ export function AppShell() {
   }, []);
 
   // Fixed accent themes override the album-art-following tint.
-  const FIXED_TINTS: Record<string, string> = {
-    lime: "203 244 143",
-    violet: "167 139 250",
-    blue: "96 165 250",
-    rose: "251 113 133",
-    amber: "251 191 36",
-    teal: "45 212 191",
-    orange: "251 146 60",
-  };
-  const targetTint =
+  const accentColor =
     trackPalettes && accent
       ? `${accent.r} ${accent.g} ${accent.b}`
-      : accentTheme !== "auto" && FIXED_TINTS[accentTheme]
-        ? FIXED_TINTS[accentTheme]
-        : DEFAULT_TINT;
-  const tint = targetTint;
-  useAnimatedCssTint(targetTint, shellRef);
+      : accentTint(accentTheme);
+  // Text, borders and glows follow `tint`; on paper the raw accent is too pale
+  // for those, so light mode darkens it while solid fills keep the accent.
+  const tint = themeMode === "light" ? lightThemeTint(accentColor) : accentColor;
+  useAnimatedCssTint(tint, shellRef);
   const paletteForeground =
     accent && accent.r * 0.299 + accent.g * 0.587 + accent.b * 0.114 > 155
       ? "rgb(12 15 18)"
@@ -739,26 +791,23 @@ export function AppShell() {
   const handlePointerDown = (event: PointerEvent<HTMLDivElement>) => {
     if (!pointerFx || !rippleLayerRef.current) return;
 
-    const rect = event.currentTarget.getBoundingClientRect();
-    event.currentTarget.style.setProperty(
-      "--pointer-x",
-      `${event.clientX - rect.left}px`,
-    );
-    event.currentTarget.style.setProperty(
-      "--pointer-y",
-      `${event.clientY - rect.top}px`,
-    );
+    // React clears `currentTarget` once dispatch finishes, so the deferred
+    // timeout below reads the element from here instead of the event.
+    const shell = event.currentTarget;
+    const rect = shell.getBoundingClientRect();
+    shell.style.setProperty("--pointer-x", `${event.clientX - rect.left}px`);
+    shell.style.setProperty("--pointer-y", `${event.clientY - rect.top}px`);
 
     // Touch devices have no cursor to trail. A short accent bloom at the
     // contact point gives them the same liquid-light response without
     // rendering desktop cursor motes.
     if (event.pointerType === "touch") {
-      event.currentTarget.style.setProperty("--pointer-opacity", "1");
+      shell.style.setProperty("--pointer-opacity", "1");
       if (touchGlowTimeoutRef.current !== null) {
         window.clearTimeout(touchGlowTimeoutRef.current);
       }
       touchGlowTimeoutRef.current = window.setTimeout(() => {
-        event.currentTarget.style.setProperty("--pointer-opacity", "0");
+        shell.style.setProperty("--pointer-opacity", "0");
         touchGlowTimeoutRef.current = null;
       }, 720);
     }
@@ -775,8 +824,9 @@ export function AppShell() {
   return (
     <div
       ref={shellRef}
+      data-area={areaForPath(location.pathname)}
       className={cn(
-        "theme-surface relative isolate flex h-dvh overflow-hidden bg-background text-foreground",
+        "theme-surface relative isolate flex h-dvh flex-col overflow-hidden bg-background text-foreground",
         compactMode && "compact-shell",
         focusLayout === "study" && "focus-study",
         focusLayout === "work" && "focus-work",
@@ -789,6 +839,7 @@ export function AppShell() {
       style={
         {
           "--tint": tint,
+          "--tint-fill": accentColor,
           "--pointer-x": "50%",
           "--pointer-y": "50%",
           "--pointer-opacity": "0",
@@ -802,14 +853,13 @@ export function AppShell() {
             className="ambient-grid pointer-events-none absolute inset-0 -z-20 opacity-70"
             aria-hidden="true"
           />
-          <div
-            className="aurora-orb aurora-orb-one pointer-events-none absolute -top-48 -left-32 -z-10 size-[34rem] rounded-full"
-            aria-hidden="true"
-          />
-          <div
-            className="aurora-orb aurora-orb-two pointer-events-none absolute -right-48 bottom-[-16rem] -z-10 size-[42rem] rounded-full"
-            aria-hidden="true"
-          />
+          {/* Two 18–22s drifting blobs used to sit here: a tint-coloured one and
+              a hardcoded blue one. They were the ambient backdrop of every
+              signed-in page — the exact "gradient orbs behind a dark UI"
+              signature — and they carried no information, cost two large
+              blurred compositor layers on every scroll, and put a second
+              accent (blue) next to the listener's own. Removed rather than
+              re-tinted: the artwork is the colour on this screen. */}
         </>
       )}
       {pointerFx && !focusMode && (
@@ -839,7 +889,11 @@ export function AppShell() {
           />
         </>
       )}
-      {wallpaperEnabled &&
+      {/* The live wallpaper owns the background slot while it is active; the
+          personal photo/video is hidden rather than layered underneath it. */}
+      {liveWallpaper ? <LiveWallpaperHost still={wallpaperStill} /> : null}
+      {!liveWallpaper &&
+        wallpaperEnabled &&
         wallpaper &&
         wallpaper !== LIVE_WALLPAPER_MARKER &&
         wallpaper !== IMAGE_WALLPAPER_MARKER && (
@@ -876,11 +930,44 @@ export function AppShell() {
                 }}
               />
             )}
-            <div className="absolute inset-0 bg-background/45" />
+            <div className="app-wallpaper-scrim absolute inset-0 bg-background/45" />
             <div className="absolute inset-0 bg-gradient-to-b from-background/20 via-background/10 to-background/55" />
           </div>
         )}
-      <Sidebar />
+      {/* The reference's global search row spans the full width above the
+          three-column workspace (sidebar · content · lyrics panel).
+
+          It is shown at EVERY width now. It holds the only search field in
+          the app — the search page no longer renders its own — so hiding it on
+          the phone layout would leave nothing to type in. Below `lg` it stacks
+          into two rows (field, then source pills) instead of three columns. */}
+      <div className="app-topbar shrink-0">
+        <TopBar />
+      </div>
+
+      {/* Desktop-only: forwards the global-media-keys preference to the shell
+          and routes the keys it delivers onto the player store. Renders null. */}
+      <DesktopMediaKeys />
+      {/* Desktop-only: publishes the current track to Discord when enabled and
+          the shell was configured with a client id. Renders null. */}
+      <DiscordPresence />
+      {/* Caches lyrics for downloaded tracks and drops them on removal. */}
+      <LyricsDownloadSync />
+
+      <div className="flex min-h-0 min-w-0 flex-1">
+        {/* Drawer scrim. The drawer itself is the docked rail, so this is the
+            only phone-only shell chrome left. It stays mounted and fades with
+            the drawer's 300ms slide instead of appearing on the first frame;
+            closed, it takes no clicks. */}
+        <div
+          className={cn(
+            "fixed inset-0 z-[45] bg-black/60 backdrop-blur-[2px] transition-opacity duration-300 ease-drawer lg:hidden",
+            mobileNavOpen ? "opacity-100" : "pointer-events-none opacity-0",
+          )}
+          onClick={() => setMobileNavOpen(false)}
+          aria-hidden="true"
+        />
+        <Sidebar />
 
       <div className="flex min-w-0 flex-1 flex-col">
         {offline && (
@@ -892,29 +979,6 @@ export function AppShell() {
         {/* Install prompt + a new-version notice. Both are app-level concerns,
             so they sit above the page content rather than inside any route. */}
         <PwaManager />
-        {/* mobile top bar */}
-        {/* `env(safe-area-inset-top)` is added to the height AND used as padding:
-            the shell is h-dvh, so on a notched phone the logo and settings
-            button were rendering underneath the status bar / notch. */}
-        <div className="mobile-topbar liquid-glass sticky top-0 z-30 flex h-[calc(3.5rem+env(safe-area-inset-top))] shrink-0 items-center justify-between border-b border-white/[0.06] px-4 pt-[env(safe-area-inset-top)] lg:hidden">
-          <Logo to="/home" />
-          {/* The 4-item bottom bar cannot also carry Liked Songs, Recently
-              Played, Listening Rooms, Listening stats or Admin, and the real
-              sidebar is `lg:`-only — so on a phone those were unreachable.
-              This sheet is the overflow for exactly those destinations. */}
-          <div className="flex items-center gap-0.5">
-            <MobileMoreMenu />
-            <button
-              type="button"
-              aria-label="Settings"
-              onClick={() => void navigate("/settings")}
-              className="rounded-full p-2 text-muted-foreground transition-colors hover:text-foreground"
-            >
-              <Settings className="size-[18px]" />
-            </button>
-          </div>
-        </div>
-
         {focusMode && (
           <div className="focus-session-bar liquid-glass flex shrink-0 items-center justify-between gap-3 border-b border-white/[0.06] px-4 py-2.5 sm:px-6">
             <div className="flex min-w-0 items-center gap-2.5">
@@ -952,10 +1016,15 @@ export function AppShell() {
 
         {/* overflow-x is clipped: a single over-wide row must never give the
             page a horizontal scrollbar on a phone. Nested `overflow-x-auto`
-            rails inside a page still scroll normally. */}
+            rails inside a page still scroll normally.
+
+            Desktop (lg+): the content area becomes one of melo's floating
+            panels — a rounded card floating on the background instead of a
+            flush sheet, with the same 28px corner the rail and player carry.
+            Mobile stays flush; a phone has no room for decorative margins. */}
         <main
           data-app-scroll
-          className="relative min-h-0 flex-1 overflow-x-hidden overflow-y-auto"
+          className="relative min-h-0 flex-1 overflow-x-hidden overflow-y-auto lg:mx-2 lg:mb-2 lg:rounded-[var(--radius-panel)] lg:border lg:border-white/[0.06] lg:bg-white/[0.02] lg:shadow-[0_18px_60px_rgba(0,0,0,0.25)]"
         >
           {/* ambient accent glow follows the current album art */}
           {ambientGlow && !focusMode && (
@@ -991,59 +1060,20 @@ export function AppShell() {
               kind of thing the mode exists to remove. */}
           {!focusMode && <SiteFooter />}
         </main>
-
-        <PlayerBar
-          compact={
-            compactMode || focusLayout === "work" || focusLayout === "sleep"
-          }
-        />
-
-        {/* Mobile bottom nav. Display, column count, stacking AND the desktop
-            hide are all owned by `.mobile-bottom-nav` in index.css. They were
-            inline styles, which silently overrode `lg:hidden` — an inline
-            declaration wins over any stylesheet rule without `!important` — so
-            the phone nav rendered on desktop right next to the real sidebar. */}
-        <nav className="mobile-bottom-nav liquid-glass h-[calc(3.5rem+env(safe-area-inset-bottom))] shrink-0 border-t border-white/[0.06] pb-[env(safe-area-inset-bottom)]">
-          {MOBILE_NAV.map(({ to, label, icon: Icon }) => {
-            // Prefix-aware, not exact. Opening a playlist, album, artist or a
-            // shared track link put the reader on `/playlists/abc` (or
-            // `/t/xyz`), which never equals `/playlists`, so the tab they came
-            // from went dark and the bar looked like it had lost its place.
-            const isActive =
-              location.pathname === to ||
-              location.pathname.startsWith(`${to}/`);
-            return (
-              <button
-                key={to}
-                type="button"
-                onClick={() => void navigate(to)}
-                aria-label={label}
-                aria-current={isActive ? "page" : undefined}
-                style={{
-                  display: "flex",
-                  width: "100%",
-                  minWidth: 0,
-                  height: "100%",
-                  flexDirection: "column",
-                  alignItems: "center",
-                  justifyContent: "center",
-                  gap: 2,
-                  touchAction: "manipulation",
-                }}
-                className={cn(
-                  "mobile-nav-item touch-manipulation select-none rounded-2xl px-1 py-1.5 text-[10px] font-medium transition-colors duration-150",
-                  isActive
-                    ? "mobile-nav-item-active text-[rgb(var(--tint))]"
-                    : "text-muted-foreground",
-                )}
-              >
-                <Icon className="size-[20px] shrink-0" />
-                {label}
-              </button>
-            );
-          })}
-        </nav>
       </div>
+
+      {/* The reference's persistent right panel: lyrics / now-playing. It
+          belongs to the SHELL — it stays mounted while the centre column
+          changes route, exactly like the sidebar and the player. Collapsible
+          from its own header; the preference persists. */}
+      {rightPanelOpen && <RightPanel />}
+      </div>
+
+      <PlayerBar
+        compact={
+          compactMode || focusLayout === "work" || focusLayout === "sleep"
+        }
+      />
 
       <QueuePanel />
       {/* Mounted once each, at the shell level. Both render null until they

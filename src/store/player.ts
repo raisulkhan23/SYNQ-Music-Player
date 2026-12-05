@@ -13,16 +13,6 @@ import {
   setDeckMuted,
   setDeckRate,
   setAudioFilter,
-  setEqBass as setEqBassLib,
-  setEqTreble as setEqTrebleLib,
-  setEqBalance as setEqBalanceLib,
-  setEqMono as setEqMonoLib,
-  setEqBands as setEqBandsLib,
-  setDeckPitch as setDeckPitchLib,
-  setRatePreservesPitch as setRatePreservesPitchLib,
-  setReverbMix as setReverbMixLib,
-  setDistortion as setDistortionLib,
-  setVolumeNormalization as setVolumeNormalizationLib,
   ensureGraph,
   hasAudioProcessing,
   describeDecks,
@@ -43,6 +33,15 @@ import {
   AUDIO_FILTERS,
   type AudioFilterId,
 } from "@/lib/audio";
+// The audio customization settings (EQ curve, pitch, FX, gain, enhancer,
+// normalization) hydrate through their own store, which owns their
+// persistence and migration. Importing it here runs that hydration once at
+// startup, replacing the per-key localStorage restore this file used to do.
+import {
+  hydrateAudioSettings,
+  noteExternalSpeed,
+  useAudioSettingsStore,
+} from "@/store/audioSettings";
 import {
   DEFAULT_CROSSFADE,
   DEFAULT_GAPLESS,
@@ -59,6 +58,7 @@ import {
   type TransitionReason,
 } from "@/lib/transition";
 import type { RGB } from "@/lib/covers";
+import { normaliseAccentId } from "@/lib/accentColors";
 import {
   clampIntroSkip,
   DEFAULT_INTRO_TRIM_OPTIONS,
@@ -92,7 +92,13 @@ import {
   SOUNDCLOUD_RESOLVE_MARKER,
   type Playable,
 } from "@/lib/playable";
-import { localAudioUrl } from "@/lib/opfsSink";
+import { localArtworkUrl, localAudioUrl } from "@/lib/nativeDownloads";
+import {
+  AudioSourceError,
+  detachHls,
+  loadAudioSource,
+  reloadAudioSource,
+} from "@/lib/hlsAudio";
 import { resolveViaPiped } from "@/lib/pipedResolve";
 import type { RecoCandidate } from "@/lib/recommend";
 import { DEFAULT_EXPLORATION } from "@/lib/recommend";
@@ -101,6 +107,7 @@ import {
   cacheStream,
   cleanArtistName,
   cleanTrackTitle,
+  forgetCachedStream,
   getCachedStream,
   type YtItem,
 } from "@/lib/youtube";
@@ -115,6 +122,20 @@ import {
   registerAudioRouteLossHandler,
 } from "@/lib/mediaSession";
 import { useAuthGate, type AuthIntent } from "@/store/authGate";
+import { useShellStore } from "@/lib/shell";
+import {
+  readLyricsSource,
+  LYRICS_SOURCE_KEY,
+  type LyricsSource,
+} from "@/lib/lyricsSource";
+import {
+  applyInterfacePrefs,
+  readInterfacePrefs,
+  resetInterfacePrefs,
+  FONT_SCALE_KEY,
+  PANEL_RADIUS_KEY,
+  TEXT_OPACITY_KEY,
+} from "@/lib/interfacePrefs";
 
 /**
  * Resolve a direct audio stream URL for a YouTube video via the Convex
@@ -208,10 +229,23 @@ const resolveYoutubeStream = async (
         net?.effectiveType === "2g" ||
         net?.effectiveType === "slow-2g" ||
         net?.effectiveType === "3g";
-      const res = await ytResolveClient.action(api.youtube.resolveStream, {
-        videoId,
-        quality: slow ? "low" : "high",
-      });
+      // The action has no timeout of its own, and `firstResolved` waits for
+      // EVERY branch before it will report "no stream". A Convex action that
+      // never answers therefore held the verdict open for ever. Bound it here
+      // so the resolver can always conclude and the caller can move on.
+      type StreamUrl = { url?: string } | null;
+      const res = await Promise.race<StreamUrl>([
+        ytResolveClient
+          .action(api.youtube.resolveStream, {
+            videoId,
+            quality: slow ? "low" : "high",
+          })
+          .then((r) => r as StreamUrl)
+          .catch(() => null),
+        new Promise<StreamUrl>((resolve) =>
+          setTimeout(() => resolve(null), 4_000),
+        ),
+      ]);
       if (res?.url) return `${audioProxyBase}?u=${encodeURIComponent(res.url)}`;
       return null;
     } catch {
@@ -256,25 +290,14 @@ const resolveYoutubeStream = async (
   return url;
 };
 
-/**
- * Resolve, but never wait forever.
- *
- * `ytResolve` talks to a Convex action and then to a list of public Piped
- * instances. Any of those can hang — and while it does, the track sits at
- * `isBuffering: true` with position 0.0 and no sound, because the IFrame that
- * could have played it has not been started yet. Resolution therefore loses a
- * race against a short timer: the YouTube player is the only audio source that
- * has ever reliably worked, so it must never be gated behind a best-effort
- * lookup.
- */
-const RESOLVE_RACE_MS = 1_200;
-
-function resolveWithDeadline(videoId: string): Promise<string | null> {
-  return Promise.race([
-    ytResolve(videoId),
-    new Promise<null>((r) => setTimeout(() => r(null), RESOLVE_RACE_MS)),
-  ]);
-}
+// NOTE: `resolveWithDeadline` (a 1.2s race against `ytResolve`) used to live
+// here. It was retired because resolution normally takes longer than 1.2s, so
+// the timer won the race, the deck was abandoned with no source, and playback
+// fell through to the IFrame — the engine that hangs forever when YouTube
+// refuses to play. The deck path now races a generous 15s cap inline (see
+// `loadTrack`), which only guards a hung fetch instead of betting on the
+// IFrame. Nothing calls this helper any more, so it is gone rather than left
+// as a trap for the next reader.
 
 const ytResolveCache = new Map<string, Promise<string | null>>();
 
@@ -297,6 +320,19 @@ const localAudioUrls = new Map<string, string | null>();
  * same moment do not both stat the directory.
  */
 const localAudioPending = new Map<string, Promise<string | null>>();
+/** Tracks already explained as unavailable offline, so a resolver retry does
+ * not stack identical toasts. */
+const offlineWarned = new Set<string>();
+
+function noteOfflineUnavailable(trackId: string): void {
+  if (typeof navigator !== "undefined" && navigator.onLine) return;
+  if (offlineWarned.has(trackId)) return;
+  offlineWarned.add(trackId);
+  toast.error("This track isn't available offline", {
+    description:
+      "It hasn't been downloaded to this device, and streaming needs a connection.",
+  });
+}
 
 function primeLocalAudio(videoId: string): Promise<string | null> {
   const existing = localAudioPending.get(videoId);
@@ -304,6 +340,18 @@ function primeLocalAudio(videoId: string): Promise<string | null> {
   const pending = localAudioUrl(videoId)
     .then((url) => {
       localAudioUrls.set(videoId, url);
+      if (url) {
+        void localArtworkUrl(videoId).then((artwork) => {
+          if (
+            artwork &&
+            usePlayerStore.getState().current?.id === videoId
+          ) {
+            usePlayerStore.setState({
+              localCover: { trackId: videoId, url: artwork },
+            });
+          }
+        });
+      }
       return url;
     })
     .catch(() => {
@@ -334,10 +382,25 @@ export function noteTrackRemoved(videoId: string): void {
   localAudioUrls.set(videoId, null);
   ytResolveCache.delete(videoId);
   invalidateScResolve(videoId);
+  if (usePlayerStore.getState().localCover?.trackId === videoId) {
+    usePlayerStore.setState({ localCover: null });
+  }
 }
 
+/**
+ * The longest any caller will wait for a stream.
+ *
+ * `resolveYoutubeStream` bounds its own network work, but the promise it
+ * returns is CACHED per track. One resolution that never settled — a fetch
+ * with no rejection, a stat that never came back — therefore made every later
+ * play of that track await the same dead promise: no deck source, no error,
+ * just a buffering bar for ever. The deadline is what guarantees the caller
+ * always gets an answer it can act on.
+ */
+const YT_RESOLVE_DEADLINE_MS = 9_000;
+
 /** Resolve once per track, then reuse the stream while EQ/effects are adjusted. */
-const ytResolve = (videoId: string): Promise<string | null> => {
+const resolveOnce = (videoId: string): Promise<string | null> => {
   // A downloaded copy wins, always.
   //
   // This check comes BEFORE the network on purpose. `resolveYoutubeStream`
@@ -347,21 +410,19 @@ const ytResolve = (videoId: string): Promise<string | null> => {
   // `prepareIncoming` (gapless/crossfade), the EQ re-resolve path, and the
   // rescue path all route through `ytResolve`.
   const local = localAudioUrls.get(videoId);
-  if (local !== undefined) {
-    // `null` records "we looked and there is nothing", so a track that is not
-    // downloaded does not re-hit OPFS on every single play.
-    return Promise.resolve(local);
-  }
-  // Never primed yet. This is the NORMAL case on a first play, because
-  // `primeLocalAudio` is fire-and-forget and the OPFS stat has not necessarily
-  // landed by the time we get here. Falling through to the network here meant a
-  // downloaded track ignored its own copy on first play and failed outright
-  // offline. So the lookup is awaited rather than assumed.
-  return primeLocalAudio(videoId).then((url) => {
-    if (url) return url;
-    // Genuinely not on disk: continue down the normal resolution path.
+  // A downloaded copy wins outright — this is the only case worth returning
+  // here. `null` records "we looked and there is nothing", which is a reason to
+  // skip the OPFS stat, NOT a reason to skip the network: returning it as the
+  // RESULT meant every deck path (EQ, crossfade, gapless) was told "no stream"
+  // instantly for every track that was not downloaded, so the deck never
+  // played one at all and each of those features degraded to the IFrame the
+  // moment it looked at the stream. The marker is handled below instead.
+  if (local) return Promise.resolve(local);
+
+  /** The network half: cached URL, in-flight resolution, or a fresh lookup. */
+  const resolveOverNetwork = (): Promise<string | null> => {
     const cached = getCachedStream(videoId);
-    if (cached) return cached;
+    if (cached) return Promise.resolve(cached);
     const existing = ytResolveCache.get(videoId);
     if (existing) return existing;
     const pending = resolveYoutubeStream(videoId).then((resolved) => {
@@ -371,6 +432,48 @@ const ytResolve = (videoId: string): Promise<string | null> => {
     });
     ytResolveCache.set(videoId, pending);
     return pending;
+  };
+
+  // Already checked, no copy on disk: go straight to the network rather than
+  // stat OPFS again for an answer we have.
+  if (local === null) return resolveOverNetwork();
+  // Never primed yet. This is the NORMAL case on a first play, because
+  // `primeLocalAudio` is fire-and-forget and the OPFS stat has not necessarily
+  // landed by the time we get here. Falling through to the network here meant a
+  // downloaded track ignored its own copy on first play and failed outright
+  // offline. So the lookup is awaited rather than assumed.
+  return primeLocalAudio(videoId).then((url) => {
+    if (url) return url;
+    // Not on disk and no connection: the honest outcome is an unavailable
+    // track, not a resolver loop or a silent failure.
+    if (typeof navigator !== "undefined" && !navigator.onLine) {
+      noteOfflineUnavailable(videoId);
+      return null;
+    }
+    // Genuinely not on disk: continue down the normal resolution path.
+    return resolveOverNetwork();
+  });
+};
+
+/**
+ * Bounded stream resolution. A miss is reported as `null` promptly, which is
+ * what lets every caller (deck start, EQ swap, gapless preload) choose a
+ * working path instead of waiting on a promise that may never settle.
+ */
+const ytResolve = (videoId: string): Promise<string | null> => {
+  let timer: ReturnType<typeof setTimeout> | null = null;
+  const deadline = new Promise<null>((resolve) => {
+    timer = setTimeout(() => resolve(null), YT_RESOLVE_DEADLINE_MS);
+  });
+  return Promise.race([resolveOnce(videoId), deadline]).then((url) => {
+    if (timer !== null) clearTimeout(timer);
+    if (!url) {
+      // Do not keep a promise we have stopped waiting for: it is either dead or
+      // slower than the listener's patience, and either way the next attempt
+      // must be free to start over.
+      ytResolveCache.delete(videoId);
+    }
+    return url;
   });
 };
 
@@ -381,59 +484,135 @@ export function prewarmYoutubeStream(videoId: string): void {
 
 // --- SoundCloud resolution ----------------------------------------------------
 //
-// SoundCloud tracks play from SoundCloud itself: the Convex action resolves
-// the track's progressive MP3 (refusing 30-second SNIP previews and HLS-only
-// uploads), and the browser streams it through /audio-proxy so the Web Audio
-// graph can tap it like any other deck source.
+// SoundCloud tracks play from SoundCloud itself: the Convex action resolves a
+// public progressive MP3 or HLS manifest (refusing 30-second SNIP previews),
+// and the existing deck plays it. Progressive URLs go through /audio-proxy;
+// HLS manifests go straight to HLS.js because its segment URLs are relative.
 
 let scResolveClient: ConvexClient | null = null;
-const scResolveCache = new Map<string, Promise<string | null>>();
+
+interface ScResolvedSource {
+  url: string | null;
+  /** A user-facing reason when resolution failed; never an internal stack. */
+  error: string | null;
+}
+
+const scResolveCache = new Map<string, Promise<ScResolvedSource>>();
+
+/** Keep provider internals out of the player while preserving a useful cause. */
+function soundcloudResolveFailure(error: unknown): string {
+  const message = error instanceof Error ? error.message : "";
+  if (/30-second|preview|SNIP/i.test(message)) {
+    return "This upload is only a preview, not the full track.";
+  }
+  if (/rate-limit/i.test(message)) {
+    return "SoundCloud is temporarily rate-limiting playback.";
+  }
+  if (/format SYNQ cannot play|invalid stream address/i.test(message)) {
+    return "SoundCloud returned an unsupported audio format.";
+  }
+  if (/no longer available|not a SoundCloud track/i.test(message)) {
+    return "This track is no longer available on SoundCloud.";
+  }
+  // The resolver reports a restricted or login-only upload with this exact
+  // phrasing. It used to fall through to "check your connection", which sent
+  // the listener to debug a network that was working.
+  if (/authentication|restricted/i.test(message)) {
+    return "This SoundCloud upload is restricted and can't be streamed.";
+  }
+  if (/couldn't provide|temporarily unavailable/i.test(message)) {
+    return "SoundCloud's stream is temporarily unavailable.";
+  }
+  return "Couldn't reach SoundCloud. Check your connection.";
+}
 
 /**
- * Resolve one SoundCloud track id to a proxied, playable URL.
+ * Resolve one SoundCloud track id to a playable URL.
  *
- * Failures resolve to null (not throw) so a dead source degrades to the
- * store's normal "couldn't play" path with its retry affordance, rather than
- * crashing a transition. A downloaded copy wins before any network, exactly
- * like `ytResolve` — offline playback of a saved SoundCloud release is the
- * same first-class path as a saved YouTube one.
+ * Failures return an explanation rather than throwing, so a dead source
+ * degrades to the store's normal retry path. A downloaded copy wins before
+ * any network, exactly like `ytResolve` — offline playback of a saved
+ * SoundCloud release is the same first-class path as a saved YouTube one.
+ *
+ * HLS URLs are handed to the deck unchanged: HLS.js reads the manifest through
+ * Media Source Extensions, so wrapping the manifest itself in `/audio-proxy`
+ * would hide its relative segment URLs. Progressive URLs keep the CORS proxy
+ * that lets Web Audio tap them.
  */
-function scResolve(trackId: string): Promise<string | null> {
-  const local = localAudioUrls.get(trackId);
-  if (local !== undefined) return Promise.resolve(local);
-  const cached = scResolveCache.get(trackId);
+function scResolve(trackId: string): Promise<ScResolvedSource> {
+  const rawId = trackId.trim().replace(/^sc:/, "");
+  // Native downloads are stored under the SYNQ track id (`sc:<id>`) — see
+  // `requestAuthorizedDownload`'s storage key — while callers here pass the
+  // bare SoundCloud id. Looking up the bare id never found the file, so a
+  // downloaded SoundCloud track still streamed (or, offline, failed).
+  const localKey = `sc:${rawId}`;
+  const local = localAudioUrls.get(localKey);
+  // `null` is the "we looked, there is nothing on disk" marker, NOT an answer.
+  // Returning it as a resolved source is what made every SoundCloud track stop
+  // playing on its second attempt with "SoundCloud is unavailable." and no
+  // network request at all.
+  if (local) {
+    return Promise.resolve({ url: local, error: null });
+  }
+  const cached = scResolveCache.get(rawId);
   if (cached) return cached;
-  const pending = primeLocalAudio(trackId).then((onDisk) => {
-    if (onDisk) return onDisk;
-    return (async (): Promise<string | null> => {
+  const pending = (local === null
+    ? Promise.resolve(null)
+    : primeLocalAudio(localKey)
+  ).then((onDisk) => {
+    if (onDisk) return { url: onDisk, error: null };
+    if (typeof navigator !== "undefined" && !navigator.onLine) {
+      noteOfflineUnavailable(localKey);
+      return {
+        url: null,
+        error: "You're offline. Connect to the internet to stream this track.",
+      };
+    }
+    return (async (): Promise<ScResolvedSource> => {
       try {
         scResolveClient =
           scResolveClient ??
           new ConvexClient(import.meta.env.VITE_CONVEX_URL as string);
-        const res = await scResolveClient.action(api.soundcloud.resolveSoundcloudStream, {
-          trackId,
-        });
-        if (res?.url) {
-          return `${audioProxyBase}?u=${encodeURIComponent(res.url)}`;
+        const res = await scResolveClient.action(
+          api.soundcloud.resolveSoundcloudStream,
+          { trackId: rawId },
+        );
+        if (!res?.url) {
+          return {
+            url: null,
+            error: "SoundCloud didn't return a playable stream.",
+          };
         }
-        return null;
-      } catch {
-        return null;
+        return {
+          url: res.isHls
+            ? res.url
+            : `${audioProxyBase}?u=${encodeURIComponent(res.url)}`,
+          error: null,
+        };
+      } catch (error) {
+        return { url: null, error: soundcloudResolveFailure(error) };
       }
     })();
   });
-  scResolveCache.set(trackId, pending);
+  scResolveCache.set(rawId, pending);
   pending
-    .then((url) => {
-      if (!url) scResolveCache.delete(trackId);
+    .then((result) => {
+      if (!result.url) scResolveCache.delete(rawId);
     })
-    .catch(() => scResolveCache.delete(trackId));
+    .catch(() => scResolveCache.delete(rawId));
   return pending;
 }
 
 /** Forget a SoundCloud resolution (the stream died mid-play, say). */
 function invalidateScResolve(trackId: string): void {
+  // Callers pass either form (`sc:123` from a queue id, `123` from the
+  // resolver), so every spelling has to be dropped.
+  const raw = trackId.trim().replace(/^sc:/, "");
+  scResolveCache.delete(raw);
   scResolveCache.delete(trackId);
+  // And forget the cached "nothing on disk" answer: a download may have
+  // landed, or been deleted, since it was recorded.
+  localAudioUrls.delete(`sc:${raw}`);
 }
 
 export type RepeatMode = "off" | "all" | "one";
@@ -586,9 +765,22 @@ interface PlayerStore {
   unshuffledQueue: Playable[] | null;
   unshuffledIndex: number;
   current: Playable | null;
+  /**
+   * Artwork stored beside a completed offline download, scoped to its track.
+   * It never replaces the track's library metadata; the remote cover remains
+   * the fallback when the local file is deleted.
+   */
+  localCover: { trackId: string; url: string } | null;
   isPlaying: boolean;
   isBuffering: boolean;
   currentTime: number;
+  /**
+   * Increments on every seek. Position ticks arrive several times a second, so
+   * surfaces that only care about a deliberate jump watch this instead of
+   * `currentTime`. Discord presence needs it because it derives its clock from
+   * the position.
+   */
+  seekCount: number;
   duration: number;
   bufferedEnd: number;
   errorNonce: number;
@@ -776,6 +968,32 @@ interface PlayerStore {
   /** Spotify-style collapsed sidebar (icon rail). */
   sidebarCollapsed: boolean;
   toggleSidebarCollapsed: () => void;
+  /** melo's Interface category: floating-panel corner, in px. */
+  interfacePanelRadius: number;
+  setInterfacePanelRadius: (value: number) => void;
+  /** Root type size in percent (100 = the browser default). */
+  interfaceFontScale: number;
+  setInterfaceFontScale: (value: number) => void;
+  /** Secondary (muted) text opacity, 55–100%. */
+  interfaceTextOpacity: number;
+  setInterfaceTextOpacity: (value: number) => void;
+  resetInterfacePreferences: () => void;
+  /**
+   * Desktop-only: capture the keyboard's media keys while SYNQ is in the
+   * background (melo's `global_media_keys`). OFF by default — a global
+   * shortcut is taken from every other application on the machine.
+   */
+  desktopMediaKeys: boolean;
+  toggleDesktopMediaKeys: () => void;
+  /** Which lyric pipeline SYNQ contacts (melo's `lyrics_source`). */
+  lyricsSource: LyricsSource;
+  setLyricsSource: (source: LyricsSource) => void;
+  /**
+   * Desktop-only: publish the current track to Discord. Inert unless the shell
+   * was configured with SYNQ_DISCORD_CLIENT_ID.
+   */
+  discordPresence: boolean;
+  toggleDiscordPresence: () => void;
   toggleHideSidebarEmail: () => void;
 
   // queue history (previously played, most recent first)
@@ -869,7 +1087,7 @@ interface PlayerStore {
   setExploration: (value: number) => void;
   cycleRepeat: () => void;
   setRate: (rate: number) => void;
-  setAudioFilter: (id: AudioFilterId) => void;
+  setAudioFilter: (id: AudioFilterId) => boolean;
   /** minutes, "end" (after current song) or null to cancel */
   setSleepTimer: (mode: number | "end" | "queue" | null) => void;
   /** Turn smart intro trim on/off. Persisted like every other preference. */
@@ -952,6 +1170,14 @@ interface PlayerStore {
 interface PersistedPlayable {
   id: string;
   youtubeId?: string;
+  /**
+   * Without the source, a saved SoundCloud track was written with no
+   * `youtubeId` and then SILENTLY DROPPED by `readSavedQueue`, which only knew
+   * how to rebuild YouTube rows. Reloading the app therefore erased every
+   * SoundCloud track from the queue.
+   */
+  source?: "youtube" | "soundcloud";
+  soundcloudId?: string;
   title?: string;
   artistName?: string;
   coverUrl?: string;
@@ -991,6 +1217,8 @@ function removeSetting(key: string): void {
 const persistPlayable = (p: Playable): PersistedPlayable => ({
   id: p.id,
   youtubeId: p.youtubeId,
+  source: p.source,
+  soundcloudId: p.soundcloudId,
   title: p.title,
   artistName: p.artistName,
   coverUrl: p.coverUrl,
@@ -1018,8 +1246,13 @@ const intentPlayable = (p: Playable): IntentPlayable => ({
   coverUrl: p.coverUrl ?? "",
   audioUrl: p.audioUrl,
   duration: p.duration ?? 0,
-  source: "youtube",
+  // The source has to survive the OAuth round-trip too. Forcing "youtube"
+  // turned a deferred SoundCloud play into a YouTube load with no video id:
+  // it failed, and the YouTube rescue chain then blamed the listener's
+  // blocker for a track they had chosen from SoundCloud.
+  source: p.source,
   ...(p.youtubeId ? { youtubeId: p.youtubeId } : {}),
+  ...(p.soundcloudId ? { soundcloudId: p.soundcloudId } : {}),
 });
 
 function saveQueue(
@@ -1056,7 +1289,26 @@ function readSavedQueue(): { items: Playable[]; queueIndex: number } | null {
     };
     const items: Playable[] = [];
     for (const p of parsed.items ?? []) {
-      if (p.youtubeId && p.title) {
+      if (!p?.title) continue;
+      // SoundCloud rows are rebuilt as SoundCloud tracks. They used to be
+      // dropped entirely, so a reload emptied the queue of every one of them.
+      const scId = p.soundcloudId ??
+        (p.source === "soundcloud" ? p.id.replace(/^sc:/, "") : undefined);
+      if (p.source === "soundcloud" && scId) {
+        items.push({
+          id: p.id || `sc:${scId}`,
+          source: "soundcloud",
+          soundcloudId: scId,
+          title: p.title,
+          artistName: p.artistName ?? "",
+          albumName: "",
+          coverUrl: p.coverUrl ?? "",
+          duration: p.duration ?? 0,
+          audioUrl: SOUNDCLOUD_RESOLVE_MARKER,
+        } as Playable);
+        continue;
+      }
+      if (p.youtubeId) {
         items.push({
           id: p.id,
           source: "youtube",
@@ -1130,14 +1382,36 @@ const initialIntroTrim = readBool("ss.introTrim", false);
 const storedRepeat = localStorage.getItem("ss.repeat");
 const initialRepeat: RepeatMode =
   storedRepeat === "all" || storedRepeat === "one" ? storedRepeat : "off";
-const initialRate = Math.min(2, Math.max(0.5, readNum("ss.rate", 1)));
+// The HUD's starting rate mirrors the hydrated audio settings model, not a
+// bare ss.rate read: the model owns the speed restore (including WHICH mode —
+// preserving or tape — owns the rate), and its store constructs during this
+// module's imports, so the hydrated values are already applied to the engine
+// by the time this line runs. ss.rate stays in lockstep because every speed
+// write goes through both stores.
+const hydratedAudioModel = useAudioSettingsStore.getState().audio;
+const initialRate = Math.min(
+  2,
+  Math.max(
+    0.5,
+    hydratedAudioModel.speedPitch !== 1
+      ? hydratedAudioModel.speedPitch
+      : hydratedAudioModel.speed,
+  ),
+);
 const initialAutoplay = readBool("ss.autoplay", true);
 // Video presentation defaults OFF — the audio player is the product and the
 // overlaid YouTube player has been unreliable. It is a persisted preference
 // (`ss.video`) so a listener who wants the picture can keep it, and one whose
 // browser extension blocks embeds can keep it hidden. `toggleVideo` writes it.
 const initialVideoEnabled = readBool("ss.video", false);
-const initialAccentTheme = localStorage.getItem("ss.accentTheme") ?? "auto";
+const storedAccentTheme = localStorage.getItem("ss.accentTheme") ?? "auto";
+const initialAccentTheme = normaliseAccentId(storedAccentTheme);
+// A renamed or retired id is rewritten once, on load, so the migration is
+// one-way: nothing reads a stale accent again, even if the alias table is
+// trimmed later.
+if (storedAccentTheme !== initialAccentTheme) {
+  writeSetting("ss.accentTheme", initialAccentTheme);
+}
 const initialCompact = readBool("ss.compact", false);
 const initialGlow = readBool("ss.ambientGlow", true);
 const initialVisualizer = readBool("ss.visualizer", true);
@@ -1565,6 +1839,7 @@ function restartCurrent(): void {
         ytEngine.seek(0);
         ytEngine.resume();
       });
+    syncMediaSession(s.current, true);
     return;
   }
   s.seek(0);
@@ -2127,7 +2402,9 @@ export function soundIsOnAudioElement(): boolean {
   return audioElementIsSource(usePlayerStore.getState().current);
 }
 
-function audioElementIsSource(t: Playable | null | undefined): boolean {
+export function audioElementIsSource(
+  t: Playable | null | undefined,
+): boolean {
   if (!t) return false;
   return (
     t.audioUrl === "stream" ||
@@ -2141,6 +2418,9 @@ function audioElementIsSource(t: Playable | null | undefined): boolean {
     t.audioUrl.includes("piped") ||
     t.audioUrl.includes("odycdn") ||
     t.audioUrl.includes("sndcdn") ||
+    // Native offline audio is owned by the deck and never resolved again.
+    t.audioUrl.startsWith("synq-media:") ||
+    t.audioUrl.includes("_capacitor_file_") ||
     // A non-YouTube direct URL (catalog tracks) also plays via the element.
     (!t.youtubeId && /^https?:\/\//.test(t.audioUrl))
   );
@@ -2615,21 +2895,21 @@ function prepareIncoming(track: Playable): Promise<HTMLAudioElement | null> {
     // SoundCloud tracks preloads exactly like a YouTube one.
     if (track.audioUrl === SOUNDCLOUD_RESOLVE_MARKER) {
       const scId = track.soundcloudId ?? track.id.replace(/^sc:/, "");
-      url = (await scResolve(scId)) ?? "";
+      url = (await scResolve(scId)).url ?? "";
     } else if (!audioElementIsSource(track) || track.audioUrl === "stream") {
       if (!track.youtubeId) return null;
       url = (await ytResolve(track.youtubeId)) ?? "";
     }
-    // `blob:` is the object URL for a downloaded copy on disk. It is as
-    // playable as any network URL, so the guard has to accept it.
-    if (!url || !/^(https?:|blob:)/.test(url)) return null;
+    // Native local audio is addressed by the app's restricted media scheme
+    // on desktop, or Capacitor's local-file URL on Android. Both are as
+    // playable as a network URL, so both are accepted here.
+    if (!url || !/^(https?:|blob:|synq-media:)/.test(url)) return null;
     // The listener may have skipped while this was resolving; do not load a
     // track the queue has moved on from.
     if (transition !== t && t) return null;
-    el.src = url;
+    await loadAudioSource(el, url);
     el.preload = "auto";
     el.playbackRate = usePlayerStore.getState().rate;
-    el.load();
     if (transition === t && t) t.preparedFor = track.id;
     return el;
   };
@@ -2712,10 +2992,13 @@ async function maybeRunCrossfade(remaining: number): Promise<void> {
 
   // Make sure the incoming deck really is holding this track before fading to
   // it. If the resolver was slow or failed, fall back rather than fade to
-  // silence. `blob:` is a downloaded copy's object URL — as valid a source as
-  // any http one.
+  // silence. Native offline audio is a valid source just like an HTTP URL.
   const incomingSrc = incoming.currentSrc || "";
-  if (!incomingSrc.startsWith("http") && !incomingSrc.startsWith("blob:")) {
+  if (
+    !incomingSrc.startsWith("http") &&
+    !incomingSrc.startsWith("blob:") &&
+    !incomingSrc.startsWith("synq-media:")
+  ) {
     const prepared = await prepareIncoming(t.track);
     if (!prepared || !transition || transition !== t) return;
     if (!canCrossfadeNow()) {
@@ -3030,6 +3313,23 @@ function clearAudioBufferWatchdog(): void {
   audioBufferWatchdog = null;
 }
 
+/**
+ * A clock for a deck that was GIVEN a source.
+ *
+ * The buffer watchdog is armed by `waiting`/`stalled`, and those events only
+ * fire once playback has been attempted and blocked. A source that never
+ * reaches `loadedmetadata` at all — the proxy accepted the connection and then
+ * went quiet — fires neither, so nothing was watching it and the bar could sit
+ * on a buffering state for ever. This timer starts when the `src` is assigned,
+ * which is the one moment every stalled source has in common.
+ */
+let deckStartWatchdog: ReturnType<typeof setTimeout> | null = null;
+
+function clearDeckStartWatchdog(): void {
+  if (deckStartWatchdog !== null) clearTimeout(deckStartWatchdog);
+  deckStartWatchdog = null;
+}
+
 function armAudioBufferWatchdog(audio: HTMLAudioElement): void {
   clearAudioBufferWatchdog();
   const trackId = usePlayerStore.getState().current?.id;
@@ -3041,6 +3341,50 @@ function armAudioBufferWatchdog(audio: HTMLAudioElement): void {
     if (!audioElementIsSource(state.current)) return;
     if (audio.readyState >= HTMLMediaElement.HAVE_FUTURE_DATA) {
       usePlayerStore.setState({ isBuffering: false });
+      return;
+    }
+    // NOTHING has arrived at all. That is not a slow source, it is a dead one
+    // — a proxy that accepted the connection and then went quiet — and nudging
+    // it again only buys more silence. Hand the track to the YouTube engine,
+    // which is a genuinely different path, and let playback continue there
+    // without asking the listener to do anything.
+    const videoId = state.current?.youtubeId;
+    if (
+      audio.readyState === HTMLMediaElement.HAVE_NOTHING &&
+      videoId &&
+      ytEngine.getLoadedVideoId() !== videoId
+    ) {
+      // Evict the URL, or the next play for this track reaches for the same
+      // dead stream and stalls again.
+      forgetCachedStream(videoId);
+      ytResolveCache.delete(videoId);
+      clearAudioBufferWatchdog();
+      bufferRetries = 0;
+      const resumeAt = Math.max(state.currentTime, audio.currentTime || 0);
+      try {
+        audio.pause();
+        audio.removeAttribute("src");
+      } catch {
+        /* the element is already gone */
+      }
+      // Clearing `audioUrl` is what transfers ownership: while it is set, the
+      // IFrame's state changes are ignored, so leaving it would keep the
+      // playbar buffering next to an engine that is already making sound.
+      usePlayerStore.setState({
+        current: { ...state.current, audioUrl: `https://youtu.be/${videoId}` },
+        isBuffering: true,
+        isPlaying: false,
+      });
+      noteTransition(
+        "The direct stream stalled, so playback continues on the video player.",
+      );
+      void ytEngine
+        .play(videoId, {
+          volume: state.volume,
+          muted: state.muted,
+          startSeconds: resumeAt > 0 ? resumeAt : undefined,
+        })
+        .catch(() => undefined);
       return;
     }
     if (bufferRetries >= 2) {
@@ -3058,6 +3402,12 @@ function armAudioBufferWatchdog(audio: HTMLAudioElement): void {
     // would trigger PlayerBar's alternate-upload fallback and could replace
     // the user's song just because the network briefly stalled.
     const resumeAt = audio.currentTime;
+    // HLS.js owns the MediaSource buffer. Calling `load()` on an element it
+    // attached would tear that buffer down; let HLS restart the segment load.
+    if (reloadAudioSource(audio)) {
+      void audio.play().catch(() => undefined);
+      return;
+    }
     // `load()` DISCARDS every byte already downloaded and starts again from
     // zero. Calling it on an element that was merely SLOW to fill therefore
     // threw away the very progress it was waiting for, and the next `stalled`
@@ -3088,51 +3438,19 @@ function wireAudio() {
   wired = true;
   setDeckVolume(initialVolume);
   setDeckMuted(initialMuted);
-  setDeckRate(initialRate);
+  // NOTE: no deck-rate write here. The audio settings model owns the speed
+  // restore and was applied to the decks when this module imported it — and
+  // a bare preserving-rate write at this point would silently flip a
+  // persisted tape-speed (Speed (pitch)) back to the preserving mode, because
+  // the preserving setter always hands ownership to the Speed setting. The
+  // HUD's initial `rate` is derived from the hydrated model instead.
 
-  // Restore persisted audio settings (EQ / balance / mono / 10-band curve /
-  // pitch / reverb / distortion / normalization).
-  try {
-    const eq = JSON.parse(localStorage.getItem("ss.eq") ?? "{}") as {
-      bass?: number;
-      treble?: number;
-      balance?: number;
-      mono?: boolean;
-      bands?: number[];
-      filter?: string;
-    };
-    if (typeof eq.bass === "number") setEqBassLib(eq.bass);
-    if (typeof eq.treble === "number") setEqTrebleLib(eq.treble);
-    if (typeof eq.balance === "number") setEqBalanceLib(eq.balance);
-    if (eq.mono) setEqMonoLib(true);
-    if (Array.isArray(eq.bands)) setEqBandsLib(eq.bands);
-    // Sound effects are intentionally session-only. Applying a persisted
-    // effect after startup made Bass Boost appear at random while a track was
-    // already playing; the user must explicitly enable it again.
-  } catch {
-    /* ignore */
-  }
-  try {
-    const pitch = JSON.parse(localStorage.getItem("ss.pitch") ?? "{}") as {
-      semitones?: number;
-      preserve?: boolean;
-    };
-    if (typeof pitch.preserve === "boolean") setRatePreservesPitchLib(pitch.preserve);
-    if (typeof pitch.semitones === "number")
-      setDeckPitchLib(Math.min(12, Math.max(-12, pitch.semitones)));
-  } catch {
-    /* ignore */
-  }
-  try {
-    const reverb = Number(localStorage.getItem("ss.reverb"));
-    if (Number.isFinite(reverb) && reverb > 0) setReverbMixLib(Math.min(1, reverb / 100));
-    const distortion = Number(localStorage.getItem("ss.distortion"));
-    if (Number.isFinite(distortion) && distortion > 0)
-      setDistortionLib(Math.min(100, distortion));
-    setVolumeNormalizationLib(localStorage.getItem("ss.normalize") === "1");
-  } catch {
-    /* ignore */
-  }
+  // Restore the audio customization settings (EQ / balance / mono / 10-band
+  // curve / pitch / speed mode / reverb / distortion / echo / gain / enhancer
+  // / normalization). The audio settings store owns the keys, the migration
+  // from the old per-key blobs, and the engine application — this call just
+  // makes sure it has happened by the time playback can start.
+  hydrateAudioSettings();
 
   bindAudioDeck(getAudio());
 
@@ -3272,18 +3590,33 @@ function bindAudioDeck(audio: HTMLAudioElement): void {
     // Real sound means the stall is over, so the retry budget starts again.
     bufferRetries = 0;
     clearAudioBufferWatchdog();
+    clearDeckStartWatchdog();
     usePlayerStore.setState({ isBuffering: false, isPlaying: true });
+    const t = usePlayerStore.getState().current;
+    if (t) syncMediaSession(t, true);
   }) as EventListener);
 
   on("pause", (() => {
     if (!live()) return;
     clearAudioBufferWatchdog();
+    // Only a deck that had actually buffered belongs to a real pause. The
+    // `pause` event is dispatched ASYNCHRONOUSLY, so the one fired by the swap
+    // that is setting up a new source arrives after the start watchdog is
+    // armed and silently cancelled it — which is how a source that never
+    // produced a single byte could sit there with nothing watching it.
+    if (audio.readyState >= HTMLMediaElement.HAVE_CURRENT_DATA) {
+      clearDeckStartWatchdog();
+    }
     usePlayerStore.setState({ isPlaying: false, isBuffering: false });
+    const t = usePlayerStore.getState().current;
+    if (t) syncMediaSession(t, false);
   }) as EventListener);
 
   on("play", (() => {
     if (!live()) return;
     usePlayerStore.setState({ isPlaying: true });
+    const t = usePlayerStore.getState().current;
+    if (t) syncMediaSession(t, true);
   }) as EventListener);
 
   on("ended", (() => {
@@ -3336,15 +3669,17 @@ function wireYoutubeEngine() {
             .catch(() => {
               /* the store's own error path will surface a failed reload */
             });
-          // Returned early, so the playing flag has to be set here too. Leaving
-          // it untouched made the miniplayer keep showing a paused transport
-          // for the whole reload.
-          usePlayerStore.setState({ isPlaying: true, isBuffering: false });
-          return;
         }
+        // Set the playing flag once, whether or not the engine had to be
+        // re-pointed above. Leaving it untouched made the miniplayer keep
+        // showing a paused transport for the whole reload.
         usePlayerStore.setState({ isPlaying: true, isBuffering: false });
+        const t = usePlayerStore.getState().current;
+        if (t) syncMediaSession(t, true);
       } else if (state === 2) {
         usePlayerStore.setState({ isPlaying: false, isBuffering: false });
+        const t2 = usePlayerStore.getState().current;
+        if (t2) syncMediaSession(t2, false);
       } else if (state === 3) {
         usePlayerStore.setState({ isBuffering: true });
       } else if (state === 0) {
@@ -3539,7 +3874,12 @@ export const usePlayerStore = create<PlayerStore>()((set, get) => {
    * the same "couldn't play" state every other failed source lands in, with
    * the same retry affordance, instead of a silent spinner.
    */
-  const resolveAndPlaySoundcloud = (track: Playable, resumeAt: number, seq: number) => {
+  const resolveAndPlaySoundcloud = (
+    track: Playable,
+    resumeAt: number,
+    seq: number,
+    retry = 0,
+  ) => {
     const id = track.soundcloudId ?? track.id.replace(/^sc:/, "");
     // The effects/EQ live on the deck, so the graph must exist before the
     // first sc track sounds — same gesture-context rule as the filter path.
@@ -3547,18 +3887,53 @@ export const usePlayerStore = create<PlayerStore>()((set, get) => {
     ytEngine.pause();
     const audio = getAudio();
     void scResolve(id)
-      .then((url) => {
+      .then(async (resolved) => {
         if (seq !== loadSeq || get().current?.id !== track.id) return;
-        if (!url) {
+        if (!resolved.url) {
           invalidateScResolve(id);
-          noteTransition("This SoundCloud track wouldn't resolve — no playable stream.");
-          reportLoadFailure(seq, track.id);
+          noteTransition(
+            resolved.error ?? "This SoundCloud track would not resolve.",
+          );
+          if (retry === 0) {
+            resolveAndPlaySoundcloud(track, resumeAt, seq, 1);
+            return;
+          }
+          usePlayerStore.setState({ isBuffering: false, isPlaying: false });
+          toast.error(`Couldn't play "${track.title}"`, {
+            id: "soundcloud-playback",
+            description: resolved.error ?? "SoundCloud is unavailable.",
+            action: { label: "Retry", onClick: () => retryCurrent() },
+            cancel: { label: "Play next", onClick: () => next() },
+          });
           return;
         }
-        audio.src = url;
+
+        try {
+          await loadAudioSource(audio, resolved.url);
+        } catch (error) {
+          if (seq !== loadSeq || get().current?.id !== track.id) return;
+          invalidateScResolve(id);
+          const reason =
+            error instanceof AudioSourceError
+              ? error.message
+              : "SoundCloud's stream could not be loaded.";
+          noteTransition(reason);
+          if (retry === 0) {
+            resolveAndPlaySoundcloud(track, resumeAt, seq, 1);
+            return;
+          }
+          usePlayerStore.setState({ isBuffering: false, isPlaying: false });
+          toast.error(`Couldn't play "${track.title}"`, {
+            id: "soundcloud-playback",
+            description: reason,
+            action: { label: "Retry", onClick: () => retryCurrent() },
+            cancel: { label: "Play next", onClick: () => next() },
+          });
+          return;
+        }
+
         audio.playbackRate = get().rate;
         watchAudioErrors(audio, seq, track.id);
-        audio.load();
         if (resumeAt > 0) {
           const applyResume = () => {
             audio.currentTime = resumeAt;
@@ -3735,6 +4110,7 @@ export const usePlayerStore = create<PlayerStore>()((set, get) => {
     // either. Every branch must observe the same committed state.
     set({
       current: track,
+      localCover: null,
       currentTime: resumeAt,
       duration: track.duration,
       bufferedEnd: 0,
@@ -3813,6 +4189,19 @@ export const usePlayerStore = create<PlayerStore>()((set, get) => {
       // silently degraded to a cut. Asking for a crossfade now routes playback
       // the same way an effect preset already did.
       const wantDeckEngine = wantFilter || get().crossfade > 0 || get().gapless;
+      // Gapless and crossfade are about the hand-off to the NEXT track, so they
+      // must not spend the first play's silence on a stream lookup. Measured
+      // here: 8.7s of buffering with no sound, and the URL that finally
+      // arrived was the instance's own slow proxy. A cold track starts on the
+      // embed now, and the resolve still runs so the deck has a URL cached by
+      // the time a hand-off is actually due (`prefetchTrack` warms it too).
+      // EQ is different: Web Audio cannot tap the cross-origin IFrame, so an
+      // active effect still requires the deck up front.
+      const deckHasStream =
+        wantFilter || (!!track.youtubeId && !!getCachedStream(track.youtubeId));
+      if (!deckHasStream && track.youtubeId) {
+        void ytResolve(track.youtubeId).catch(() => undefined);
+      }
       // The decks need a RUNNING AudioContext before a blend is possible, and
       // the context is only ever created lazily. Build it here, inside the
       // gesture that started playback, so a crossfade is not permanently
@@ -3821,7 +4210,7 @@ export const usePlayerStore = create<PlayerStore>()((set, get) => {
       // Mobile browsers are much more likely to keep a mounted HTML audio
       // element alive when the tab is minimized than a YouTube IFrame. The
       // resolver still falls back to the IFrame if the stream is unavailable.
-      if (wantDeckEngine && track.youtubeId) {
+      if (wantDeckEngine && deckHasStream && track.youtubeId) {
         const videoId = track.youtubeId;
         // Resolve the stream FIRST and play it on the decks. Do NOT start the
         // YouTube IFrame alongside it "so effects never delay the first sound":
@@ -3870,6 +4259,9 @@ export const usePlayerStore = create<PlayerStore>()((set, get) => {
             // no message. The listener's only evidence was a spinner that
             // never resolved.
             clearYtLoadWatchdog();
+            noteTransition(
+              "That stream didn't arrive, so this track is playing in the video player without effects.",
+            );
             ytLoadWatchdog = setTimeout(() => {
               const s2 = usePlayerStore.getState();
               if (seq !== loadSeq || !s2.current?.youtubeId || s2.isPlaying)
@@ -3972,6 +4364,7 @@ export const usePlayerStore = create<PlayerStore>()((set, get) => {
       ) {
         ensureGraph();
       }
+      detachHls(audio);
       audio.src = track.audioUrl;
       audio.playbackRate = get().rate;
       watchAudioErrors(audio, seq, track.id);
@@ -4344,13 +4737,17 @@ export const usePlayerStore = create<PlayerStore>()((set, get) => {
               : s.isPlaying;
         if (enginePlaying) {
           ytEngine.pause();
-        } else if (ytEngine.getLoadedVideoId() === s.current.youtubeId) {
-          // Already has this video — resume in place so the position survives.
-          ytEngine.resume();
+          syncMediaSession(s.current, false);
         } else {
-          void ytEngine
-            .play(s.current.youtubeId, { volume: s.volume, muted: s.muted })
-            .catch(() => undefined);
+          if (ytEngine.getLoadedVideoId() === s.current.youtubeId) {
+            // Already has this video — resume in place so the position survives.
+            ytEngine.resume();
+          } else {
+            void ytEngine
+              .play(s.current.youtubeId, { volume: s.volume, muted: s.muted })
+              .catch(() => undefined);
+          }
+          syncMediaSession(s.current, true);
         }
         return;
       }
@@ -4421,6 +4818,11 @@ export const usePlayerStore = create<PlayerStore>()((set, get) => {
     const track = get().current;
     if (!track) return;
     cancelTransition("retry");
+    // A retry must ask SoundCloud for a fresh signed URL. Reusing the cached
+    // answer is exactly what would fail again after its short expiry.
+    if (track.source === "soundcloud") {
+      invalidateScResolve(track.soundcloudId ?? track.id.replace(/^sc:/, ""));
+    }
     loadTrack(track);
   };
 
@@ -4462,7 +4864,7 @@ export const usePlayerStore = create<PlayerStore>()((set, get) => {
     } else {
       getAudio().currentTime = t;
     }
-    set({ currentTime: t });
+    set({ currentTime: t, seekCount: s.seekCount + 1 });
   };
 
   const setVolume = (volume: number) => {
@@ -4612,6 +5014,10 @@ export const usePlayerStore = create<PlayerStore>()((set, get) => {
     // Both decks: a prepared incoming track must not start at the old speed.
     setDeckRate(r);
     ytEngine.setRate(r);
+    // The Audio panel mirrors the speed model — a rate set here (fullscreen
+    // dropdown, keyboard shortcuts) moves ownership to the preserving "Speed"
+    // setting there, so the two UIs can never disagree about the speed.
+    noteExternalSpeed(r);
     writeSetting("ss.rate", String(r));
     set({ rate: r });
     // Nudge the seek bar / HUD to re-sync: the YouTube engine reports time in
@@ -4623,11 +5029,14 @@ export const usePlayerStore = create<PlayerStore>()((set, get) => {
     }
   };
 
-  const setAudioFilterAction = (id: AudioFilterId) => {
+  const setAudioFilterAction = (id: AudioFilterId): boolean => {
     // Warm the graph in the same gesture — a suspended context makes the
     // whole effect chain a silent no-op.
     if (id !== "off") ensureGraph();
-    setAudioFilter(id);
+    // Surface the engine's answer: false means Web Audio could not be built,
+    // and callers must not present the effect as active.
+    const ok = setAudioFilter(id);
+    if (!ok) return false;
     set({ audioFilter: id });
     if (id !== "off") {
       trackEvent("audio_effect_applied", {
@@ -4698,6 +5107,7 @@ export const usePlayerStore = create<PlayerStore>()((set, get) => {
     // it explicitly: a left-over fixed overlay is a click blocker, and this is
     // the exact moment one used to appear (enabling an effect).
     if (!get().fullscreen) ytEngine.dismissVideo();
+    return true;
   };
 
   /**
@@ -4768,7 +5178,25 @@ export const usePlayerStore = create<PlayerStore>()((set, get) => {
     if (effectRetryTimer) clearTimeout(effectRetryTimer);
     let attempts = 0;
     const retryLater = () => {
-      if (attempts < 8) effectRetryTimer = setTimeout(tryResolve, 15_000);
+      if (attempts < 8) {
+        effectRetryTimer = setTimeout(tryResolve, 15_000);
+        return;
+      }
+      // Eight failures across two minutes is not a blip. YouTube's "confirm
+      // you're not a bot" gate refuses the resolver outright for many uploads,
+      // and an effect can only process a stream the deck owns — the IFrame
+      // mixes its audio inside a cross-origin frame that Web Audio cannot tap.
+      // The chain used to end silently here, leaving the effect looking applied
+      // while the video player was what the listener actually heard, which is
+      // exactly the "I hear no difference" report. Say it once, plainly.
+      const s = usePlayerStore.getState();
+      if (s.current?.youtubeId === videoId && s.audioFilter !== "off") {
+        toast.error("Effects can't be applied to this track", {
+          id: "fx-retry",
+          description:
+            "YouTube refused to serve this upload's audio stream. Effects need one; other tracks may still work.",
+        });
+      }
     };
     const tryResolve = () => {
       attempts += 1;
@@ -4818,6 +5246,55 @@ export const usePlayerStore = create<PlayerStore>()((set, get) => {
     return Number.isFinite(t) && t > 0 ? t : null;
   };
 
+  /**
+   * Give up on the deck for this track and play it in the YouTube engine.
+   *
+   * Only called when the deck cannot produce sound. The effect does not
+   * survive the move — Web Audio cannot tap the cross-origin frame — so the
+   * listener is told, in plain words. That trade is deliberate: an effect that
+   * costs the whole song is worse than a song without the effect.
+   */
+  const fallBackToEngine = (
+    track: Playable,
+    at: number,
+    why: string,
+  ): boolean => {
+    const videoId = track.youtubeId;
+    if (!videoId) return false;
+    const state = usePlayerStore.getState();
+    if (state.current?.id !== track.id) return false;
+    clearDeckStartWatchdog();
+    clearAudioBufferWatchdog();
+    // Neither the cached URL nor the cached promise can be trusted now.
+    forgetCachedStream(videoId);
+    ytResolveCache.delete(videoId);
+    const audio = getAudio();
+    try {
+      audio.pause();
+      detachHls(audio);
+      audio.removeAttribute("src");
+      audio.load();
+    } catch {
+      /* element already torn down */
+    }
+    noteTransition(why);
+    usePlayerStore.setState({
+      // Clearing the stream URL is what hands ownership back to the engine:
+      // while a stream URL is on the track, its state changes are ignored.
+      current: { ...track, audioUrl: `https://youtu.be/${videoId}` },
+      isBuffering: true,
+      isPlaying: false,
+    });
+    void ytEngine
+      .play(videoId, {
+        volume: state.volume,
+        muted: state.muted,
+        startSeconds: at > 0 ? at : undefined,
+      })
+      .catch(() => undefined);
+    return true;
+  };
+
   /** Play a resolved stream through the <audio> element at `at` seconds. */
   const swapToFilteredStream = (track: Playable, at: number) => {
     const videoId = track.youtubeId;
@@ -4835,13 +5312,26 @@ export const usePlayerStore = create<PlayerStore>()((set, get) => {
     // stream is actually in hand.
     void ytResolve(videoId)
       .then((url) => {
-        if (!url || seq !== loadSeq || myFilterSeq !== filterLoadSeq) return;
+        if (seq !== loadSeq || myFilterSeq !== filterLoadSeq) return;
+        if (!url) {
+          // Resolution came back empty. Returning quietly here left the player
+          // silent with no message: the engine had been paused and the deck
+          // never received a source, so NOTHING was playing and nothing said
+          // so. Play it in the engine instead, without the effect.
+          fallBackToEngine(
+            track,
+            livePlaybackPosition(videoId) ?? at,
+            "This track's stream didn't arrive, so it's playing in the video player without effects.",
+          );
+          return;
+        }
         const audio = getAudio();
         // Read the clock HERE, at the moment the new stream takes over, rather
         // than reusing the position captured when the swap was requested.
         const from = livePlaybackPosition(videoId) ?? at;
         ytEngine.pause();
         audio.pause();
+        detachHls(audio);
         audio.src = url;
         audio.playbackRate = get().rate;
         audio.load();
@@ -4861,8 +5351,29 @@ export const usePlayerStore = create<PlayerStore>()((set, get) => {
         usePlayerStore.setState({
           current: { ...track, audioUrl: url },
           currentTime: from,
+          // A source that has been handed to the deck but has not produced a
+          // single byte fires no `waiting` event, so nothing else would ever
+          // set this. Without it the playbar stopped saying "Starting" the
+          // moment the swap landed and looked ready while it was still silent.
+          ...(usePlayerStore.getState().isPlaying ? {} : { isBuffering: true }),
         });
         syncVideoSlave();
+        // The one moment a dead source and a slow one look identical: a source
+        // was just handed to the deck. If it has not produced playable audio
+        // by the time this fires, it is not going to.
+        clearDeckStartWatchdog();
+        deckStartWatchdog = setTimeout(() => {
+          deckStartWatchdog = null;
+          const s2 = usePlayerStore.getState();
+          if (seq !== loadSeq || s2.current?.id !== track.id || s2.isPlaying)
+            return;
+          if (audio.readyState >= HTMLMediaElement.HAVE_FUTURE_DATA) return;
+          fallBackToEngine(
+            track,
+            livePlaybackPosition(videoId) ?? from,
+            "That stream stalled, so this track is playing in the video player without effects.",
+          );
+        }, 8_000);
       })
       .catch(() => undefined);
   };
@@ -4946,6 +5457,7 @@ export const usePlayerStore = create<PlayerStore>()((set, get) => {
       // new one plays.
       set({
         current: track,
+        localCover: null,
         currentTime: resumeAt,
         duration: track.duration,
         bufferedEnd: 0,
@@ -4974,6 +5486,7 @@ export const usePlayerStore = create<PlayerStore>()((set, get) => {
           : resumeAt;
         ytEngine.pause();
         audio.pause();
+        detachHls(audio);
         audio.src = url;
         audio.playbackRate = get().rate;
         audio.load();
@@ -5179,7 +5692,19 @@ export const usePlayerStore = create<PlayerStore>()((set, get) => {
     const s = get();
     if (!hasAudioProcessing()) return;
     const t = s.current;
-    if (!t?.youtubeId) return;
+    if (!t) return;
+
+    // Element-owned playback (local files, downloaded copies, SoundCloud) is
+    // ALREADY on the deck, so there is nothing to re-route — but there is also
+    // no graph until something builds one. Without this branch, turning on
+    // reverb or an EQ band mid-song left the track playing straight through
+    // its element, so the effect was inaudible until the next song loaded.
+    if (audioElementIsSource(t)) {
+      ensureGraph();
+      return;
+    }
+
+    if (!t.youtubeId) return;
     const onStream =
       t.audioUrl.includes("audio-proxy") ||
       t.audioUrl.includes("googlevideo") ||
@@ -5196,9 +5721,11 @@ export const usePlayerStore = create<PlayerStore>()((set, get) => {
     queue: [],
     queueIndex: -1,
     current: null,
+    localCover: null,
     isPlaying: false,
     isBuffering: false,
     currentTime: 0,
+    seekCount: 0,
     duration: 0,
     bufferedEnd: 0,
     errorNonce: 0,
@@ -5292,8 +5819,9 @@ export const usePlayerStore = create<PlayerStore>()((set, get) => {
     accentTheme: initialAccentTheme,
     setAccentTheme: (id) =>
       set(() => {
-        writeSetting("ss.accentTheme", id);
-        return { accentTheme: id };
+        const accentTheme = normaliseAccentId(id);
+        writeSetting("ss.accentTheme", accentTheme);
+        return { accentTheme };
       }),
     compactMode: initialCompact,
     toggleCompactMode: () =>
@@ -5360,6 +5888,54 @@ export const usePlayerStore = create<PlayerStore>()((set, get) => {
       }),
 
     liquidGlass: localStorage.getItem("ss.liquidGlass") !== "0",
+    interfacePanelRadius: readInterfacePrefs().panelRadius,
+    interfaceFontScale: readInterfacePrefs().fontScale,
+    interfaceTextOpacity: readInterfacePrefs().textOpacity,
+    setInterfacePanelRadius: (value) => {
+      const next = applyInterfacePrefs({ panelRadius: value });
+      writeSetting(PANEL_RADIUS_KEY, String(next.panelRadius));
+      set({ interfacePanelRadius: next.panelRadius });
+    },
+    setInterfaceFontScale: (value) => {
+      const next = applyInterfacePrefs({ fontScale: value });
+      writeSetting(FONT_SCALE_KEY, String(next.fontScale));
+      set({ interfaceFontScale: next.fontScale });
+    },
+    setInterfaceTextOpacity: (value) => {
+      const next = applyInterfacePrefs({ textOpacity: value });
+      writeSetting(TEXT_OPACITY_KEY, String(next.textOpacity));
+      set({ interfaceTextOpacity: next.textOpacity });
+    },
+    desktopMediaKeys: localStorage.getItem("ss.desktopMediaKeys") === "1",
+    toggleDesktopMediaKeys: () =>
+      set((state) => {
+        const next = !state.desktopMediaKeys;
+        writeSetting("ss.desktopMediaKeys", next ? "1" : "0");
+        return { desktopMediaKeys: next };
+      }),
+    lyricsSource: readLyricsSource(),
+    setLyricsSource: (source) => {
+      writeSetting(LYRICS_SOURCE_KEY, source);
+      set({ lyricsSource: source });
+    },
+    discordPresence: localStorage.getItem("ss.discordPresence") === "1",
+    toggleDiscordPresence: () =>
+      set((state) => {
+        const next = !state.discordPresence;
+        writeSetting("ss.discordPresence", next ? "1" : "0");
+        return { discordPresence: next };
+      }),
+    resetInterfacePreferences: () => {
+      const next = resetInterfacePrefs();
+      writeSetting(PANEL_RADIUS_KEY, String(next.panelRadius));
+      writeSetting(FONT_SCALE_KEY, String(next.fontScale));
+      writeSetting(TEXT_OPACITY_KEY, String(next.textOpacity));
+      set({
+        interfacePanelRadius: next.panelRadius,
+        interfaceFontScale: next.fontScale,
+        interfaceTextOpacity: next.textOpacity,
+      });
+    },
     cardTransparency: readCardTransparency(),
     setCardTransparency: (value) => {
       const next = applyCardTransparency(value);
@@ -5375,12 +5951,18 @@ export const usePlayerStore = create<PlayerStore>()((set, get) => {
       }),
 
     hideSidebarEmail: localStorage.getItem("ss.hideSidebarEmail") === "1",
-    toggleSidebarCollapsed: () =>
-      set((state) => {
-        const next = !state.sidebarCollapsed;
-        writeSetting("ss.sidebarCollapsed", next ? "1" : "0");
-        return { sidebarCollapsed: next };
-      }),
+    // The SIDEBAR renders from the shell store, which owns this flag, so this
+    // mirrors that store instead of flipping a second copy. Keeping its own
+    // boolean here meant anything that went through this action — the
+    // preferences sync applying another device's value, for one — wrote
+    // `ss.sidebarCollapsed`, flipped a flag nothing rendered from, and left
+    // the visible sidebar untouched until a reload.
+    toggleSidebarCollapsed: () => {
+      const shell = useShellStore.getState();
+      const next = !shell.sidebarCollapsed;
+      shell.setSidebarCollapsed(next);
+      set({ sidebarCollapsed: next });
+    },
     sidebarCollapsed: localStorage.getItem("ss.sidebarCollapsed") === "1",
     toggleHideSidebarEmail: () =>
       set((state) => {
@@ -5777,6 +6359,7 @@ export const usePlayerStore = create<PlayerStore>()((set, get) => {
         queue: [],
         queueIndex: -1,
         current: null,
+        localCover: null,
         isPlaying: false,
         isBuffering: false,
         currentTime: 0,

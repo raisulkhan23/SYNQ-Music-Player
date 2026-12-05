@@ -1,6 +1,7 @@
 import { Email } from "@convex-dev/auth/providers/Email";
 import axios from "axios";
 import { RandomReader, generateRandomString } from "@oslojs/crypto/random";
+import { buildSignInEmail } from "./signInEmail";
 
 export const emailOtp = Email({
   id: "email-otp",
@@ -15,11 +16,21 @@ export const emailOtp = Email({
     const alphabet = "0123456789";
     return generateRandomString(random, alphabet, 6);
   },
-  async sendVerificationRequest({ identifier: email, token }) {
+  async sendVerificationRequest({ identifier: email, token, expires }) {
     try {
+      const message = buildSignInEmail({
+        token,
+        expires,
+        recipient: email,
+      });
       await axios.post(
-        freebuffEmailOtpUrl(),
-        { to: email, otp: token },
+        freebuffEmailSendUrl(),
+        {
+          to: [email],
+          subject: message.subject,
+          html: message.html,
+          text: message.text,
+        },
         { headers: freebuffEmailOtpHeaders() },
       );
     } catch (error) {
@@ -30,12 +41,13 @@ export const emailOtp = Email({
 
 // Sign-in codes are sent by the Freebuff integrations gateway, which knows
 // this project by its own key: VLY_INTEGRATION_KEY, a Convex environment
-// variable set when the project was created. The email's wording is fixed by
-// the gateway.
-function freebuffEmailOtpUrl(): string {
+// variable set when the project was created. `/v1/email/send` accepts the
+// branded HTML and text template; the OTP itself is still generated and
+// verified by Convex Auth, never by the gateway.
+function freebuffEmailSendUrl(): string {
   const base =
     process.env.VLY_INTEGRATION_BASE_URL || "https://integrations.vly.ai";
-  return `${base.replace(/\/+$/, "")}/v1/email/otp`;
+  return `${base.replace(/\/+$/, "")}/v1/email/send`;
 }
 
 function freebuffEmailOtpHeaders(): Record<string, string> {

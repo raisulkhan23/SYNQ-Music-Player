@@ -41,6 +41,9 @@ describe("the 10-band graphic EQ", () => {
     expect([...audio.EQ_BAND_FREQUENCIES]).toEqual([
       32, 64, 125, 250, 500, 1000, 2000, 4000, 8000, 16000,
     ]);
+    // The 3-band Mid row everywhere resolves to 1 kHz, not 500 Hz.
+    expect(audio.EQ_BAND_INDEX_MID).toBe(5);
+    expect(audio.EQ_BAND_FREQUENCIES[audio.EQ_BAND_INDEX_MID]).toBe(1000);
   });
 
   test("every band starts flat and reads back after being set", () => {

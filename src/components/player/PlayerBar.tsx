@@ -2,9 +2,13 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate } from "react-router";
 import { useAction } from "convex/react";
 import { api } from "@/convex/_generated/api";
+import "./meloPlayer.css";
 import { SeekBar } from "@/components/player/SeekBar";
 import { TransportControls } from "@/components/player/TransportControls";
+import { PlaybarActions } from "@/components/player/PlaybarActions";
 import { VolumeControl } from "@/components/player/VolumeControl";
+import { AudioSettingsPanel } from "@/components/player/AudioSettingsPanel";
+import { ShortcutsDialog } from "@/components/player/ShortcutsDialog";
 import { accentFromString, dominantColor } from "@/lib/covers";
 import { formatTime } from "@/lib/format";
 import { toPlayableYoutube } from "@/lib/playable";
@@ -18,10 +22,10 @@ import {
 } from "@/lib/mediaSession";
 import { formatRemaining, useSleepCountdown } from "@/lib/sleepTimer";
 import { formatSkipped } from "@/lib/introTrim";
-import { usePlayerStore } from "@/store/player";
+import { audioElementIsSource, usePlayerStore } from "@/store/player";
 import {
-  Heart,
   House,
+  Keyboard,
   ListMusic,
   Loader2,
   Maximize2,
@@ -29,11 +33,13 @@ import {
   Moon,
   Scissors,
   Search,
+  SlidersHorizontal,
   Undo2,
   X,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { toast } from "sonner";
+import { useTrackTitle } from "@/lib/trackTitles";
 
 type SessionLayout = "off" | "study" | "work" | "sleep";
 
@@ -70,7 +76,7 @@ function SleepTimerChip() {
   if (sleepEndsAt === null && !sleepAtSongEnd && !sleepAtQueueEnd) return null;
 
   return (
-    <div className="hidden shrink-0 items-center gap-1 rounded-full bg-white/[0.07] py-1 pr-0.5 pl-2 text-[10px] font-semibold text-muted-foreground sm:flex">
+    <div className="flex shrink-0 items-center gap-1 rounded-full bg-[var(--melo-surface)] py-1 pr-0.5 pl-2 text-[10px] font-semibold text-[var(--melo-muted)]">
       <Moon className="size-3 text-[rgb(var(--tint))]" aria-hidden="true" />
       <span className="tabular-nums">
         {sleepEndsAt !== null
@@ -122,7 +128,7 @@ function IntroTrimChip() {
       // in the one row that has no slack, and "Trimmed 12s" was wide enough to
       // squeeze the transport controls. The figure is still reachable, on
       // hover and to a screen reader, via the label.
-      <div className="hidden shrink-0 items-center rounded-full bg-white/[0.07] p-1 sm:flex">
+      <div className="flex shrink-0 items-center rounded-full bg-[var(--melo-surface)] p-1">
         <span
           className="grid size-6 place-items-center text-[rgb(var(--tint))]"
           title={`Trimmed ${formatSkipped(skipped)}`}
@@ -170,9 +176,9 @@ function IntroTrimChip() {
             description: "SYNQ will skip a silent lead-in automatically.",
           });
         }}
-        className="hidden shrink-0 items-center rounded-full p-2 text-muted-foreground/70 transition-colors hover:bg-white/[0.06] hover:text-foreground sm:flex lg:p-1.5"
+        className="mpb-pill"
       >
-        <Scissors className="size-3.5" aria-hidden="true" />
+        <Scissors className="size-[18px]" aria-hidden="true" />
       </button>
     );
   }
@@ -190,9 +196,10 @@ function IntroTrimChip() {
           toggleIntroTrim();
           toast("Smart intro trim off");
         }}
-        className="hidden shrink-0 items-center rounded-full p-2 text-[rgb(var(--tint))]/60 transition-colors hover:bg-white/[0.06] sm:flex lg:p-1.5"
+        data-on="true"
+        className="mpb-pill"
       >
-        <Scissors className="size-3.5" aria-hidden="true" />
+        <Scissors className="size-[18px]" aria-hidden="true" />
       </button>
     );
   }
@@ -214,9 +221,9 @@ function IntroTrimChip() {
       // squeezed the transport and could visibly jam the layout. The label
       // moved to `aria-label`/`title` so nothing is lost, and the footprint
       // now matches the queue button beside it.
-      className="hidden shrink-0 items-center rounded-full bg-white/[0.07] p-2 text-muted-foreground transition-colors hover:bg-white/[0.12] hover:text-foreground sm:flex lg:p-1.5"
+      className="mpb-pill"
     >
-      <Scissors className="size-3.5" aria-hidden="true" />
+      <Scissors className="size-[18px]" aria-hidden="true" />
     </button>
   );
 }
@@ -287,7 +294,7 @@ function ReadingSessionNav() {
       <button
         type="button"
         onClick={exitSession}
-        className="flex items-center gap-1.5 rounded-xl bg-brand px-2.5 py-2 text-xs font-semibold text-brand-foreground transition-transform hover:scale-[1.02]"
+        className="flex items-center gap-1.5 rounded-xl bg-brand px-2.5 py-2 text-xs font-semibold text-brand-foreground transition-transform [@media(hover:hover)]:hover:scale-[1.02]"
         title="End listening session"
       >
         <Minimize2 className="size-3.5" />
@@ -300,11 +307,18 @@ function ReadingSessionNav() {
 export function PlayerBar({ compact = false }: { compact?: boolean }) {
   const navigate = useNavigate();
   const current = usePlayerStore((s) => s.current);
+  // A local rename is what the listener called this track; the source title is
+  // still what search and provider calls use.
+  const currentTitle = useTrackTitle(current);
+  const localCover = usePlayerStore((s) => s.localCover);
+  const currentCover =
+    localCover && current && localCover.trackId === current.id
+      ? localCover.url
+      : current?.coverUrl;
   const isPlaying = usePlayerStore((s) => s.isPlaying);
   const isBuffering = usePlayerStore((s) => s.isBuffering);
   const currentTime = usePlayerStore((s) => s.currentTime);
   const duration = usePlayerStore((s) => s.duration);
-  const liked = usePlayerStore((s) => s.liked);
   // null ⇒ the track has no usable artist, so the name renders as plain text.
   const artistQuery = useMemo(
     () => artistSearchQuery(current?.artistName, current?.title),
@@ -313,8 +327,9 @@ export function PlayerBar({ compact = false }: { compact?: boolean }) {
   // Animated like heart — declared with the other hooks so the hook order
   // never changes (it used to live after an early return, which broke React's
   // rules of hooks and could crash the player bar).
-  const [likePulse, setLikePulse] = useState(false);
-  const toggleLike = usePlayerStore((s) => s.toggleLike);
+  // The Audio panel (melo's audio customization card) — open state lives
+  // here because the trigger button sits in the bar's right cluster.
+  const [audioPanelOpen, setAudioPanelOpen] = useState(false);
   const queueOpen = usePlayerStore((s) => s.queueOpen);
   const setQueueOpen = usePlayerStore((s) => s.setQueueOpen);
   const setFullscreen = usePlayerStore((s) => s.setFullscreen);
@@ -340,12 +355,12 @@ export function PlayerBar({ compact = false }: { compact?: boolean }) {
       `${current.title} ${current.artistName}`,
     );
     setAccent(seededAccent);
-    if (current.coverUrl) {
+    if (currentCover) {
       // Artwork extraction is a secondary enhancement. Keep it off the
       // critical path and avoid starting another decode for every quick
       // track change; the deterministic accent is already immediate.
       const timer = window.setTimeout(() => {
-        void dominantColor(current.coverUrl).then((c) => {
+        void dominantColor(currentCover).then((c) => {
           if (!cancelled && c) setAccent(c);
         });
       }, 180);
@@ -373,6 +388,14 @@ export function PlayerBar({ compact = false }: { compact?: boolean }) {
   // total swaps the chain stops and says so instead of repeating.
   const totalSwaps = useRef(0);
   const MAX_TOTAL_SWAPS = 3;
+  // A successful SoundCloud retry re-arms the one-refresh guard and clears the
+  // loading toast. Without this, a later expiry on the SAME track would look
+  // like a retry already spent, and the loading toast would never go away.
+  useEffect(() => {
+    if (!isPlaying || current?.source !== "soundcloud") return;
+    attempts.current = 0;
+    toast.dismiss("soundcloud-playback");
+  }, [current?.id, current?.source, isPlaying]);
   useEffect(() => {
     if (errorNonce === 0) return;
     const s = usePlayerStore.getState();
@@ -383,6 +406,27 @@ export function PlayerBar({ compact = false }: { compact?: boolean }) {
       lastErrorTrack.current = track.id;
       attempts.current = 0;
       rescueExhausted.current = false;
+    }
+    // SoundCloud has one honest recovery: ask its resolver for a fresh signed
+    // URL for THIS track. Re-searching by title would play a different
+    // recording, and its API never supplies YouTube alternatives. After one
+    // refresh, report the failure and leave the track in the queue.
+    if (track.source === "soundcloud") {
+      attempts.current += 1;
+      if (attempts.current === 1) {
+        toast.loading(`Refreshing SoundCloud stream for "${track.title}"…`, {
+          id: "soundcloud-playback",
+        });
+        s.retryCurrent();
+        return;
+      }
+      toast.error(`Couldn't play "${track.title}"`, {
+        id: "soundcloud-playback",
+        description:
+          "SoundCloud's stream may have expired. Retry to request a fresh one.",
+        action: { label: "Retry", onClick: () => s.retryCurrent() },
+      });
+      return;
     }
     if (totalSwaps.current >= MAX_TOTAL_SWAPS) {
       rescueExhausted.current = true;
@@ -421,7 +465,12 @@ export function PlayerBar({ compact = false }: { compact?: boolean }) {
     // First failure for this track: try to rescue the SAME song through the
     // resolved direct stream (the proxy path) — this covers videos that are
     // embed-restricted or region-blocked in the iframe but still streamable.
-    if (!track.audioUrl) {
+    //
+    // Deck ownership, not the mere presence of `audioUrl`, decides this. Every
+    // normal YouTube track carries `https://youtu.be/<id>` in that field as a
+    // label, so the old `!track.audioUrl` check skipped the rescue for every
+    // real song and went straight to re-searching for another upload.
+    if (!audioElementIsSource(track)) {
       rescueExhausted.current = true;
       toast.loading(`Finding a way to play "${track.title}"…`, {
         id: "yt-fallback",
@@ -614,14 +663,14 @@ export function PlayerBar({ compact = false }: { compact?: boolean }) {
     publishTrackMetadata(
       current
         ? {
-            title: current.title,
+            title: currentTitle || current.title,
             artistName: current.artistName,
             albumName: current.albumName ?? "SYNQ",
-            coverUrl: current.coverUrl ?? null,
+            coverUrl: currentCover ?? null,
           }
         : null,
     );
-  }, [current]);
+  }, [current, currentTitle]);
 
   // Keep lock-screen / headphone scrubber state synchronized with playback.
   useEffect(() => {
@@ -646,196 +695,224 @@ export function PlayerBar({ compact = false }: { compact?: boolean }) {
 
   if (!current) return <ReadingSessionNav />;
 
-  const isLiked = liked[current.id] !== undefined;
-  const rawDuration = duration || current.duration;
-  const playbackDuration =
-    Number.isFinite(rawDuration) && rawDuration > 0 ? rawDuration : 0;
-  const safeCurrentTime = Number.isFinite(currentTime)
-    ? Math.max(0, currentTime)
-    : 0;
-  const playbackProgress =
-    playbackDuration > 0
-      ? Math.min(100, (safeCurrentTime / playbackDuration) * 100)
-      : 0;
-
   return (
     <>
       <ReadingSessionNav />
+      {/* One playbar at every width: now playing | transport + scrubber |
+          tools. Below 768px the clusters wrap instead of shrinking, and the
+          tools cluster moves into the fullscreen player. Every size (72px art
+          on desktop, 48px on a phone) lives in meloPlayer.css. */}
       <footer
         data-playing={isPlaying}
-        className={cn(
-          /* `my-3` (not `sm:mb-0 sm:mt-3`) keeps the gap above the player equal to
-           the gap below it at every breakpoint. Asymmetric margins made the top
-           edge sit flush against the content above on tablets, and the 8px
-           mobile gap was swallowed by the player's outer glow. */
-          "mobile-player liquid-glass dynamic-island isolate z-40 mx-auto my-3 flex h-[68px] w-full min-w-0 max-w-[28rem] shrink-0 items-center gap-2 self-center overflow-hidden rounded-[1.6rem] border border-white/[0.1] px-2.5 transition-all duration-300 sm:h-auto sm:w-auto sm:max-w-none sm:rounded-none sm:border-x-0 sm:border-b-0 sm:px-4 sm:gap-3 lg:w-[min(92vw,760px)] lg:rounded-[2rem] lg:border lg:border-white/10 lg:px-3 lg:py-2 lg:shadow-[0_18px_60px_rgba(0,0,0,0.38)] lg:hover:scale-[1.01]",
-          compact
-            ? "sm:min-h-[60px] lg:min-h-[52px] lg:py-1"
-            : "sm:min-h-[76px] lg:min-h-[68px] lg:py-2",
-        )}
+        data-compact={compact ? "true" : undefined}
+        aria-label="Player"
+        className="melo-bar z-40 shrink-0"
       >
-        <div
-          className="mobile-island-aura pointer-events-none absolute inset-0"
-          aria-hidden="true"
-        />
-
-        {/* now playing */}
-        <div className="relative z-10 flex min-w-0 flex-1 items-center gap-2 sm:max-w-[34%] sm:gap-3 lg:max-w-[230px] lg:flex-none lg:basis-[230px]">
-          {/* The artwork IS the expand target on a phone. Tapping the cover to
-              open the now-playing view is the gesture people already reach for,
-              and a 40px cover is a far larger hit area than the small maximize
-              button on the other side of the island. It is a real button, so it
-              is also reachable by keyboard and announced by a screen reader. */}
-          <button
-            type="button"
-            aria-label="Open full-screen player"
-            onClick={() => setFullscreen(true)}
-            className="mobile-player-art touch-manipulation relative size-10 shrink-0 overflow-hidden rounded-[0.9rem] shadow-lg ring-1 ring-white/15 transition-transform active:scale-95 sm:size-11 lg:size-10 lg:rounded-md"
-          >
-            <img
-              src={current.coverUrl}
-              alt=""
-              className="size-full object-cover"
-            />
-            {isBuffering && (
-              <div className="absolute inset-0 flex items-center justify-center bg-black/40">
-                <Loader2 className="size-4 animate-spin text-white" />
-              </div>
-            )}
-          </button>
-          <div className="min-w-0 flex-1 overflow-hidden">
-            <div className="flex min-w-0 items-center gap-1.5">
-              <p
-                className={cn(
-                  "min-w-0 flex-1 truncate text-sm font-semibold",
-                  isPlaying && "text-[rgb(var(--tint))]",
-                )}
-              >
-                {current.title}
-              </p>
-              <span className="mobile-live-cue" aria-hidden="true">
-                <i />
-                <i />
-                <i />
-              </span>
-            </div>
-            <p className="block truncate text-xs text-muted-foreground">
-              {/* Tapping the artist is the fastest route to more of the same.
-                It was static text, so finding an artist's other songs meant
-                going back to search and typing the name by hand. Renders as
-                plain text when the track has no usable artist, rather than a
-                link that dead-ends into an empty result list. */}
-              {artistQuery ? (
-                <button
-                  type="button"
-                  onClick={() =>
-                    void navigate(
-                      `/search?q=${encodeURIComponent(artistQuery)}`,
-                    )
-                  }
-                  className="block max-w-full truncate text-left transition-colors hover:text-foreground hover:underline"
-                >
-                  {current.artistName}
-                </button>
-              ) : (
-                <span className="block max-w-full truncate">
-                  {current.artistName}
+        {/* `contents`: these three clusters ARE the bar at every width. The
+            phone layout reflows them; it does not swap in a second row. */}
+        <div className="melo-bar-wide">
+          <div className="melo-bar-left">
+            <button
+              type="button"
+              aria-label="Open full-screen player"
+              onClick={() => setFullscreen(true)}
+              data-fullscreen-trigger
+              className="melo-bar-art relative touch-manipulation"
+            >
+              <img src={currentCover} alt="" />
+              {isBuffering && (
+                <span className="absolute inset-0 grid place-items-center bg-black/40">
+                  <Loader2 className="size-4 animate-spin text-white" />
                 </span>
               )}
-            </p>
+            </button>
+            <div className="melo-bar-info">
+              <div className="melo-bar-meta">
+                <MarqueeText
+                  text={currentTitle || current.title}
+                  className="melo-bar-title"
+                />
+                <p className="melo-bar-artist truncate">
+                  {artistQuery ? (
+                    <button
+                      type="button"
+                      onClick={() =>
+                        void navigate(
+                          `/search?q=${encodeURIComponent(artistQuery)}`,
+                        )
+                      }
+                      className="block max-w-full truncate text-left transition-colors hover:text-foreground hover:underline"
+                    >
+                      {current.artistName}
+                    </button>
+                  ) : (
+                    <span className="block max-w-full truncate">
+                      {current.artistName}
+                    </span>
+                  )}
+                </p>
+              </div>
+              <PlaybarActions />
+            </div>
+            {/* Phones hide the tools cluster, which holds the only other
+                fullscreen button. The artwork is tappable but does not say so,
+                so the same action gets an explicit target in this row. */}
+            <button
+              type="button"
+              aria-label="Open full-screen player"
+              title="Full screen"
+              onClick={() => setFullscreen(true)}
+              data-fullscreen-trigger
+              className="ml-auto grid size-11 shrink-0 place-items-center rounded-full text-muted-foreground transition-colors hover:text-foreground md:hidden"
+            >
+              <Maximize2 className="size-4" />
+            </button>
           </div>
-          {/* Like lives in the fullscreen player — the mobile bar only needs
-            play controls; keeping it here squeezed the title into the
-            transport buttons and they collided on small screens. */}
-          <button
-            type="button"
-            aria-label={
-              isLiked ? "Remove from liked songs" : "Add to liked songs"
-            }
-            onClick={() => {
-              toggleLike(current.id);
-              setLikePulse(true);
-              setTimeout(() => setLikePulse(false), 400);
-            }}
-            className={cn(
-              "hidden shrink-0 rounded-full p-1.5 transition-all hover:scale-110 lg:block",
-              isLiked
-                ? "text-[rgb(var(--tint))]"
-                : "text-muted-foreground hover:text-foreground",
-            )}
-          >
-            <Heart
-              className={cn(
-                "size-4 transition-transform duration-300",
-                isLiked && "fill-current scale-110",
-                likePulse && "animate-ping-once",
-              )}
+
+          <div className="melo-bar-center">
+            <TransportControls />
+            <div className="mpb-scrub">
+              <span className="melo-time">{formatTime(currentTime)}</span>
+              <SeekBar className="min-w-0 flex-1" />
+              <span className="melo-time" data-side="right">
+                {formatTime(duration || current.duration)}
+              </span>
+            </div>
+          </div>
+
+          <div className="melo-bar-right">
+            <SleepTimerChip />
+            <IntroTrimChip />
+            <button
+              type="button"
+              aria-label="Open audio settings"
+              aria-expanded={audioPanelOpen}
+              title="Audio settings"
+              data-on={audioPanelOpen ? "true" : undefined}
+              onClick={() => setAudioPanelOpen(!audioPanelOpen)}
+              className="mpb-pill"
+            >
+              <SlidersHorizontal className="size-[18px]" />
+            </button>
+            <ShortcutsDialog
+              trigger={
+                <button
+                  type="button"
+                  aria-label="Keyboard shortcuts"
+                  title="Keyboard shortcuts"
+                  className="mpb-pill"
+                >
+                  <Keyboard className="size-[18px]" />
+                </button>
+              }
             />
-          </button>
-        </div>
-
-        {/* transport + seek — timestamps are desktop-only; on mobile the
-            seekbar sits alone so prev/play/next never collide with them */}
-        <div className="relative z-10 flex w-auto shrink-0 flex-col items-center gap-0.5 sm:min-w-0 sm:flex-1 sm:basis-0 lg:min-w-0">
-          <TransportControls className="sm:hidden" compact />
-          <TransportControls className="hidden sm:grid" />
-          <div className="hidden w-full max-w-xl items-center gap-2 sm:flex">
-            <span className="w-11 shrink-0 text-right text-[10px] font-medium tabular-nums text-muted-foreground">
-              {formatTime(currentTime)}
-            </span>
-            <SeekBar className="min-w-0 flex-1" />
-            <span className="w-11 shrink-0 text-[10px] font-medium tabular-nums text-muted-foreground">
-              {formatTime(duration || current.duration)}
-            </span>
+            <button
+              type="button"
+              aria-label="Open queue"
+              title="Queue"
+              data-on={queueOpen ? "true" : undefined}
+              onClick={() => setQueueOpen(!queueOpen)}
+              className="mpb-pill"
+            >
+              <ListMusic className="size-[18px]" />
+            </button>
+            <VolumeControl className="mpb-bar-volume" />
+            <button
+              type="button"
+              aria-label="Open full-screen player"
+              title="Full screen"
+              onClick={() => setFullscreen(true)}
+              data-fullscreen-trigger
+              className="mpb-pill"
+            >
+              <Maximize2 className="size-[18px]" />
+            </button>
           </div>
-        </div>
-
-        {/* right cluster — desktop keeps the status chips + queue + volume +
-            expand. The mobile bar is a 68px island holding art, title, the
-            transport and the expand chevron, and the footer clips overflow:
-            the sleep and intro-trim chips are wide text pills, so with both
-            armed they pushed the transport out from under them. They are
-            hidden below `sm` and both controls have a home in the fullscreen
-            player, which is one tap away on a phone. */}
-        <div className="relative z-10 flex w-auto shrink-0 items-center justify-end gap-0.5">
-          <SleepTimerChip />
-          <IntroTrimChip />
-          <button
-            type="button"
-            aria-label="Open queue"
-            onClick={() => setQueueOpen(!queueOpen)}
-            className={cn(
-              "hidden rounded-full p-2 transition-colors hover:bg-white/[0.06] sm:block lg:p-1.5",
-              queueOpen
-                ? "text-[rgb(var(--tint))]"
-                : "text-muted-foreground hover:text-foreground",
-            )}
-          >
-            <ListMusic className="size-4" />
-          </button>
-          <VolumeControl className="hidden md:flex lg:scale-90 lg:origin-right" />
-          <button
-            type="button"
-            aria-label="Open full-screen player"
-            onClick={() => setFullscreen(true)}
-            className="mobile-expand-button touch-manipulation rounded-full p-2 text-muted-foreground transition-colors hover:bg-white/[0.06] hover:text-foreground active:scale-90"
-          >
-            <Maximize2 className="size-4" />
-          </button>
-        </div>
-
-        <div
-          className="mobile-player-progress"
-          role="progressbar"
-          aria-label="Playback progress"
-          aria-valuemin={0}
-          aria-valuemax={100}
-          aria-valuenow={Math.round(playbackProgress)}
-          aria-valuetext={`${formatTime(safeCurrentTime)} of ${formatTime(playbackDuration)}`}
-        >
-          <span style={{ transform: `scaleX(${playbackProgress / 100})` }} />
         </div>
       </footer>
+      {/* The Audio panel floats above the bar (fixed, so the bar's own box
+          never clips it) and closes on outside click, Escape, or its header. */}
+      <AudioSettingsPanel
+        open={audioPanelOpen}
+        onClose={() => setAudioPanelOpen(false)}
+      />
     </>
+  );
+}
+
+/**
+ * melo's playbar title: a single line that, when it overflows, scrolls
+ * slowly end-to-end under a right-edge fade instead of truncating with an
+ * ellipsis. The shift distance is measured (scrollWidth vs clientWidth) and
+ * passed to the keyframes as `--marquee-shift`, so the animation always
+ * travels exactly the hidden amount and rests at each end before turning
+ * around — no fractional letters stranded mid-fade.
+ */
+function MarqueeText({
+  text,
+  className,
+}: {
+  text: string;
+  className?: string;
+}) {
+  const outerRef = useRef<HTMLDivElement>(null);
+  const innerRef = useRef<HTMLParagraphElement>(null);
+  const [shift, setShift] = useState(0);
+
+  useEffect(() => {
+    const measure = () => {
+      const outer = outerRef.current;
+      const inner = innerRef.current;
+      if (!outer || !inner) return;
+      const over = inner.scrollWidth - outer.clientWidth;
+      // A 4px tolerance keeps a just-fitting title from crawling.
+      setShift(over > 4 ? over : 0);
+    };
+    measure();
+    // happy-dom (the test environment) has no ResizeObserver; a bare
+    // reference would throw inside the render tree and take the whole shell
+    // down. Without the observer the marquee still measures once on mount
+    // and on window resize — it just misses container-only resizes, which
+    // only matter in a real browser that has the API anyway.
+    if (typeof ResizeObserver === "undefined") {
+      window.addEventListener("resize", measure);
+      return () => {
+        window.removeEventListener("resize", measure);
+      };
+    }
+    const observer = new ResizeObserver(measure);
+    if (outerRef.current) observer.observe(outerRef.current);
+    window.addEventListener("resize", measure);
+    return () => {
+      observer.disconnect();
+      window.removeEventListener("resize", measure);
+    };
+  }, [text]);
+
+  return (
+    <div
+      ref={outerRef}
+      className={cn(
+        "title-marquee-outer min-w-0 flex-1 overflow-hidden",
+        shift > 0 && "title-marquee-scrolling",
+      )}
+      aria-hidden={false}
+    >
+      <p
+        ref={innerRef}
+        className={cn(
+          "inline-block whitespace-nowrap",
+          shift > 0 && "title-marquee-run",
+          className,
+        )}
+        style={
+          shift > 0
+            ? ({ "--marquee-shift": `${shift + 24}px` } as React.CSSProperties)
+            : undefined
+        }
+      >
+        {text}
+      </p>
+    </div>
   );
 }
