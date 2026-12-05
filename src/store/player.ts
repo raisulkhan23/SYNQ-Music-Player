@@ -70,6 +70,11 @@ import {
   readCardTransparency,
 } from "@/lib/cardTransparency";
 import {
+  GLASS_BLUR_KEY,
+  applyGlassBlur,
+  readGlassBlur,
+} from "@/lib/glassBlur";
+import {
   ANIMATION_LEVEL_KEY,
   applyAnimationLevel,
   readAnimationLevel,
@@ -925,6 +930,12 @@ interface PlayerStore {
   /** 0 = solid panels, 80 = maximum see-through. */
   cardTransparency: number;
   setCardTransparency: (value: number) => void;
+  /** Glass blur intensity, 0–100 (100 = shipped default). */
+  glassBlur: number;
+  setGlassBlur: (value: number) => void;
+  /** Densify glass on bright personal wallpapers for legibility. */
+  brightWallpaperAdapt: boolean;
+  setBrightWallpaperAdapt: (value: boolean) => void;
   /**
    * The wallpaper the app is SHOWING right now — a loadable URL (a resolved
    * `blob:` object URL for an uploaded file, or the remote URL itself).
@@ -5941,6 +5952,17 @@ export const usePlayerStore = create<PlayerStore>()((set, get) => {
       const next = applyCardTransparency(value);
       writeSetting(CARD_TRANSPARENCY_KEY, String(next));
       set({ cardTransparency: next });
+    },
+    glassBlur: readGlassBlur(),
+    setGlassBlur: (value) => {
+      const next = applyGlassBlur(value);
+      writeSetting(GLASS_BLUR_KEY, String(next));
+      set({ glassBlur: next });
+    },
+    brightWallpaperAdapt: readBool("ss.brightWallpaperAdapt", true),
+    setBrightWallpaperAdapt: (value) => {
+      writeSetting("ss.brightWallpaperAdapt", value ? "1" : "0");
+      set({ brightWallpaperAdapt: value });
     },
     toggleLiquidGlass: () =>
       set((state) => {

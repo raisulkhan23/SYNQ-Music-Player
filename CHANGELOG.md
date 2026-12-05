@@ -7,6 +7,46 @@ and semantic versioning.
 
 ---
 
+## [1.0.3] - 2026-12-05: Glass that adapts
+
+### Added
+
+#### One glass material, tuned in Settings
+
+`src/glass.css` now defines the whole surface scale in one place: four tiers
+(subtle, frosted, liquid, solid) with a shared rim light, shadow depth and
+artwork bleed, so the sidebar, menus, player and dialogs read as one material
+instead of four unrelated blur recipes.
+
+Settings → Appearance gained the two controls that make it personal:
+
+- **Glass blur** scales every frosted surface from sharp (0) to the shipped
+default (100). The radii are written to CSS custom properties, so the app
+updates live without a React re-render, and the saved value is restored before
+first paint. Dense settings surfaces and the phone breakpoint scale from the
+same value, so 0 means 0 everywhere.
+- **Bright-wallpaper adaptation** samples a personal wallpaper once per change
+  (16×16 canvas, WCAG luminance), never per frame. A bright image densifies the
+  glass tiers and shell surfaces and strengthens the dark-theme scrim, keeping
+  muted copy legible. A toggle turns it off when the photo should stay
+  untouched.
+
+Both preferences persist through the player store and sync with the account,
+like card transparency.
+
+### Changed
+
+- 44px hit areas and a one-row phone top bar keep the glass comfortable by
+  touch.
+- The sidebar, settings page and player bar carry the same 28px panel corner.
+
+### Fixed
+
+- Setting glass blur to 0 left the dense settings panels and the mobile
+  breakpoint blurred; both now derive their radius from the scaled base value.
+
+---
+
 ## [1.0.2] - 2026-11-28: Centred playbar, one audio editor
 
 ### Changed

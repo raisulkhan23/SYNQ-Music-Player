@@ -23,18 +23,24 @@ jobs:
         with:
           node-version: 20
       - run: npm ci
+      - name: Read app version
+        id: version
+        shell: bash
+        run: echo "value=$(node -p "require('./package.json').version")" >> "$GITHUB_OUTPUT"
       - run: npm run desktop:installer
-      # electron-builder names the file after the package version, which would
-      # break the download links on the landing page at every version bump.
-      # Publish one stable filename instead.
-      - name: Stage installer under a stable name
+      # The installer ships with the version in its name, and a stable copy is
+      # attached beside it so the landing page's `latest/download` link keeps
+      # working across version bumps.
+      - name: Stage installer (versioned + stable)
+        shell: bash
         run: |
           mkdir -p dist-win
+          cp desktop-dist/*.exe "dist-win/SYNQ-Setup-${{ steps.version.outputs.value }}.exe"
           cp desktop-dist/*.exe dist-win/synq-windows-setup.exe
       - uses: actions/upload-artifact@v4
         with:
           name: windows-installer
-          path: dist-win/synq-windows-setup.exe
+          path: dist-win/*.exe
           if-no-files-found: error
 
   android:
@@ -45,7 +51,7 @@ jobs:
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
-          java-version: 17
+          java-version: 21
       # `android/local.properties` is machine-specific and not committed, so a
       # clean runner has no SDK at all and Gradle dies with "SDK location not
       # found". Install the exact platform this project compiles against.
@@ -121,15 +127,17 @@ jobs:
           else
             gradle assembleDebug --no-daemon --stacktrace
           fi
-      - name: Stage APK under a stable name
+      - name: Stage APK (versioned + stable)
         run: |
           mkdir -p dist-apk
           APK=$(find android/app/build/outputs/apk -name '*.apk' | head -n1)
+          VERSION=$(node -p "require('./package.json').version")
+          cp "$APK" "dist-apk/synq-android-${VERSION}.apk"
           cp "$APK" dist-apk/synq-android.apk
       - uses: actions/upload-artifact@v4
         with:
           name: android-apk
-          path: dist-apk/synq-android.apk
+          path: dist-apk/*.apk
           if-no-files-found: error
 
   release:

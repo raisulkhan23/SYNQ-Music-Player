@@ -215,7 +215,7 @@ export default function DownloadHub() {
         id: "android" as const,
         title: "Android",
         detail: "APK, ~5.5 MB. Sideload it on your phone.",
-        href: publicAsset("installers/synq-android.apk"),
+        href: publicAsset("installers/synq-android-1.0.3.apk"),
         action: "Download .apk",
         icon: Smartphone,
       },

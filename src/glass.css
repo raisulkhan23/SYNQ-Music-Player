@@ -131,7 +131,8 @@ html.light {
 .glass-liquid.glass-dense,
 .glass-frosted.glass-dense {
   --glass-surface: 88%;
-  --glass-blur: 20px;
+  /* Scaled from the base radius so the blur slider reaches these too. */
+  --glass-blur: calc(var(--glass-blur-liquid) * 0.83);
 }
 
 /* Pill-scale controls. The tier's background shorthand outranks Tailwind's
@@ -216,10 +217,10 @@ html.light .glass-liquid {
 /* Too many live blurs on a phone: smaller radii, same material. */
 @media (max-width: 767px) {
   .glass-frosted {
-    --glass-blur: 12px;
+    --glass-blur: calc(var(--glass-blur-frosted) * 0.67);
   }
   .glass-liquid {
-    --glass-blur: 16px;
+    --glass-blur: calc(var(--glass-blur-liquid) * 0.67);
   }
 }
 
