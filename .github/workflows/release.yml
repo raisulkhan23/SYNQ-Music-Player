@@ -56,8 +56,15 @@ jobs:
           gradle-version: '8.14.3'
       - uses: android-actions/setup-android@v3
         with:
-          acceptAndroidSdkLicenses: true
+          accept-android-sdk-licenses: true
+          log-accepted-android-sdk-licenses: true
           packages: 'platform-tools platforms;android-36 build-tools;36.0.0'
+      # The action's license acceptance only covers a subset; pipe `yes` through
+      # sdkmanager afterwards to clear the rest before the Gradle build runs.
+      - name: Accept remaining Android SDK licenses
+        run: |
+          SDKMANAGER=$(find "$ANDROID_HOME" -name sdkmanager -type f | head -n 1)
+          yes | "$SDKMANAGER" --licenses
       - run: npm ci
       # Optional signed release build. If the keystore secrets are present we
       # decode the keystore, write android/keystore.properties, and build a
