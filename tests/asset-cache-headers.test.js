@@ -30,11 +30,127 @@ function headerBlockFor(rulePath) {
   return block.join("\n");
 }
 
+/** Every rule in the file, in order. Pages applies every rule that matches. */
+function headerRules() {
+  const out = [];
+  let current = null;
+  for (const raw of headers.split("\n")) {
+    if (raw.trim() === "" || raw.trimStart().startsWith("#")) continue;
+    if (!raw.startsWith(" ")) {
+      current = { pattern: raw.trim(), headers: {} };
+      out.push(current);
+      continue;
+    }
+    if (!current) continue;
+    const [name, ...rest] = raw.trim().split(":");
+    current.headers[name.trim()] = rest.join(":").trim();
+  }
+  return out;
+}
+
+/** Pages allows one splat per pattern, and it matches anything. */
+function patternMatches(pattern, urlPath) {
+  const star = pattern.indexOf("*");
+  if (star === -1) return pattern === urlPath;
+  const head = pattern.slice(0, star);
+  const tail = pattern.slice(star + 1);
+  return (
+    urlPath.length >= head.length + tail.length &&
+    urlPath.startsWith(head) &&
+    urlPath.endsWith(tail)
+  );
+}
+
+/** The Cache-Control a request would receive, from every matching rule. */
+function cacheControlFor(urlPath) {
+  return headerRules()
+    .filter((rule) => patternMatches(rule.pattern, urlPath))
+    .map((rule) => rule.headers["Cache-Control"])
+    .filter(Boolean)
+    .join(", ");
+}
+
+/**
+ * Extensions that can appear under /assets. Vite emits .js and .css today; the
+ * rest are here so a future asset type does not silently lose its year.
+ */
+const ASSET_EXTENSIONS = [
+  "js",
+  "css",
+  "woff2",
+  "woff",
+  "png",
+  "jpg",
+  "jpeg",
+  "webp",
+  "avif",
+  "svg",
+  "gif",
+  "ico",
+  "wasm",
+  "mp4",
+];
+
 describe("first-load delivery is cacheable and not serialised", () => {
   test("hashed bundles are immutable for a year", () => {
-    const block = headerBlockFor("/assets/*");
-    expect(block).toContain("max-age=31536000");
-    expect(block).toContain("immutable");
+    for (const file of [
+      "/assets/index-DDY75jkF.js",
+      "/assets/index-Bx8kd0Qz.css",
+    ]) {
+      expect(cacheControlFor(file)).toContain("max-age=31536000");
+      expect(cacheControlFor(file)).toContain("immutable");
+    }
+  });
+
+  test("only real asset extensions inherit the year", () => {
+    const immutable = headerRules().filter((rule) =>
+      (rule.headers["Cache-Control"] ?? "").includes("immutable"),
+    );
+    expect(immutable.length).toBeGreaterThan(0);
+    for (const rule of immutable) {
+      // Suffix match on a build-asset extension, nothing broader.
+      expect(rule.pattern.startsWith("/assets/*.")).toBe(true);
+      expect(ASSET_EXTENSIONS).toContain(rule.pattern.slice("/assets/*.".length));
+    }
+    // The two types Vite actually writes into dist/assets.
+    const patterns = immutable.map((rule) => rule.pattern);
+    expect(patterns).toContain("/assets/*.js");
+    expect(patterns).toContain("/assets/*.css");
+  });
+
+  test("no bare /assets rule can cache the SPA shell", () => {
+    // Pages answers a missing path under /assets with the app shell, and header
+    // rules match the REQUEST path, not the file that ends up being served. A
+    // bare `/assets/*` rule therefore handed index.html a year of immutable
+    // caching under whatever URL was missing.
+    expect(headerRules().some((rule) => rule.pattern === "/assets/*")).toBe(
+      false,
+    );
+    for (const urlPath of [
+      "/",
+      "/home",
+      "/about",
+      "/assets/",
+      "/assets/missing",
+      "/assets/missing.html",
+      "/assets/missing.json",
+      "/assets/manifest.webmanifest",
+    ]) {
+      expect(cacheControlFor(urlPath)).toBe("");
+    }
+  });
+
+  test("a missing asset answers with a 404 page, not the app shell", () => {
+    // The residual case: a path that already claims to be a .js asset still
+    // matches the .js rule. A 404.html INSIDE the asset directory makes Pages
+    // answer 404 for those paths, so what a year of immutable caching can hold
+    // is a small not-found page rather than the whole application. A nested
+    // 404 only covers its own directory, so client-side routes still get the
+    // shell; a top-level 404.html would disable the fallback entirely.
+    expect(existsSync(path.join(root, "public/assets/404.html"))).toBe(true);
+    expect(existsSync(path.join(root, "public/404.html"))).toBe(false);
+    const page = readFileSync(path.join(root, "public/assets/404.html"), "utf8");
+    expect(page).toContain("<!doctype html>");
   });
 
   test("the document itself still revalidates", () => {

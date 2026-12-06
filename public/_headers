@@ -5,8 +5,60 @@
 # reload re-validate roughly 700 kB of compressed JS over the network before it
 # could be reused. A hashed filename is a new URL whenever the content changes,
 # so those files are safe to keep for a year.
+#
+# The rule is per extension, NOT `/assets/*`, because Pages falls back to the
+# SPA shell when a path under /assets has no file: a request for a missing
+# /assets/whatever.js answers 200 with index.html, and header rules match the
+# REQUEST path, not the file that ends up being served. A bare `/assets/*` rule
+# therefore handed the app shell a year of immutable caching under a .js URL,
+# so the browser kept serving HTML for that path long after the real file
+# shipped. Only paths that look like a build asset inherit the year now; every
+# other shape (extensionless routes, .html, .json, and the shell fallback)
+# falls through to Pages' default `max-age=0, must-revalidate`.
+#
+# One splat per pattern is the Pages limit, which is why these are suffix
+# matches rather than a single rule listing every extension.
 
-/assets/*
+/assets/*.js
+  Cache-Control: public, max-age=31536000, immutable
+
+/assets/*.css
+  Cache-Control: public, max-age=31536000, immutable
+
+/assets/*.woff2
+  Cache-Control: public, max-age=31536000, immutable
+
+/assets/*.woff
+  Cache-Control: public, max-age=31536000, immutable
+
+/assets/*.png
+  Cache-Control: public, max-age=31536000, immutable
+
+/assets/*.jpg
+  Cache-Control: public, max-age=31536000, immutable
+
+/assets/*.jpeg
+  Cache-Control: public, max-age=31536000, immutable
+
+/assets/*.webp
+  Cache-Control: public, max-age=31536000, immutable
+
+/assets/*.avif
+  Cache-Control: public, max-age=31536000, immutable
+
+/assets/*.svg
+  Cache-Control: public, max-age=31536000, immutable
+
+/assets/*.gif
+  Cache-Control: public, max-age=31536000, immutable
+
+/assets/*.ico
+  Cache-Control: public, max-age=31536000, immutable
+
+/assets/*.wasm
+  Cache-Control: public, max-age=31536000, immutable
+
+/assets/*.mp4
   Cache-Control: public, max-age=31536000, immutable
 
 # /public assets keep their URL, so they carry a `?v=` suffix that is bumped

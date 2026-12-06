@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Asset not found</title>
+    <style>
+      :root { color-scheme: dark; }
+      body {
+        margin: 0;
+        min-height: 100dvh;
+        display: grid;
+        place-items: center;
+        background: #0b0c11;
+        color: #e8ecf2;
+        font: 15px/1.6 system-ui, sans-serif;
+        text-align: center;
+      }
+      p { margin: 0; max-width: 32rem; padding: 0 1.5rem; }
+      code { color: #cbf48f; }
+    </style>
+  </head>
+  <body>
+    <!--
+      This file is deliberate. Cloudflare Pages answers a path under /assets
+      that has no file with the SPA shell, and header rules match the REQUEST
+      path, so a missing /assets/* entry used to be cached as the whole app.
+      A 404.html inside the asset directory makes Pages answer 404 for missing
+      assets while leaving the SPA fallback intact for real routes: a nested
+      404 only covers its own directory. Never move this to the output root,
+      which would disable the fallback for every client-side route.
+    -->
+    <p>
+      <strong>That asset is not part of this build.</strong><br />
+      If you are seeing this inside the app, a stale bundle is asking for a file
+      that has been replaced. Reload, and the current build will load its own
+      <code>assets</code>.
+    </p>
+  </body>
+</html>
