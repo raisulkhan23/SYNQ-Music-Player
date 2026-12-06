@@ -127,9 +127,6 @@ describe("settings glass reads the blur slider at every width", () => {
         );
         // A numeric radius here is the bug: it ignores the slider.
         expect(backdrop).not.toMatch(/blur\(\d/);
-        expect(declarations.get("-webkit-backdrop-filter")).toContain(
-          "blur(var(--settings-glass-blur))",
-        );
         // The radius itself must be expressed through the slider's variable.
         expect(declarations.get("--settings-glass-blur")).toBe(
           `calc(var(--glass-blur-liquid, 24px) * ${
@@ -161,6 +158,29 @@ describe("settings glass reads the blur slider at every width", () => {
       if (label === "desktop") expect(jumpDefault).toBeCloseTo(18, 1);
     });
   }
+
+  test("the settings rules rely on the build's own prefixing, not a manual twin", () => {
+    // A hand-written `-webkit-backdrop-filter` copy of the same declaration
+    // makes Tailwind's minifier keep the prefixed one and drop the standard
+    // property, which Chrome ignores: the panel then shipped with no blur at
+    // all. The build adds the prefix itself, so the source must not.
+    for (const selector of [
+      ".settings-liquid-glass",
+      ".settings-jump-bar",
+      ".settings-jump-glass",
+    ]) {
+      const bodies = rules
+        .filter((r) => r.selectors.includes(selector))
+        .map((r) => r.body);
+      expect(bodies.length).toBeGreaterThan(0);
+      expect(bodies.join("\n")).toContain(
+        "backdrop-filter: blur(var(--settings-glass-blur))",
+      );
+      // `none !important` twins in the no-glass rules are fine; a prefixed
+      // copy of the blur declaration is what loses the standard property.
+      expect(bodies.join("\n")).not.toContain("-webkit-backdrop-filter: blur(");
+    }
+  });
 
   test("the slider is what writes the variable these rules read", () => {
     expect(blurLib).toContain('"--glass-blur-liquid"');
