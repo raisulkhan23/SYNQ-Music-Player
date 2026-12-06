@@ -1,0 +1,32 @@
+name: Mirror from canonical
+
+# This repository is a read-only mirror of raisulkhan23/synqmusic. The tree is
+# replaced from the canonical branch on a schedule, so nothing here builds,
+# deploys or publishes on its own. See docs/RELEASING.md in the canonical repo.
+on:
+  schedule:
+    # Hourly, at 17 past. Run the workflow by hand for an immediate sync.
+    - cron: '17 * * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: mirror-from-canonical
+  cancel-in-progress: false
+
+jobs:
+  mirror:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Identify the commit
+        run: |
+          git config user.name "synq-mirror"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+      - name: Sync the canonical tree
+        run: node .github/sync-mirror.mjs
