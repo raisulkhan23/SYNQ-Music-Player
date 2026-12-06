@@ -24,6 +24,8 @@ export class FxChain {
   readonly input: GainNode;
   readonly output: GainNode;
   private units = new Map<string, FxUnit>();
+  /** Instance key -> catalog id, for labels and for the honest failure list. */
+  private catalogIds = new Map<string, string>();
   /** Ids the device refused to build, so the UI can be honest about them. */
   private failed = new Set<string>();
   private wired: string[] = [];
@@ -55,20 +57,25 @@ export class FxChain {
    */
   apply(state: FxChainState): void {
     if (this.disposed) return;
+    // `order` holds instance keys, not catalog ids: two echoes in one chain are
+    // two different effects. Resolve each key to its definition before building.
     const desired = state.bypass
       ? []
-      : state.order.filter((id) => state.instances[id]?.enabled);
+      : state.order.filter((key) => state.instances[key]?.enabled);
 
     // Build what is missing before tearing anything down, so an effect that
     // fails to build leaves the existing chain intact.
-    for (const id of desired) {
-      if (this.units.has(id)) continue;
-      const unit = buildFxUnit(this.ctx, id);
+    for (const key of desired) {
+      const instance = state.instances[key];
+      if (!instance) continue;
+      this.catalogIds.set(key, instance.id);
+      if (this.units.has(key)) continue;
+      const unit = buildFxUnit(this.ctx, instance.id);
       if (unit) {
-        this.units.set(id, unit);
-        this.failed.delete(id);
+        this.units.set(key, unit);
+        this.failed.delete(key);
       } else {
-        this.failed.add(id);
+        this.failed.add(key);
       }
     }
 
@@ -140,16 +147,17 @@ export class FxChain {
 
   /** Human-readable order, for the panel's chain diagram. */
   describe(): { id: string; label: string }[] {
-    return this.wired.map((id) => ({
-      id,
-      label: fxDefinition(id)?.label ?? id,
-    }));
+    return this.wired.map((key) => {
+      const id = this.catalogIds.get(key) ?? key;
+      return { id, label: fxDefinition(id)?.label ?? id };
+    });
   }
 
   destroy(): void {
     this.disposed = true;
     for (const unit of this.units.values()) unit.destroy();
     this.units.clear();
+    this.catalogIds.clear();
     this.wired = [];
     try {
       this.input.disconnect();

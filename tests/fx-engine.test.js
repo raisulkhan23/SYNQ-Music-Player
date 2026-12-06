@@ -423,3 +423,49 @@ describe("envelope effects process samples", () => {
     expect(Math.abs(sharpened - softened)).toBeGreaterThan(0.001);
   });
 });
+
+describe("chain state as the store produces it", () => {
+  // The store keys every instance (`dist.tape#k3f`), because a chain can hold
+  // two of the same effect. A chain that reads the ORDER as catalog ids builds
+  // nothing at all, which is exactly what shipped: every effect failed to
+  // build in the browser while these tests stayed green on id-shaped state.
+  const keyed = (key, id, params = {}) => ({
+    bypass: false,
+    order: [key],
+    instances: { [key]: { id, enabled: true, params: { ...fxDefaults(id), ...params } } },
+  });
+
+  test("an instance key builds the effect it points at", () => {
+    const { ctx, nodes } = makeStubContext();
+    const chain = new FxChain(ctx);
+    chain.apply(keyed("filt.low-pass#abc", "filt.low-pass"));
+    expect(chain.activeIds()).toEqual(["filt.low-pass#abc"]);
+    expect(chain.failedIds()).toEqual([]);
+    // A biquad really exists in the graph, not just a label.
+    expect(nodes.some((entry) => entry.kind === "biquad")).toBe(true);
+    chain.destroy();
+  });
+
+  test("two instances of the same effect are two units", () => {
+    const { ctx } = makeStubContext();
+    const chain = new FxChain(ctx);
+    chain.apply({
+      bypass: false,
+      order: ["time.delay#one", "time.delay#two"],
+      instances: {
+        "time.delay#one": { id: "time.delay", enabled: true, params: fxDefaults("time.delay") },
+        "time.delay#two": { id: "time.delay", enabled: true, params: fxDefaults("time.delay") },
+      },
+    });
+    expect(chain.activeIds()).toHaveLength(2);
+    chain.destroy();
+  });
+
+  test("the label describes the effect, not the key", () => {
+    const { ctx } = makeStubContext();
+    const chain = new FxChain(ctx);
+    chain.apply(keyed("k7", "dist.tape"));
+    expect(chain.describe()).toEqual([{ id: "dist.tape", label: "Tape saturation" }]);
+    chain.destroy();
+  });
+});

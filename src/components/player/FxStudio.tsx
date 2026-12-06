@@ -257,6 +257,10 @@ function Spectrum() {
       }
       g.setTransform(dpr, 0, 0, dpr, 0, 0);
       g.clearRect(0, 0, width, height);
+      // A baseline first: silence, a hidden tab or a paused track must still
+      // look like a spectrum at rest instead of an empty rectangle.
+      g.fillStyle = "rgba(255,255,255,0.12)";
+      g.fillRect(0, height - 1, width, 1);
       if (analyser) {
         if (!data || data.length !== analyser.frequencyBinCount) {
           data = new Uint8Array(analyser.frequencyBinCount);
@@ -278,7 +282,9 @@ function Spectrum() {
       }
       frame = requestAnimationFrame(draw);
     };
-    frame = requestAnimationFrame(draw);
+    // Draw once now, so the canvas is correct even when rAF is throttled (a
+    // background tab, a minimised window) and the panel is opened in that state.
+    draw();
     return () => cancelAnimationFrame(frame);
   }, []);
   return (

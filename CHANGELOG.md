@@ -34,6 +34,24 @@ so a restored preset survives a graph rebuild. `hasAudioProcessing()` includes
 the chain, which means enabling any effect moves a YouTube track onto the
 audio deck through the existing re-route path.
 
+### Fixed
+
+#### Effects never reached the graph
+
+`FxChain.apply` read the chain order as catalog ids, but the store keys every
+instance so one chain can hold the same effect twice. Every effect therefore
+built nothing, and `unsupportedFxIds()` listed each one as unsupported while
+the panel showed it enabled. The order now resolves through
+`state.instances[key].id`, and three tests use store-shaped state so an
+id-as-key chain cannot pass again.
+
+#### A blank spectrum in a silent panel
+
+The spectrum canvas drew only inside a `requestAnimationFrame` loop, so a
+throttled frame (a background tab, a minimised window, the first paint) left
+an empty rectangle. It draws one frame synchronously and keeps a baseline, so
+silence looks like silence.
+
 ### Changed
 
 #### Landing page
