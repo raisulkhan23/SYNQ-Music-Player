@@ -1,1 +1,14 @@
+# Old unversioned Android download URL.
+#
+# APKs ship with their version in the file name (see docs/RELEASING.md), so
+# `/installers/synq-android.apk` is not a file any more. Anyone who kept the old
+# link gets a permanent redirect to the current build instead of an old one,
+# including the copy that is still sitting in the edge cache under this path:
+# Pages evaluates this file before it serves an asset.
+#
+# This line has to stay above the SPA fallback, which would otherwise answer
+# with the app shell and a 200.
+/installers/synq-android.apk    /installers/synq-android-1.0.3.apk    301
+
+# The app is a history-router SPA: every unknown path is the shell.
 /*    /index.html   200
