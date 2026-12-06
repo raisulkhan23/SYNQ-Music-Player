@@ -25,6 +25,14 @@
 //   enhancer knobs: ±50% · sleep: melo's presets plus SYNQ's queue mode
 // ---------------------------------------------------------------------------
 
+import {
+  EMPTY_FX_CHAIN,
+  fxDefaults,
+  fxDefinition,
+  type FxChainState,
+  type FxInstance,
+} from "@/lib/fx/catalog";
+
 export const SPEED_MIN = 0.5;
 export const SPEED_MAX = 2;
 export const SPEED_STEP = 0.05;
@@ -92,6 +100,8 @@ export interface AudioSettings {
   eqBalance: number;
   /** Collapse to mono. */
   eqMono: boolean;
+  /** EQ bypass: the curve is kept, the nodes are parked at 0 dB. */
+  eqBypass: boolean;
   /** The 10 peaking bands, dB, 32 Hz → 16 kHz. */
   eqBands: number[];
   /** Which EQ preset is active — "custom" once any slider moves. */
@@ -104,6 +114,10 @@ export interface AudioSettings {
   enhancerBass: number;
   /** Loudness normalization (the live RMS loop). */
   normalize: boolean;
+  /** The modular effect chain: order, per-effect parameters, master bypass. */
+  fx: FxChainState;
+  /** Which preset the chain currently represents; "custom" after edits. */
+  fxPreset: string;
 }
 
 export const DEFAULT_AUDIO_SETTINGS: AudioSettings = {
@@ -119,6 +133,7 @@ export const DEFAULT_AUDIO_SETTINGS: AudioSettings = {
   eqTreble: 0,
   eqBalance: 0,
   eqMono: false,
+  eqBypass: false,
   eqBands: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
   eqPreset: "flat",
   enhancerEnabled: false,
@@ -127,6 +142,8 @@ export const DEFAULT_AUDIO_SETTINGS: AudioSettings = {
   enhancerAir: 0,
   enhancerBass: 0,
   normalize: false,
+  fx: EMPTY_FX_CHAIN,
+  fxPreset: "flat",
 };
 
 /** Storage key for the versioned blob. */
@@ -150,6 +167,55 @@ function normalizeBands(raw: unknown): number[] {
 }
 
 const ENHANCER_ENGINES: EnhancerEngine[] = ["harmonic", "air", "depth"];
+
+/**
+ * Validate one effect instance: the id must exist in the catalog, every
+ * declared parameter must be a clamped number, and unknown parameters are
+ * dropped (they would only ever be leftovers from an older build).
+ */
+function normalizeInstance(raw: unknown): FxInstance | null {
+  if (!raw || typeof raw !== "object") return null;
+  const src = raw as Record<string, unknown>;
+  const id = typeof src.id === "string" ? src.id : "";
+  const definition = fxDefinition(id);
+  if (!definition) return null;
+  const sourceParams =
+    src.params && typeof src.params === "object"
+      ? (src.params as Record<string, unknown>)
+      : {};
+  const params = fxDefaults(id);
+  for (const spec of definition.params) {
+    const value = sourceParams[spec.key];
+    if (value === undefined) continue;
+    params[spec.key] = clamp(value, spec.min, spec.max, spec.default);
+  }
+  return { id, enabled: src.enabled !== false, params };
+}
+
+/**
+ * Validate a whole chain. Order entries that have no instance are dropped, and
+ * an instance with no order entry is dropped too — a dangling half of the pair
+ * would either never render or never sound.
+ */
+export function normalizeFxChain(raw: unknown): FxChainState {
+  if (!raw || typeof raw !== "object") return { ...EMPTY_FX_CHAIN, order: [], instances: {} };
+  const src = raw as Record<string, unknown>;
+  const order = Array.isArray(src.order) ? src.order.filter((x): x is string => typeof x === "string") : [];
+  const rawInstances =
+    src.instances && typeof src.instances === "object"
+      ? (src.instances as Record<string, unknown>)
+      : {};
+  const instances: Record<string, FxInstance> = {};
+  const keptOrder: string[] = [];
+  for (const key of order) {
+    if (keptOrder.includes(key)) continue;
+    const instance = normalizeInstance(rawInstances[key]);
+    if (!instance) continue;
+    instances[key] = instance;
+    keptOrder.push(key);
+  }
+  return { bypass: src.bypass === true, order: keptOrder, instances };
+}
 
 /**
  * Coerce ANY value into a valid `AudioSettings` — unknown, malformed, stale,
@@ -192,6 +258,7 @@ export function normalizeAudioSettings(raw: unknown): AudioSettings {
     ),
     eqBalance: clamp(src.eqBalance, -1, 1, DEFAULT_AUDIO_SETTINGS.eqBalance),
     eqMono: src.eqMono === true,
+    eqBypass: src.eqBypass === true,
     eqBands: normalizeBands(src.eqBands),
     eqPreset: typeof src.eqPreset === "string" ? src.eqPreset : "flat",
     enhancerEnabled: src.enhancerEnabled === true,
@@ -218,6 +285,8 @@ export function normalizeAudioSettings(raw: unknown): AudioSettings {
       DEFAULT_AUDIO_SETTINGS.enhancerBass,
     ),
     normalize: src.normalize === true,
+    fx: normalizeFxChain(src.fx),
+    fxPreset: typeof src.fxPreset === "string" ? src.fxPreset : "flat",
   };
   // The model's own invariant, enforced against ANY input: exactly one of the
   // two speed settings may be non-1.0 (melo's mutual exclusion). A hand-edited
@@ -383,6 +452,55 @@ export function formatPitch(v: number): string {
 /** `+4 dB` / `0 dB` — EQ and enhancer labels keep their sign when boosted. */
 export function formatDb(v: number): string {
   return `${v > 0 ? "+" : ""}${Math.round(v)} dB`;
+}
+
+// --- saved effect chains ------------------------------------------------------
+
+export interface SavedFxChain {
+  id: string;
+  name: string;
+  chain: FxChainState;
+  createdAt: number;
+}
+
+/** Storage key for the listener's own chains, separate from the settings blob. */
+export const FX_CHAINS_KEY = "ss.fxChains";
+
+/** A chain is cheap to store; the cap is there to keep the picker usable. */
+export const MAX_SAVED_FX_CHAINS = 30;
+
+/** Read the saved chains, validating each one field by field. */
+export function loadFxChains(): SavedFxChain[] {
+  try {
+    const raw = localStorage.getItem(FX_CHAINS_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    if (!Array.isArray(parsed)) return [];
+    return parsed
+      .filter((entry): entry is Record<string, unknown> => !!entry && typeof entry === "object")
+      .map((entry) => ({
+        id: typeof entry.id === "string" ? entry.id : `chain-${Math.random().toString(36).slice(2)}`,
+        name:
+          typeof entry.name === "string" && entry.name.trim()
+            ? entry.name.slice(0, 60)
+            : "Untitled chain",
+        chain: normalizeFxChain(entry.chain),
+        createdAt: typeof entry.createdAt === "number" ? entry.createdAt : Date.now(),
+      }))
+      .slice(0, MAX_SAVED_FX_CHAINS);
+  } catch {
+    return [];
+  }
+}
+
+/** Persist the saved chains. Returns false when storage refused the write. */
+export function saveFxChains(chains: SavedFxChain[]): boolean {
+  try {
+    localStorage.setItem(FX_CHAINS_KEY, JSON.stringify(chains.slice(0, MAX_SAVED_FX_CHAINS)));
+    return true;
+  } catch {
+    return false;
+  }
 }
 
 /** `150%` / `100%` / `0%` — percent labels for gain, FX and enhancer knobs. */

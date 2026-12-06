@@ -16,6 +16,8 @@ import {
   isVolumeNormalizationEnabled,
   resetEqBands,
   setDeckPitch,
+  setEqBypass,
+  setFxState,
   setDeckRate,
   setDistortion,
   setEcho,
@@ -42,6 +44,7 @@ import {
   type AudioSettings,
 } from "@/lib/audioSettings";
 import { ENHANCER_PRESETS } from "@/lib/audio";
+import { createFxActions, type FxStoreShape } from "@/store/fxActions";
 
 /** Enhancer knob key → the model field that stores it. */
 const ENHANCER_FIELD: Record<"vocal" | "air" | "bass", keyof AudioSettings> = {
@@ -66,7 +69,7 @@ const ENHANCER_FIELD: Record<"vocal" | "air" | "bass", keyof AudioSettings> = {
  * the panel calls both stores. They are deliberately not merged: the player
  * store is 6k lines of playback machinery and this slice wants none of it.
  */
-interface AudioSettingsStore {
+interface AudioSettingsStore extends FxStoreShape {
   audio: AudioSettings;
   /** True while ANY setting differs from its default (melo's modified dot). */
   modified: boolean;
@@ -82,6 +85,7 @@ interface AudioSettingsStore {
   setEqTreble(v: number): void;
   setEqBalance(v: number): void;
   setEqMono(v: boolean): void;
+  setEqBypass(v: boolean): void;
   setEqBand(index: number, v: number): void;
   setEqPreset(id: string): void;
   resetEqBands(): void;
@@ -117,7 +121,10 @@ const isModified = (a: AudioSettings): boolean => {
     a.eqBalance !== d.eqBalance ||
     a.eqMono !== d.eqMono ||
     a.eqBands.some((band) => band !== 0) ||
+    a.eqBypass !== d.eqBypass ||
     a.eqPreset !== d.eqPreset ||
+    a.fx.order.length !== 0 ||
+    a.fx.bypass ||
     a.enhancerEnabled !== d.enhancerEnabled ||
     a.enhancerEngine !== d.enhancerEngine ||
     a.enhancerVocal !== d.enhancerVocal ||
@@ -156,6 +163,8 @@ function applyToEngine(a: AudioSettings): void {
   setEqBalance(a.eqBalance);
   setEqMono(a.eqMono);
   setEqBands(a.eqBands);
+  setEqBypass(a.eqBypass);
+  setFxState(a.fx);
   setEnhancer(a.enhancerEnabled, {
     engine: a.enhancerEngine,
     vocal: a.enhancerVocal,
@@ -165,8 +174,13 @@ function applyToEngine(a: AudioSettings): void {
   setVolumeNormalization(a.normalize);
 }
 
-export const useAudioSettingsStore = create<AudioSettingsStore>()((set, get) => {  const audio = initialAudio();
+export const useAudioSettingsStore = create<AudioSettingsStore>()((set, get) => {
+  const audio = initialAudio();
   return {
+    ...createFxActions(
+      set as unknown as Parameters<typeof createFxActions>[0],
+      get as unknown as Parameters<typeof createFxActions>[1],
+    ),
     audio,
     modified: isModified(audio),
 
@@ -258,6 +272,13 @@ export const useAudioSettingsStore = create<AudioSettingsStore>()((set, get) => 
     setEqMono(v) {
       const next = normalizeAudioSettings({ ...get().audio, eqMono: v });
       setEqMono(next.eqMono);
+      saveAudioSettings(next);
+      set({ audio: next, modified: isModified(next) });
+    },
+
+    setEqBypass(v) {
+      const next = normalizeAudioSettings({ ...get().audio, eqBypass: v });
+      setEqBypass(next.eqBypass);
       saveAudioSettings(next);
       set({ audio: next, modified: isModified(next) });
     },

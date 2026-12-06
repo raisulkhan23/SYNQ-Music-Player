@@ -7,6 +7,44 @@ and semantic versioning.
 
 ---
 
+## [1.0.4] - 2026-12-06: A studio in the player
+
+### Added
+
+#### A real effects engine
+
+`src/lib/fx/` now holds a modular chain: 51 effect definitions (15 distortion
+circuits, 5 reverbs with generated impulse responses, 5 delays, 8 modulation
+effects, 11 filters, 5 dynamics stages and 2 stereo stages), a builder that
+wires each one from real AudioNodes, and 39 presets. The chain is inserted
+lazily between the output gain and the analyser, so nothing is built until an
+effect is enabled, and an effect that is off costs nothing.
+
+#### Studio panel
+
+A new Studio section in the audio panel: the EQ response computed from the
+live band gains, the transfer curve of the selected distortion, the output
+spectrum, the chain in processing order with enable, reorder and remove, per
+effect parameters, and named chains you can save and load again.
+
+#### Chain state in settings
+
+`AudioSettings.fx` carries the chain and `AudioSettings.eqBypass` the EQ bypass,
+so a restored preset survives a graph rebuild. `hasAudioProcessing()` includes
+the chain, which means enabling any effect moves a YouTube track onto the
+audio deck through the existing re-route path.
+
+### Changed
+
+#### Landing page
+
+The landing page leads with the studio instead of a changelog, draws the EQ
+curve from the same maths the panel uses, states how many effects the catalog
+holds, and explains what happens to a YouTube track rather than implying every
+source can be processed.
+
+---
+
 ## [1.0.3] - 2026-12-05: Glass that adapts
 
 ### Added

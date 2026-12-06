@@ -5,6 +5,7 @@ import {
   Headphones,
   Moon,
   SlidersHorizontal,
+  Waves,
   X,
 } from "lucide-react";
 import { toast } from "sonner";
@@ -40,6 +41,7 @@ import {
   VIBE_PRESETS,
   type VibePreset,
 } from "@/lib/vibePresets";
+import { FxStudio } from "@/components/player/FxStudio";
 import { useAudioSettingsStore, syncFromEngine } from "@/store/audioSettings";
 import { usePlayerStore } from "@/store/player";
 
@@ -60,9 +62,10 @@ import { usePlayerStore } from "@/store/player";
  * deck the first time any processing value changes.
  */
 
-type SectionId = "enhancer" | "speed" | "fx" | "eq" | "sleep";
+type SectionId = "studio" | "enhancer" | "speed" | "fx" | "eq" | "sleep";
 
 const SECTIONS: { id: SectionId; label: string; icon: typeof Gauge }[] = [
+  { id: "studio", label: "Studio", icon: Waves },
   { id: "enhancer", label: "Enhancer", icon: Headphones },
   { id: "speed", label: "Speed & Pitch", icon: Gauge },
   { id: "fx", label: "Audio FX", icon: AudioLines },
@@ -751,6 +754,7 @@ export function AudioSettingsPanel({
           </nav>
 
           <div className="min-h-0 flex-1 overflow-y-auto rounded-xl border border-white/[0.06] bg-white/[0.02] px-4 py-2">
+            {section === "studio" && <FxStudio disabled={graphFailed} />}
             {section === "enhancer" && <EnhancerSection disabled={graphFailed} />}
             {section === "speed" && <SpeedPitchSection disabled={graphFailed} />}
             {section === "fx" && <FxSection disabled={graphFailed} />}

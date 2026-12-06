@@ -1,5 +1,11 @@
 import { useEffect } from "react";
 import { releaseAudioSource } from "@/lib/hlsAudio";
+import { FxChain } from "@/lib/fx/chain";
+import {
+  EMPTY_FX_CHAIN,
+  fxChainActive,
+  type FxChainState,
+} from "@/lib/fx/catalog";
 
 /**
  * A playback "deck": one <audio> element plus the Web Audio nodes that belong
@@ -595,6 +601,17 @@ let userGain: GainNode | null = null;
 let normGain: GainNode | null = null;
 let normLimiter: DynamicsCompressorNode | null = null;
 
+// --- modular effect chain ----------------------------------------------------
+//
+// `gainOut` used to feed the post-effect taps directly. The chain is inserted
+// between them the first time a listener enables an effect, and rebuilt lazily
+// on purpose: `ensureGraph`'s node budget is asserted by the transition tests,
+// and an effect nobody enabled must cost no nodes at all.
+let fxChain: FxChain | null = null;
+let fxState: FxChainState = EMPTY_FX_CHAIN;
+/** Everything `gainOut` feeds after the effect stage. */
+let postFxTargets: AudioNode[] = [];
+
 // --- enhancer chain nodes (melo's HQ chain, between the decks and the EQ) -----
 // Wired in ONLY while enabled: deck gains connect to `enhancerIn` and the
 // chain hands off to the EQ stage. When disabled the decks connect straight
@@ -613,6 +630,7 @@ let eqBass = 0; // dB
 let eqTreble = 0; // dB
 let eqBalance = 0; // -1 (left) → +1 (right)
 let eqMono = false;
+let eqBypass = false;
 // Mutated only through index assignment (setEqBand), so the binding itself
 // never reassigns.
 const eqBands: number[] = EQ_BAND_FREQUENCIES.map(() => 0); // dB per band
@@ -790,6 +808,8 @@ export function ensureGraph(): boolean {
       node.gain.value = eqBands[index] ?? 0;
       return node;
     });
+    // A restored bypass must be honoured on a freshly built graph too.
+    applyEqValues();
 
     // effects stage (tapped after the user EQ)
     fxIn = audioCtx.createGain();
@@ -950,20 +970,25 @@ export function ensureGraph(): boolean {
       // normalization, then the analyser — the taps feed the user gain too, so
       // the volume-gain slider and the limiter hear the whole mix (melo's
       // single master-gain sum).
+      postFxTargets = [];
       gainOut.connect(postFxDry);
+      postFxTargets.push(postFxDry);
       postFxDry.connect(userGain);
       if (reverbConvolver && reverbWet) {
         gainOut.connect(reverbConvolver);
+        postFxTargets.push(reverbConvolver);
         reverbConvolver.connect(reverbWet);
         reverbWet.connect(userGain);
       }
       if (distortionShaper && distortionWet) {
         gainOut.connect(distortionShaper);
+        postFxTargets.push(distortionShaper);
         distortionShaper.connect(distortionWet);
         distortionWet.connect(userGain);
       }
       if (echoDelay && echoWet) {
         gainOut.connect(echoDelay);
+        postFxTargets.push(echoDelay);
         // The delayed signal has to reach its own wet gain — the feedback
         // loop alone never leaves the delay. Without this line echo was
         // wired end to end except for the output, so the slider did nothing.
@@ -1050,6 +1075,9 @@ export function ensureGraph(): boolean {
     // The graph arrived after normalization was switched on (e.g. the toggle
     // ran before any user gesture): start its loop now.
     if (volumeNormalization) startNormalizationLoop();
+    // Same contract for the effect chain: a restored preset that was applied
+    // before any user gesture is wired onto the freshly built graph here.
+    if (fxChainActive(fxState)) applyFxChain();
     return true;
   } catch {
     // Everything that can throw now runs BEFORE any element is captured, so by
@@ -1103,6 +1131,9 @@ export function ensureGraph(): boolean {
       normGain = null;
       normLimiter = null;
       analyser = null;
+      postFxTargets = [];
+      fxChain?.destroy();
+      fxChain = null;
       return false;
     }
     // An element IS captured by this or an earlier attempt: the chain may be
@@ -1180,7 +1211,11 @@ export function hasAudioProcessing(): boolean {
     echoAmount > 0 ||
     volumeGain !== 1 ||
     enhancerEnabled ||
-    volumeNormalization
+    volumeNormalization ||
+    // The modular chain is the widest reason of all: any effect the listener
+    // enabled means the sound has to come from the <audio> deck, because the
+    // YouTube IFrame cannot be tapped by Web Audio.
+    fxChainActive(fxState)
   );
 }
 
@@ -1503,14 +1538,40 @@ export function getActiveAudioFilter(): AudioFilterId {
 
 export function setEqBass(db: number): void {
   eqBass = db;
-  if (eqBassNode) eqBassNode.gain.value = db;
+  applyEqValues();
   notifyEqChange();
 }
 
 export function setEqTreble(db: number): void {
   eqTreble = db;
-  if (eqTrebleNode) eqTrebleNode.gain.value = db;
+  applyEqValues();
   notifyEqChange();
+}
+
+/**
+ * EQ bypass. The curve is kept, the nodes are parked at 0 dB, so switching
+ * back restores the exact settings instead of a flattened curve.
+ */
+export function setEqBypass(bypass: boolean): void {
+  eqBypass = bypass;
+  applyEqValues();
+  notifyEqChange();
+}
+
+/** Paint the stored EQ values (or 0 dB while bypassed) onto the nodes. */
+function applyEqValues(): void {
+  const bass = eqBypass ? 0 : eqBass;
+  const treble = eqBypass ? 0 : eqTreble;
+  try {
+    if (eqBassNode) eqBassNode.gain.value = bass;
+    if (eqTrebleNode) eqTrebleNode.gain.value = treble;
+    for (let i = 0; i < eqBandNodes.length; i++) {
+      const node = eqBandNodes[i];
+      if (node) node.gain.value = eqBypass ? 0 : (eqBands[i] ?? 0);
+    }
+  } catch {
+    /* context not running */
+  }
 }
 
 export function setEqBalance(v: number): void {
@@ -1538,14 +1599,7 @@ export function setEqBand(index: number, db: number): void {
   if (index < 0 || index >= EQ_BAND_FREQUENCIES.length) return;
   const clamped = Math.min(EQ_BAND_MAX_DB, Math.max(EQ_BAND_MIN_DB, db));
   eqBands[index] = clamped;
-  const node = eqBandNodes[index];
-  if (node) {
-    try {
-      node.gain.value = clamped;
-    } catch {
-      /* context not running */
-    }
-  }
+  applyEqValues();
   notifyEqChange();
 }
 
@@ -1677,6 +1731,79 @@ export function setVolumeNormalization(enabled: boolean): void {
 
 export function isVolumeNormalizationEnabled(): boolean {
   return volumeNormalization;
+}
+
+// --- modular effect chain -----------------------------------------------------
+
+/**
+ * The live chain state. The engine owns it so a restored preset survives a
+ * graph rebuild; the store is what persists and edits it.
+ */
+export function getFxState(): FxChainState {
+  return fxState;
+}
+
+/**
+ * Build the chain (once) and move `gainOut` through it.
+ *
+ * Idempotent, and deliberately lazy: an empty chain leaves the original wiring
+ * untouched, so a listener who never opens the studio pays nothing and the
+ * graph's node count is exactly what it was.
+ */
+function applyFxChain(): void {
+  if (!audioCtx || !gainOut) return;
+  try {
+    if (!fxChain) {
+      fxChain = new FxChain(audioCtx);
+      // Move the post-effect stage behind the chain. `gainOut`'s only outgoing
+      // connections are the ones recorded in `postFxTargets`, so disconnecting
+      // it here cannot orphan anything else.
+      try {
+        gainOut.disconnect();
+      } catch {
+        /* nothing connected yet */
+      }
+      gainOut.connect(fxChain.input);
+      for (const target of postFxTargets) {
+        try {
+          fxChain.output.connect(target);
+        } catch {
+          /* target refused (already gone) */
+        }
+      }
+      // A chain with no effects must still pass audio: the constructor wires
+      // input → output, so an empty chain is transparent by construction.
+    }
+    fxChain.apply(fxState);
+  } catch {
+    /* a chain that cannot be built leaves the existing path in place */
+  }
+}
+
+/**
+ * Apply a chain state: parameters, order, enable flags and master bypass.
+ *
+ * This is the single entry point the store uses. Every change goes through it,
+ * and it never rebuilds the AudioContext or the decks — only the effect nodes
+ * whose enabled/order set actually changed.
+ */
+export function setFxState(state: FxChainState): void {
+  fxState = state;
+  if (audioCtx && gainOut) {
+    if (audioCtx.state === "suspended") void audioCtx.resume();
+    applyFxChain();
+  }
+  notifyEqChange();
+}
+
+/** Ids the device could not build, so the UI can say so instead of lying. */
+export function unsupportedFxIds(): string[] {
+  return fxChain?.failedIds() ?? [];
+}
+
+/** The chain's current order, for the panel's chain diagram. */
+export function fxChainOrder(): { id: string; label: string }[] {
+  return fxChain?.describe() ?? [];
 }
 
 /** Copy the current frequency magnitudes into `out` (0-255 per bin). */
@@ -1983,6 +2110,7 @@ export function resetAudioEngine(): void {
   setEqTreble(0);
   setEqBalance(0);
   setEqMono(false);
+  setEqBypass(false);
   resetEqBands();
   // 1.00x hands the rate back to preserving mode, so this clears tapeMode too.
   setTapeSpeed(1);
@@ -1995,6 +2123,9 @@ export function resetAudioEngine(): void {
   setEnhancer(false, { engine: "harmonic", vocal: 0, air: 0, bass: 0 });
   setVolumeNormalization(false);
   setAudioFilter("off");
+  // Clear the modular chain through its public entry point so the nodes are
+  // released and the graph falls back to the plain post-effect path.
+  setFxState({ bypass: false, order: [], instances: {} });
   // The 8D orbit is a rAF loop; leaving it running would keep panning a deck
   // that is supposed to be neutral, and in a test process it outlives the test.
   stopRotation();

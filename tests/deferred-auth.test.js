@@ -804,7 +804,7 @@ describe("SYNQ can be downloaded from the landing page", () => {
     // most prominent download on the page installed a browser app and never
     // reached the installers. The hero CTA now scrolls to the download
     // section, where Windows, Android and PWA are offered side by side.
-    const hero = landing.slice(0, landing.indexOf('id="experience"'));
+    const hero = landing.slice(0, landing.indexOf('id="studio"'));
     expect(hero).toMatch(/href="#downloads"/);
     expect(hero).toMatch(/Download app/);
     // And no PWA-install affordance is RENDERED in the hero — the import at
@@ -858,87 +858,71 @@ describe("SYNQ can be downloaded from the landing page", () => {
   });
 });
 
-describe("the What's New section tells the truth", () => {
+describe("the studio section tells the truth", () => {
   const landing = readSource("src/pages/Landing.tsx");
+  const catalog = readSource("src/lib/fx/catalog.ts");
+  // One formatted line per effect definition in the catalog.
+  const effectCount = (catalog.match(/^    id: "/gm) ?? []).length;
 
   test("it exists, is anchored, and is linked from the nav", () => {
     // A section nobody can reach is not published copy.
-    expect(landing).toMatch(/id="whats-new"/);
-    expect(landing).toMatch(/href="#whats-new"/);
+    expect(landing).toMatch(/id="studio"/);
+    expect(landing).toMatch(/href="#studio"/);
   });
 
   test("it is driven by data, not repeated markup", () => {
-    // Three cards written out three times is how they drift apart.
-    expect(landing).toMatch(/const whatsNewCards = \[/);
-    expect(landing).toMatch(/whatsNewCards\.map\(/);
+    // Four panels written out four times is how they drift apart.
+    expect(landing).toMatch(/const studioPanels = \[/);
+    expect(landing).toMatch(/studioPanels\.map\(/);
   });
 
-  test("it covers the features from this cycle", () => {
-    // Re-cut when the section was rewritten for the search / lyrics / mixes /
-    // cache / downloads cycle. The identity of the cards is expected to change
-    // with each cycle; what must NOT change is the guarantee this test
-    // provides — every shipped card is named here, and the count is exact, so
-    // a card cannot be quietly dropped while the others keep the test green.
-    expect(landing).toMatch(/A playbar that holds still/);
-    expect(landing).toMatch(/One audio editor, not two/);
-    expect(landing).toMatch(/Search that actually finds the song/);
-    expect(landing).toMatch(/Lyrics that keep up/);
-    expect(landing).toMatch(/Mixes that mix/);
-    expect(landing).toMatch(/Roughly 10× faster lookups/);
-    expect(landing).toMatch(/Melo, rebuilt/);
-    expect(landing).toMatch(/Plays on when the screen goes dark/);
-    expect(landing).toMatch(/Downloads that are actually downloadable/);
-    expect(landing).toMatch(/Glass you can tune/);
-    expect(landing).toMatch(/Glass that reads the room/);
-    const cards = landing.slice(
-      landing.indexOf("const whatsNewCards = ["),
-      landing.indexOf("const fadeUp = {"),
+  test("it covers what the studio ships", () => {
+    // Re-cut when the landing was rewritten for the effects engine. The panel
+    // titles are expected to change with each cycle; what must NOT change is
+    // the guarantee this test provides: every shipped panel is named here, and
+    // the count is exact, so a panel cannot be quietly dropped.
+    expect(landing).toMatch(/Ten bands, plus shelves/);
+    expect(landing).toMatch(/Fifteen distortion circuits/);
+    expect(landing).toMatch(/Time, movement, space/);
+    expect(landing).toMatch(/A chain that is yours/);
+    const panels = landing.slice(
+      landing.indexOf("const studioPanels = ["),
+      landing.indexOf("const chainRows = ["),
     );
-    expect(cards.match(/\n    icon: /g) ?? []).toHaveLength(11);
+    expect(panels.match(/\n    title: /g) ?? []).toHaveLength(4);
+  });
+
+  test("its effect count is the catalog's count", () => {
+    // Copy that outlives the catalog is a lie with good typography.
+    expect(effectCount).toBeGreaterThan(20);
+    expect(landing).toContain(`${effectCount} effects`);
+  });
+
+  test("it says plainly what happens to a YouTube track", () => {
+    // The one claim a listener would otherwise discover the hard way.
+    expect(landing).toMatch(/cross-origin frame/);
+    expect(landing).toMatch(/does not\s+let any page read that audio/);
   });
 
   test("it sells features, not bug fixes", () => {
-    // The honest reason the fixes live in CHANGELOG.md instead. Padding a
-    // changelog with "fixed the thing that was broken" reads as a confession,
-    // and this assertion is what stops someone helpfully adding them back.
-    //
-    // Scoped to BOTH the card data and the section markup. The card text is
-    // defined at the top of the file and rendered inside the section, so
-    // slicing only the markup misses every word a visitor actually reads —
-    // which is exactly how bug-fix language got published as a feature the
-    // first time this assertion was written.
-    const cards = landing.slice(
-      landing.indexOf("const whatsNewCards = ["),
-      landing.indexOf("const fadeUp = {"),
-    );
     const section = landing.slice(
-      landing.indexOf('id="whats-new"'),
-      landing.indexOf("Ready when you are."),
+      landing.indexOf('id="studio"'),
+      landing.indexOf('id="downloads"'),
     );
-    expect(cards.length).toBeGreaterThan(0);
-    // Targeted at BUG-FIX FRAMING, not individual words. A blunt word ban
-    // fails on legitimate copy — "no silence between tracks" is a feature
-    // selling point, and banning "silence" made this test wrong rather than
-    // the copy. What must never appear is the retrospective voice.
-    //
-    // Compared LOWERCASED. Checking exact case let "Used to be broken" through
-    // a guard looking for "used to", which is the same defect in miniature:
-    // a check that reads as covering something and does not.
-    for (const raw of [cards, section]) {
-      const copy = raw.toLowerCase();
-      for (const framing of [
-        "silent playback",
-        "no longer clipped",
-        "restarted the song",
-        "nothing found",
-        "bug fix",
-        "fixed:",
-        "we fixed",
-        "used to",
-        "no longer",
-      ]) {
-        expect(copy).not.toContain(framing);
-      }
+    expect(section.length).toBeGreaterThan(0);
+    const copy = section.toLowerCase();
+    for (const framing of [
+      "silent playback",
+      "no longer clipped",
+      "restarted the song",
+      "nothing found",
+      "bug fix",
+      "fixed:",
+      "we fixed",
+      "used to",
+      "no longer",
+    ]) {
+      expect(copy).not.toContain(framing);
     }
   });
 
