@@ -24,7 +24,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 20
-      - name: Identify the commit
+      - name: Configure git identity
         run: |
           git config user.name "synq-mirror"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
