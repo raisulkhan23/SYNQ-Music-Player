@@ -58,6 +58,11 @@ function Slider({
           // component labels the thumb, so keyboard users hear which slider
           // they are on.
           aria-label={props["aria-label"]}
+          // The value text has to sit on the element that owns the role, which
+          // is this thumb. Left on the root it is inert: that is a plain div, so
+          // a screen reader would read the bare number and ignore the unit the
+          // row displays next to it.
+          aria-valuetext={props["aria-valuetext"]}
           aria-disabled={props.disabled === true ? true : undefined}
           className="border-primary ring-ring/50 block size-4 shrink-0 rounded-full border bg-white shadow-sm transition-[color,box-shadow] hover:ring-4 focus-visible:ring-4 focus-visible:outline-hidden disabled:pointer-events-none disabled:opacity-50"
         />

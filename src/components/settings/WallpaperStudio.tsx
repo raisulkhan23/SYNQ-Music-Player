@@ -74,14 +74,13 @@ function Slider({
   suffix: string;
   onChange: (value: number) => void;
 }) {
+  // The same string the readout shows, so the spoken value carries the unit.
+  const display = `${step < 1 ? value.toFixed(2) : Math.round(value)}${suffix}`;
   return (
     <label className="flex flex-col gap-1.5">
       <span className="flex items-baseline justify-between text-[11px] font-semibold text-muted-foreground">
         {label}
-        <span className="tabular-nums text-foreground/80">
-          {step < 1 ? value.toFixed(2) : Math.round(value)}
-          {suffix}
-        </span>
+        <span className="tabular-nums text-foreground/80">{display}</span>
       </span>
       <input
         type="range"
@@ -90,6 +89,7 @@ function Slider({
         step={step}
         value={value}
         aria-label={label}
+        aria-valuetext={display}
         onChange={(event) => onChange(Number(event.target.value))}
         className={cn(
           "h-1.5 w-full cursor-pointer appearance-none rounded-full bg-white/15 accent-[rgb(var(--tint))]",
