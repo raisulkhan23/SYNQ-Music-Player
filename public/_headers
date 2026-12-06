@@ -1,0 +1,39 @@
+# Cache policy.
+#
+# Pages serves everything with `max-age=0, must-revalidate`, including the
+# content-hashed bundles under /assets. That made every navigation and every
+# reload re-validate roughly 700 kB of compressed JS over the network before it
+# could be reused. A hashed filename is a new URL whenever the content changes,
+# so those files are safe to keep for a year.
+
+/assets/*
+  Cache-Control: public, max-age=31536000, immutable
+
+# /public assets keep their URL, so they carry a `?v=` suffix that is bumped
+# when the file changes (see src/components/brand/Logo.tsx). A month matches
+# how often those marks actually change.
+/icons/*
+  Cache-Control: public, max-age=2592000
+
+/logo.png
+  Cache-Control: public, max-age=2592000
+
+/hero.png
+  Cache-Control: public, max-age=2592000
+
+/hero-poster.jpg
+  Cache-Control: public, max-age=2592000
+
+/product-icon.png
+  Cache-Control: public, max-age=2592000
+
+/favicon-16.png
+  Cache-Control: public, max-age=2592000
+
+/favicon-32.png
+  Cache-Control: public, max-age=2592000
+
+# Installers are replaced on a release, and a day-old APK is still a working
+# APK, so they get a short cache rather than the bundle's year.
+/installers/*
+  Cache-Control: public, max-age=86400

@@ -52,6 +52,16 @@
       content="SYNQ — your music, uninterrupted. Music-only discovery with smart queues, playlists, lyrics and a listening visualizer, on desktop and mobile."
     />
     <meta name="theme-color" content="#12141c" />
+    <!-- Web fonts, discovered while the document parses instead of after the
+       app stylesheet loads (they used to be @import-ed from src/index.css).
+       The two preconnects exist because the stylesheet is served from
+       fonts.googleapis.com and the font files from fonts.gstatic.com. -->
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      rel="stylesheet"
+      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Space+Grotesk:wght@500;600;700&display=swap"
+    />
     <link rel="preconnect" href="https://www.youtube.com" />
     <link rel="preconnect" href="https://www.youtube-nocookie.com" />
     <link rel="preconnect" href="https://i.ytimg.com" />

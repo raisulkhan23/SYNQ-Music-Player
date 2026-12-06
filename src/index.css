@@ -1,4 +1,8 @@
-@import url("https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Space+Grotesk:wght@500;600;700&display=swap");
+/* The web fonts used to be @import-ed here. That made the browser download
+   this stylesheet, parse it, and only then discover the font stylesheet on a
+   third origin, then the font files: a serial chain in front of the first
+   text paint. They are now linked from index.html with a preconnect, so the
+   browser finds them while it is still parsing the document. */
 @import "tailwindcss";
 @import "tw-animate-css";
 @custom-variant dark (&:is(.dark *));
@@ -941,6 +945,29 @@ html.reduce-motion *::after {
       transparent 55%
     );
   }
+  /* Settings glass radii come from the blur slider.
+
+     `--glass-blur-liquid` is what applyGlassBlur() writes: 24px at the default
+     100%, 0px at 0. These three rules used to hardcode their own px behind
+     `!important`, so the slider changed every other panel and left the densest
+     surfaces blurred at 100%. The factors keep the shipped look (22px panel,
+     18px jump bar) and the phone factor matches the other glass surfaces in
+     glass.css. `.settings-jump-bar` and `.settings-jump-glass` sit on the same
+     element, so both declare it and neither ordering can leave it undefined. */
+  .settings-liquid-glass {
+    --settings-glass-blur: calc(var(--glass-blur-liquid, 24px) * 0.92);
+  }
+  .settings-jump-bar,
+  .settings-jump-glass {
+    --settings-glass-blur: calc(var(--glass-blur-liquid, 24px) * 0.75);
+  }
+  @media (max-width: 767px) {
+    .settings-liquid-glass,
+    .settings-jump-bar,
+    .settings-jump-glass {
+      --settings-glass-blur: calc(var(--glass-blur-liquid, 24px) * 0.67);
+    }
+  }
   /* The settings route is a full page surface, so keep its glass treatment
      visible even when the compact app surfaces have glass disabled. */
   .settings-liquid-glass {
@@ -951,8 +978,9 @@ html.reduce-motion *::after {
       var(--card) var(--ui-settings-alpha),
       transparent
     ) !important;
-    backdrop-filter: blur(22px) saturate(1.6) !important;
-    -webkit-backdrop-filter: blur(22px) saturate(1.6) !important;
+    backdrop-filter: blur(var(--settings-glass-blur)) saturate(1.6) !important;
+    -webkit-backdrop-filter: blur(var(--settings-glass-blur)) saturate(1.6)
+      !important;
     box-shadow:
       inset 0 1px 0 0 rgb(255 255 255 / 0.1),
       inset 0 -1px 0 0 rgb(255 255 255 / 0.045),
@@ -1053,8 +1081,8 @@ html.reduce-motion *::after {
     background:
       linear-gradient(135deg, rgb(255 255 255 / 0.055), transparent 48%),
       color-mix(in oklab, var(--card) 82%, transparent) !important;
-    backdrop-filter: blur(22px) saturate(1.45);
-    -webkit-backdrop-filter: blur(22px) saturate(1.45);
+    backdrop-filter: blur(var(--settings-glass-blur)) saturate(1.45);
+    -webkit-backdrop-filter: blur(var(--settings-glass-blur)) saturate(1.45);
     box-shadow:
       inset 0 1px 0 rgb(255 255 255 / 0.08),
       0 12px 30px rgb(0 0 0 / 0.18);
@@ -1226,8 +1254,9 @@ html.reduce-motion *::after {
     background:
       linear-gradient(110deg, rgb(255 255 255 / 0.08), transparent 42%),
       color-mix(in oklab, var(--card) 62%, transparent) !important;
-    backdrop-filter: blur(18px) saturate(1.5) !important;
-    -webkit-backdrop-filter: blur(18px) saturate(1.5) !important;
+    backdrop-filter: blur(var(--settings-glass-blur)) saturate(1.5) !important;
+    -webkit-backdrop-filter: blur(var(--settings-glass-blur)) saturate(1.5)
+      !important;
     box-shadow:
       inset 0 1px 0 rgb(255 255 255 / 0.1),
       inset 0 -1px 0 rgb(255 255 255 / 0.045),
