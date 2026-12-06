@@ -43,6 +43,7 @@ export function CardTransparencySection() {
         }
         className="mt-2"
         aria-label="Card transparency"
+        aria-valuetext={`${cardTransparency}% see-through`}
       />
       <div className="mt-1 flex justify-between text-[10px] text-muted-foreground">
         <span>Solid</span>

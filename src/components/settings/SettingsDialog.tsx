@@ -1601,6 +1601,7 @@ export function SettingsDialog({
                   step={2}
                   onValueChange={([value]) => setInterfacePanelRadius(value)}
                   aria-label="Corner radius"
+                  aria-valuetext={`${interfacePanelRadius} pixels`}
                 />
               </div>
               <div className="rounded-xl border border-white/[0.07] bg-white/[0.03] px-3 py-2.5">
@@ -1623,6 +1624,7 @@ export function SettingsDialog({
                   step={FONT_SCALE_STEP}
                   onValueChange={([value]) => setInterfaceFontScale(value)}
                   aria-label="Font scale"
+                  aria-valuetext={`${interfaceFontScale}%`}
                 />
               </div>
               {/* Secondary text only, like melo's text alpha: titles and body
@@ -1647,6 +1649,7 @@ export function SettingsDialog({
                   step={5}
                   onValueChange={([value]) => setInterfaceTextOpacity(value)}
                   aria-label="Secondary text opacity"
+                  aria-valuetext={`${interfaceTextOpacity}% opacity`}
                 />
               </div>
               <button
@@ -2268,6 +2271,11 @@ export function SettingsDialog({
               min={0}
               max={MAX_WALLPAPER_BLUR_AMOUNT}
               step={2}
+              aria-valuetext={
+                wallpaperBlurAmount === 0
+                  ? "Off"
+                  : `${wallpaperBlurAmount} pixels of blur`
+              }
               onValueChange={([value]) => {
                 const nextAmount = Math.max(
                   0,
@@ -2894,12 +2902,15 @@ function EqSlider({
   step?: number;
   format?: (v: number) => string;
 }) {
+  // One string for both the visible readout and the spoken value, so a balance
+  // slider announces "L 40%" instead of the raw -0.4 the store holds.
+  const display = format ? format(value) : `${value > 0 ? "+" : ""}${value} dB`;
   return (
     <div className="rounded-xl border border-white/[0.07] bg-white/[0.03] px-3 py-2.5">
       <div className="flex items-center justify-between">
         <p className="text-sm font-medium">{label}</p>
         <span className="text-xs tabular-nums text-muted-foreground">
-          {format ? format(value) : `${value > 0 ? "+" : ""}${value} dB`}
+          {display}
         </span>
       </div>
       <Slider
@@ -2910,6 +2921,7 @@ function EqSlider({
         onValueChange={([v]) => onChange(v)}
         className="mt-2"
         aria-label={label}
+        aria-valuetext={display}
       />
     </div>
   );
@@ -2933,6 +2945,11 @@ function ToggleRow({
       type="button"
       disabled={disabled}
       onClick={disabled ? undefined : onToggle}
+      // A switch role is what makes the on/off state audible. A plain button
+      // only announces its label, so "Smart shuffle" sounded identical whether
+      // it was on or off, and the only cue was the knob's colour.
+      role="switch"
+      aria-checked={on}
       aria-disabled={disabled}
       className={cn(
         "flex items-center justify-between gap-3 rounded-xl border border-white/[0.07] bg-white/[0.03] px-3 py-2.5 text-left transition-colors",

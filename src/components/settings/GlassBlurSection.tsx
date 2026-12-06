@@ -35,6 +35,8 @@ export function GlassBlurSection() {
         onValueChange={([v]) => setGlassBlur(v ?? DEFAULT_GLASS_BLUR)}
         className="mt-2"
         aria-label="Glass blur intensity"
+        // Spoken as the percentage the row shows, not as a bare 0-100 value.
+        aria-valuetext={`${glassBlur}% blur`}
       />
       <div className="mt-1 flex justify-between text-[10px] text-muted-foreground">
         <span>Sharp</span>

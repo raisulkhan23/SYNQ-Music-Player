@@ -48,6 +48,9 @@ export function ExplorationSection() {
         }
         className="mt-2"
         aria-label="Discover new music"
+        // The number alone means nothing here: the spoken value is the setting
+        // plus the same plain-language band the row shows underneath the title.
+        aria-valuetext={`${exploration}%, ${describe(exploration, tuning)}`}
       />
       <div className="mt-1 flex justify-between text-[10px] text-muted-foreground">
         <span>Stay close</span>
