@@ -53,7 +53,7 @@ The consolidation removed the duplication rather than de-duplicating it:
 
 - `.github/workflows/pages.yml` is gone from the canonical repository. Cloudflare Pages already builds from the connected repository, so the GitHub Pages workflow was a second, unused site.
 - The mirror carries no workflows except `mirror.yml`, so it cannot build, deploy or publish anything.
-- The Cloudflare Pages project `synq-music-player` has its automatic deployments turned off. It still serves its last build at `https://synq-music-player.pages.dev`, and it will not rebuild on mirror pushes.
+- The Cloudflare Pages project `synq-music-player` is still connected to the mirror repository, so a synced commit rebuilds the same tree there as well. Turning that off is one dashboard step in Cloudflare: `Workers & Pages` -> `synq-music-player` -> `Settings` -> `Builds & deployments` -> disable automatic production deployments. The connected API key can read Pages projects but not change them, which is why this is not already done.
 
 `https://synq-music-player.pages.dev` and the two `*.github.io` Pages sites are left online but frozen. Until the `synq-music-player` project is deleted, its origin stays in the trusted origin list in `src/convex/auth.ts`, because sign-in on that deployment would otherwise be refused.
 
