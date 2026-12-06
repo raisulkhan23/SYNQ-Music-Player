@@ -1,118 +1,64 @@
-# Publishing a SYNQ release
+# Releasing SYNQ
 
-This repository is a **public release** of SYNQ, not a mirror of the development
-project. Development happens in a private checkout; releases are selective,
-reviewed copies of it. The two histories are never connected — nothing is pushed
-from the development repository to this one, and `.git` is never copied between
-them.
+There is one source of truth, one release process and one deploy target.
 
-## Ground rules
+| Repository | Role | Production branch | Deploys |
+| --- | --- | --- | --- |
+| `raisulkhan23/synqmusic` | Canonical. All code, all tags, all releases. | `restoration/stash-features` | Cloudflare Pages project `synqmusic` |
+| `raisulkhan23/SYNQ-Music-Player` | Read-only mirror of the canonical tree. Never edit it by hand. | `main` | Nothing |
 
-1. **Never copy `.git`.** A release commit is made here, from files. Importing
-   development history would also import every credential that ever touched the
-   repository.
-2. **Allowlist, not blocklist.** Only the paths listed in
-   `tools/release-paths.txt` are copied. New top-level directories are published
-   only by adding them to that list on purpose.
-3. **Never copy the files this repository owns.** `README.md`, `.env.example`,
-   `.gitignore` and `docs/` are maintained here, because their public wording
-   differs from the development versions.
-4. **Review the diff before staging, and the staged list before committing.**
-   The workflow below prints both and stops in between.
-5. **Never publish secrets.** Before committing, the checks below refuse to
-   proceed if a `.env`, keystore, `local.properties` or key file appears in the
-   change set.
-6. **No automatic sync.** Publishing is a deliberate act with a review step in
-   the middle.
+## What a release is
 
-## Steps
+1. Land the work on `restoration/stash-features` in the canonical repository and push.
+2. Cloudflare Pages builds that push and publishes `https://synqmusic.pages.dev`. This is the only site deploy.
+3. To ship installers, bump the version, push a `v*` tag, and let `.github/workflows/release.yml` run in the canonical repository. It builds the Windows installer and the Android APK and attaches them to the GitHub release. Tags live in the canonical repository only, so one workflow owns the release assets.
 
-The checkout locations are examples; use your own paths.
+Nothing is deployed from the mirror, and nothing is released from the mirror.
 
-```bash
-# 0. Development checkout: know what you are releasing.
-cd D:/synqmusic/synqmusic
-git status --short          # uncommitted work is released too — decide if that
-                            # is what you want, since the copy reads the worktree
+## The mirror
 
-# 1. Copy the allowlisted paths into the release checkout. Dry run first: this
-#    prints every file that would change and touches nothing.
-cd D:/synqmusic/SYNQ-Public-Release
-node tools/sync-from-dev.mjs --source D:/synqmusic/synqmusic
-node tools/sync-from-dev.mjs --source D:/synqmusic/synqmusic --apply
+`SYNQ-Music-Player` exists so the code can be read on a repository people already follow. It is not a second project:
 
-# 2. Review. `git status` is the whole change set; `git diff` is the actual code.
-git status --short
-git diff
+- `.github/workflows/mirror.yml` in the mirror clones the canonical `restoration/stash-features` branch and copies its tracked tree into the mirror's `main`.
+- It runs hourly (`cron: '17 * * * *'`) and on demand from the Actions tab (`Mirror from canonical` -> `Run workflow`). Run it by hand when you want a push reflected immediately.
+- It needs no secrets. The mirror repository is public, so the job clones it anonymously and pushes with the workflow's own `GITHUB_TOKEN`.
+- A sync only commits when the tree actually differs, and the commit message names the canonical commit it came from.
 
-# 3. Run the checks against the release contents. Refuses on failure.
-node tools/sync-from-dev.mjs --checks
+The mirror keeps its own `.github/` directory, and only that directory. The sync skips `.github/` in both directions, which is deliberate: it is what stops the mirror from ever growing its own release or deploy workflow again. Everything else in the mirror is overwritten on the next sync.
 
-# 4. Publish. Stages only the allowlist, refuses on a secret-looking path,
-#    and needs the confirmation flag because it commits and pushes.
-node tools/sync-from-dev.mjs --publish --message "Release 1.1: artist catalogues" --confirm-publish
-```
+Files that are never mirrored, whatever the canonical repo tracks:
 
-By hand, the same sequence is:
+- `.env` files other than `.env.example` and `.env.android`
+- `keystore.properties`, `local.properties`, `*.jks`, `*.keystore`, `*.p12`, `*.pem`, `*.key`
+- `.git/` and `node_modules/`
+
+### Running a sync by hand
+
+From a clone of the mirror, with the canonical repository reachable:
 
 ```bash
-rsync -a --delete \
-  --exclude '.git' --exclude 'node_modules' \
-  --include-from=<(printf '%s\n' src public electron android tests scripts \
-    index.html main.ts package.json package-lock.json CHANGELOG.md \
-    vite.config.ts vitest.config.ts tsconfig*.json eslint.config.js \
-    postcss.config.cjs components.json convex.json capacitor.config.ts \
-    electron-builder.yml .prettierrc .prettierignore .gitattributes) \
-  D:/synqmusic/synqmusic/ ./
-npm ci && npm run build && npm run lint && npx vitest run
-git add <explicit files> && git commit && git push origin main
+node .github/sync-mirror.mjs --dry-run     # report what would change, exit
+node .github/sync-mirror.mjs               # apply, commit and push
+node .github/sync-mirror.mjs --no-push     # apply and commit, do not push
+node .github/sync-mirror.mjs --source D:/synqmusic/synqmusic --branch restoration/stash-features
 ```
 
-## What must never be published
+`--source` takes a local path as well as a URL, which is how to check a sync before pushing the canonical branch.
 
-| Path | Why |
-| --- | --- |
-| `.env`, `.env.local`, `.env.keys`, `.env.production` | Real values; `.env.keys` decrypts `.env.local` |
-| `android/keystore.properties`, `android/keystores/` | Release signing password and keystore |
-| `android/local.properties` | Machine-specific SDK path |
-| `node_modules/`, `dist/`, `desktop-dist/`, `build/`, `all-installers/` | Generated or machine-specific |
-| `.freebuff/`, `.baseline-build/`, `brag-output/`, `notes/`, `*.log` | Development state and scratch work |
-| `assets/readme`, personal scripts with absolute home paths | Not needed to build |
+## What changed, and why
 
-When a file is excluded, ask whether the app still builds without it. A
-directory is never excluded wholesale just because it looks internal; `src`,
-`tests`, `scripts` and `android` are all part of the product.
+Before this, both repositories carried copies of `pages.yml` and `release.yml`. Every tag built two releases, and whichever finished last overwrote the other's APK, which is how a debug-signed CI build replaced the signed release APK. Both Pages projects also built on every push, so every change was published twice.
 
-## What is sanitised in the copy
+The consolidation removed the duplication rather than de-duplicating it:
 
-The release is not byte-identical to the development tree. On purpose:
+- `.github/workflows/pages.yml` is gone from the canonical repository. Cloudflare Pages already builds from the connected repository, so the GitHub Pages workflow was a second, unused site.
+- The mirror carries no workflows except `mirror.yml`, so it cannot build, deploy or publish anything.
+- The Cloudflare Pages project `synq-music-player` has its automatic deployments turned off. It still serves its last build at `https://synq-music-player.pages.dev`, and it will not rebuild on mirror pushes.
 
-- **Deployment hosts.** `src/convex/auth.ts` lists trusted origins for *this*
-  deployment in the private tree; the public copy documents where to add your
-  own instead, so a self-hosted deployment cannot accidentally accept, or
-  publish, someone else's.
-- **Internal QA harnesses.** Deployment-specific audit scripts and scratch
-  probes under `scripts/` are not published.
-- **README and `.env.example`.** Rewritten for people who do not have this
-  development checkout.
+`https://synq-music-player.pages.dev` and the two `*.github.io` Pages sites are left online but frozen. Until the `synq-music-player` project is deleted, its origin stays in the trusted origin list in `src/convex/auth.ts`, because sign-in on that deployment would otherwise be refused.
 
-If you re-introduce a private hostname in the source, these are the files to
-re-check before the next release:
+## Version hygiene
 
-```bash
-grep -rnE 'convex\.(cloud|site)' src scripts | grep -v 'your-deployment'
-grep -rnE '/Users/|C:\\Users' --include='*.ts' --include='*.tsx' --include='*.mjs' .
-```
-
-## Recording a release
-
-Each published commit is the record:
-
-```bash
-git log --oneline --decorate -5
-git tag -a release-$(date +%Y.%m.%d) -m "Public release"
-```
-
-The tooling also appends the pushed commit SHA to `.release-log` in the release
-checkout (gitignored), so the sequence of published commits survives locally
-even after branches move.
+- The version is bumped in `package.json` and `package-lock.json`, and mirrored into `CHANGELOG.md` and the landing page's What's New cards.
+- Installer assets keep the version in the file name (`SYNQ-Setup-<version>.exe`, `synq-android-<version>.apk`) and are attached beside stable aliases (`synq-windows-setup.exe`, `synq-android.apk`) so `releases/latest/download/...` keeps working.
+- Committed copies in `public/installers/` are what the site serves; replace them in the same commit that bumps the version.

@@ -11,10 +11,10 @@
 
 <br/>
 
-[![Version](https://img.shields.io/badge/version-1.0.0-b7f04a?style=for-the-badge&labelColor=0d1117)](package.json)
+[![Version](https://img.shields.io/badge/version-1.0.2-b7f04a?style=for-the-badge&labelColor=0d1117)](package.json)
 [![Platforms](https://img.shields.io/badge/platform-web%20%C2%B7%20windows%20%C2%B7%20android-b7f04a?style=for-the-badge&labelColor=0d1117)](#download)
 [![Status](https://img.shields.io/badge/status-beta-8b93a7?style=for-the-badge&labelColor=0d1117)](#known-limitations)
-[![License](https://img.shields.io/badge/license-not%20yet%20granted-8b93a7?style=for-the-badge&labelColor=0d1117)](#licence)
+[![License](https://img.shields.io/badge/license-not%20yet%20granted-8b93a7?style=for-the-badge&labelColor=0d1117)](#license)
 
 <br/>
 
@@ -103,7 +103,7 @@ Interface screenshots are captured from the running app at each release; none ar
 
 </div>
 
-**No GitHub Releases have been published yet**, so there are no installer or APK downloads to link. The table below is the honest status of each platform.
+**Every `v*` tag build publishes both installers to a GitHub release** under two stable asset names, so the links below always point at the newest build.
 
 | Platform | Status | How to get it |
 | --- | --- | --- |
@@ -114,7 +114,7 @@ Interface screenshots are captured from the running app at each release; none ar
 | **Linux / macOS** | Not built | The Electron shell targets Windows only |
 
 > [!NOTE]
-> Once releases are published, this section gets the same download badges as the web app, pointing at the Release assets. Nothing here pretends a build exists before it does.
+> Building from source still works: `npm run desktop:installer` writes `desktop-dist/SYNQ-Setup-<version>.exe`, and `npm run android:release` writes an APK under `android/app/build/outputs/apk/`.
 
 ---
 
@@ -139,8 +139,8 @@ Interface screenshots are captured from the running app at each release; none ar
    npm run build:icon          # generates build/icon.ico from public/logo.png
    npm run desktop:installer   # NSIS installer in desktop-dist/
    ```
-2. Run `desktop-dist/SYNQ-Setup-1.0.0.exe`. Windows SmartScreen will warn about an unsigned build — **More info → Run anyway** is expected for a self-signed installer.
-3. The desktop shell serves `dist/` from `app://synq/`, so router paths and deep links keep working. It needs `dist/` to exist: run `npm run build` first.
+2. Run `desktop-dist/SYNQ-Setup-<version>.exe` (or the release download above). Windows SmartScreen will warn about an unsigned build — **More info → Run anyway** is expected for a self-signed installer.
+3. The desktop shell serves `dist/` over loopback HTTP (`http://localhost:51789/`), so router paths and deep links keep working. It needs `dist/` to exist: run `npm run build` first.
 
 ### Android
 
@@ -182,7 +182,7 @@ Interface screenshots are captured from the running app at each release; none ar
 | Audio | Web Audio API over two `<audio>` decks, biquad EQ chain, OPFS for offline files |
 | Desktop | Electron 33 + electron-builder (NSIS) |
 | Android | Capacitor 8 |
-| Tests | `bun test` (Vitest-compatible suites) |
+| Tests | `bun test` (Vitest-compatible suites) — 1,890 tests across 108 files |
 
 ---
 
@@ -195,8 +195,8 @@ Interface screenshots are captured from the running app at each release; none ar
 **Requirements:** Node.js 20+ and npm. Bun is optional but is the fastest way to run the test suite.
 
 ```bash
-git clone https://github.com/raisulkhan23/SYNQ-Music-Player.git
-cd SYNQ-Music-Player
+git clone https://github.com/raisulkhan23/synqmusic.git
+cd synqmusic
 npm install
 ```
 
@@ -235,7 +235,7 @@ npm run lint
 
 ```bash
 npm run build:icon   # one suite checks the generated installer icon
-bun test             # the full suite
+bun test             # 1,890 passing
 ```
 
 ### Project layout
@@ -255,6 +255,8 @@ assets/         README artwork (logo, banner)
 ```
 
 The split is deliberate: everything that can be decided without a browser lives in `src/lib` and is unit tested, and the React layer subscribes to those decisions instead of re-implementing them.
+
+> Internal conventions for working on auth, Convex and protected routes are kept in [`docs/INTERNAL-NOTES.md`](docs/INTERNAL-NOTES.md).
 
 ---
 
@@ -280,28 +282,18 @@ The split is deliberate: everything that can be decided without a browser lives 
 
 </div>
 
-- **Bug reports and feature requests:** [open an issue](https://github.com/raisulkhan23/SYNQ-Music-Player/issues).
+- **Bug reports and feature requests:** [open an issue](https://github.com/raisulkhan23/synqmusic/issues).
 - **Security or credential concerns:** please report privately rather than in a public issue.
-- **Pull requests** are welcome for the documented limitations above; keep the pure decision modules in `src/lib` unit tested.
+- **Contributions:** read [`docs/INTERNAL-NOTES.md`](docs/INTERNAL-NOTES.md) for the auth and Convex conventions before changing those areas, and run `bun test` before opening a pull request.
 
 ---
 
 <div align="center">
 
-<h1><a id="licence"></a>Licence</h1>
+<h1><a id="license"></a>License</h1>
 
 </div>
 
-No licence has been granted for this code. It is published so the work can be read and studied; that is not the same as permission to reuse, redistribute or ship it. If you want to use part of it, ask first.
+**No license has been granted for this code.** It is published so the work can be read and studied; that is not the same as permission to reuse, redistribute or ship it. If you want to use part of it, ask first.
 
-Third-party libraries keep their own licences, and every provider integration is governed by that provider's terms. Nothing here grants rights to anyone's catalogue.
-
----
-
-<div align="center">
-
-<h1><a id="history"></a>A note on the history</h1>
-
-This repository is a curated public release. It starts from a fresh history that contains only reviewed commits — no development history, no credentials, no machine-specific files. See [docs/RELEASING.md](docs/RELEASING.md) for how updates are published.
-
-</div>
+Third-party libraries keep their own licenses, and every provider integration is governed by that provider's terms. Nothing here grants rights to anyone's catalogue.
