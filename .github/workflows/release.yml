@@ -44,7 +44,7 @@ jobs:
           if-no-files-found: error
 
   android:
-    name: Build Android APK
+    name: Build signed Android APK
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -72,35 +72,62 @@ jobs:
           SDKMANAGER=$(find "$ANDROID_HOME" -name sdkmanager -type f | head -n 1)
           yes | "$SDKMANAGER" --licenses
       - run: npm ci
-      # Optional signed release build. If the keystore secrets are present we
-      # decode the keystore, write android/keystore.properties, and build a
-      # signed release APK; otherwise we fall back to the (installable but
-      # debug-signed) debug APK. Add these secrets under Settings -> Secrets:
-      #   SYNQ_KEYSTORE_BASE64  (base64 of android/synq-release.jks)
-      #   SYNQ_KEYSTORE_PASSWORD
-      #   SYNQ_KEY_ALIAS
-      #   SYNQ_KEY_PASSWORD
-      - name: Prepare release signing (optional)
+
+      # ---------------------------------------------------------------------
+      # Signing is a requirement, not an option.
+      #
+      # This job used to fall back to an unsigned or debug-signed APK when the
+      # keystore secrets were absent, attach it to the release, and replace the
+      # genuinely signed APK that was there. A debug build is not installable
+      # material and must never be published, so a missing secret now stops the
+      # job while it is still cheap to fix.
+      # ---------------------------------------------------------------------
+      - name: Require the release keystore
+        env:
+          SYNQ_KEYSTORE_BASE64: ${{ secrets.SYNQ_KEYSTORE_BASE64 }}
+          SYNQ_KEYSTORE_PASSWORD: ${{ secrets.SYNQ_KEYSTORE_PASSWORD }}
+          SYNQ_KEY_PASSWORD: ${{ secrets.SYNQ_KEY_PASSWORD }}
+        run: |
+          missing=""
+          [ -n "$SYNQ_KEYSTORE_BASE64" ] || missing="$missing SYNQ_KEYSTORE_BASE64"
+          [ -n "$SYNQ_KEYSTORE_PASSWORD" ] || missing="$missing SYNQ_KEYSTORE_PASSWORD"
+          [ -n "$SYNQ_KEY_PASSWORD" ] || missing="$missing SYNQ_KEY_PASSWORD"
+          if [ -n "$missing" ]; then
+            echo "::error::Missing release signing secrets:$missing"
+            echo "A debug-signed APK is never published as a release asset, so the build stops here."
+            echo "Add them under Settings -> Secrets and variables -> Actions:"
+            echo "  SYNQ_KEYSTORE_BASE64   base64 of android/synq-release.jks"
+            echo "  SYNQ_KEYSTORE_PASSWORD store password"
+            echo "  SYNQ_KEY_ALIAS         key alias (defaults to synq)"
+            echo "  SYNQ_KEY_PASSWORD      key password"
+            exit 1
+          fi
+
+      - name: Decode the release keystore
         env:
           SYNQ_KEYSTORE_BASE64: ${{ secrets.SYNQ_KEYSTORE_BASE64 }}
           SYNQ_KEYSTORE_PASSWORD: ${{ secrets.SYNQ_KEYSTORE_PASSWORD }}
           SYNQ_KEY_ALIAS: ${{ secrets.SYNQ_KEY_ALIAS }}
-          SYNQ_KEY_PASSWORD: ${{ secrets.SYNQ_KEY_PASSWORD }}
         run: |
-          if [ -n "$SYNQ_KEYSTORE_BASE64" ]; then
-            mkdir -p android/keystores
-            echo "$SYNQ_KEYSTORE_BASE64" | base64 --decode > android/keystores/synq-release.jks
-            cat > android/keystore.properties <<EOF
+          umask 077
+          mkdir -p android/keystores
+          printf '%s' "$SYNQ_KEYSTORE_BASE64" | base64 --decode > android/keystores/synq-release.jks
+          # Android Gradle reads the password from the environment first, so the
+          # properties file on this ephemeral runner carries placeholders and
+          # the real password never lands on disk.
+          cat > android/keystore.properties <<EOF
           storeFile=keystores/synq-release.jks
-          storePassword=$SYNQ_KEYSTORE_PASSWORD
+          storePassword=from-environment
           keyAlias=${SYNQ_KEY_ALIAS:-synq}
-          keyPassword=$SYNQ_KEY_PASSWORD
+          keyPassword=from-environment
           EOF
-            echo "signed=true" >> $GITHUB_ENV
-          else
-            echo "No keystore secret found; building an unsigned debug APK."
-            echo "signed=false" >> $GITHUB_ENV
-          fi
+          # Fail here rather than after a full build if this keystore does not
+          # hold the alias (or the password is wrong).
+          keytool -list \
+            -keystore android/keystores/synq-release.jks \
+            -alias "${SYNQ_KEY_ALIAS:-synq}" \
+            -storepass "$SYNQ_KEYSTORE_PASSWORD" > /dev/null
+
       # The wrapper is committed from Windows, where git does not record the
       # executable bit, so `./gradlew` is "Permission denied" on Linux runners.
       - name: Make the Gradle wrapper executable
@@ -119,18 +146,36 @@ jobs:
       # which is why a CI-built APK could not sign anybody in.
       - name: Build web assets and sync Capacitor
         run: npm run android:sync
-      - name: Build APK
+
+      - name: Build the release APK
+        env:
+          SYNQ_KEYSTORE_PASSWORD: ${{ secrets.SYNQ_KEYSTORE_PASSWORD }}
+          SYNQ_KEY_PASSWORD: ${{ secrets.SYNQ_KEY_PASSWORD }}
         run: |
           cd android
-          if [ "$signed" = "true" ]; then
-            gradle assembleRelease --no-daemon --stacktrace
-          else
-            gradle assembleDebug --no-daemon --stacktrace
+          gradle assembleRelease --no-daemon --stacktrace
+
+      # `assembleRelease` exiting 0 only means Gradle finished. This is the step
+      # that decides whether the artifact is publishable: a signature from the
+      # release key, the right package, the version package.json declares, and
+      # no debuggable manifest.
+      - name: Verify the APK is release-signed
+        env:
+          SYNQ_CERT_DN: ${{ vars.SYNQ_CERT_DN || 'CN=SYNQ' }}
+        run: |
+          APK=$(find android/app/build/outputs/apk/release -name '*.apk' ! -name '*unsigned*' | head -n 1)
+          if [ -z "$APK" ]; then
+            echo "::error::assembleRelease produced no signed APK (only an unsigned one, or none at all)."
+            exit 1
           fi
+          node scripts/verify-android-apk.mjs "$APK"
+
+      # Only reached once the APK above verified, so these names can only ever
+      # point at a signed build.
       - name: Stage APK (versioned + stable)
         run: |
           mkdir -p dist-apk
-          APK=$(find android/app/build/outputs/apk -name '*.apk' | head -n1)
+          APK=$(find android/app/build/outputs/apk/release -name '*.apk' ! -name '*unsigned*' | head -n 1)
           VERSION=$(node -p "require('./package.json').version")
           cp "$APK" "dist-apk/synq-android-${VERSION}.apk"
           cp "$APK" dist-apk/synq-android.apk
@@ -144,14 +189,34 @@ jobs:
     name: Publish GitHub release
     needs: [windows, android]
     # A failing Android build must not hide a perfectly good Windows
-    # installer, which is what left every download link 404ing before.
+    # installer, which is what left every download link 404ing before. The
+    # Android job fails loudly instead of shipping a debug APK, so reaching this
+    # point with a failed Android job means no APK asset is attached at all.
     if: ${{ !cancelled() && needs.windows.result == 'success' }}
     runs-on: ubuntu-latest
     steps:
+      - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
         with:
           path: artifacts
           merge-multiple: true
+      # Last line of defence. Whatever is about to be attached has to pass the
+      # same checks the build ran, so a stale artifact, a debug build, or one
+      # renamed by hand cannot reach the release.
+      - name: Re-verify the Android assets before publishing
+        if: ${{ needs.android.result == 'success' }}
+        env:
+          SYNQ_CERT_DN: ${{ vars.SYNQ_CERT_DN || 'CN=SYNQ' }}
+        run: |
+          shopt -s nullglob
+          apks=(artifacts/synq-android-*.apk)
+          if [ ${#apks[@]} -eq 0 ]; then
+            echo "::error::The Android job succeeded but attached no APK."
+            exit 1
+          fi
+          for apk in "${apks[@]}"; do
+            node scripts/verify-android-apk.mjs "$apk"
+          done
       - name: Create release and attach installers
         uses: softprops/action-gh-release@v2
         with:

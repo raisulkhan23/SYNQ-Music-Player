@@ -13,6 +13,8 @@ There is one source of truth, one release process and one deploy target.
 2. Cloudflare Pages builds that push and publishes `https://synqmusic.pages.dev`. This is the only site deploy.
 3. To ship installers, bump the version, push a `v*` tag, and let `.github/workflows/release.yml` run in the canonical repository. It builds the Windows installer and the Android APK and attaches them to the GitHub release. Tags live in the canonical repository only, so one workflow owns the release assets.
 
+The Android job requires the release keystore and has no debug fallback: with a signing secret missing it fails before building, and nothing is attached. `scripts/verify-android-apk.mjs` then checks the artifact itself (signature scheme, signer certificate, package, version, no debuggable manifest) before any release-facing filename exists, and the publishing job runs the same verifier over the downloaded assets again.
+
 Nothing is deployed from the mirror, and nothing is released from the mirror.
 
 ## The mirror
