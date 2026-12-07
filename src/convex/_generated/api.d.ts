@@ -34,6 +34,7 @@ import type * as musicVectorDb from "../musicVectorDb.js";
 import type * as notInterested from "../notInterested.js";
 import type * as playbackSync from "../playbackSync.js";
 import type * as playlists from "../playlists.js";
+import type * as podcastFeed from "../podcastFeed.js";
 import type * as podcasts from "../podcasts.js";
 import type * as providerCache from "../providerCache.js";
 import type * as recommend from "../recommend.js";
@@ -82,6 +83,7 @@ declare const fullApi: ApiFromModules<{
   notInterested: typeof notInterested;
   playbackSync: typeof playbackSync;
   playlists: typeof playlists;
+  podcastFeed: typeof podcastFeed;
   podcasts: typeof podcasts;
   providerCache: typeof providerCache;
   recommend: typeof recommend;

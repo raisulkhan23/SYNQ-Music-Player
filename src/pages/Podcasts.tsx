@@ -51,7 +51,7 @@ function episodeDate(ms?: number): string {
 
 export default function Podcasts() {
   const shows = useQuery(api.podcasts.myShows) as Show[] | undefined;
-  const fetchFeed = useAction(api.podcasts.fetchFeed);
+  const fetchFeed = useAction(api.podcastFeed.fetchFeed);
   const saveShow = useMutation(api.podcasts.saveShow);
   const removeShow = useMutation(api.podcasts.removeShow);
   const playTrack = usePlayerStore((s) => s.playTrack);
