@@ -7,6 +7,50 @@ and semantic versioning.
 
 ---
 
+## [1.0.5] - 2026-12-07: Notes, chains and moods
+
+### Added
+
+#### Track journal
+
+`/journal` keeps timestamped notes against a track: what was playing, the
+second it was playing at, and the line the listener wanted to remember. A note
+is private to its account, and clicking one replays the track from that exact
+position. Backed by the new `trackNotes` table (`convex/journal.ts`).
+
+#### Chain marketplace
+
+`/marketplace` publishes the listener's current studio chain as a recipe other
+listeners can install. Installs are rebuilt through the same `makeChain()` the
+built-in presets use, so every effect parameter is clamped to its catalog range
+before an AudioParam sees it. Backed by the new `sharedChains` table
+(`convex/marketplace.ts`).
+
+#### Vibe mixes
+
+`/vibes` turns a mood (deep focus, late night, workout, rainy day, Sunday
+morning, night drive) into an ordered queue built from a live search instead of
+a hand-maintained list that goes stale.
+
+#### Raster logo everywhere
+
+The sidebar, collapsed rail, auth page and dropdown use the same `logo.png` as
+the landing page. The typographic "S" fallback is gone.
+
+#### Mobile bottom navigation
+
+Phones get Home, Search, Library, Profile and a More sheet, sharing one nav
+config (`src/lib/navigation.ts`) with the desktop sidebar so the two can never
+disagree.
+
+### Fixed
+
+- Removed the duplicate Settings row from the sidebar.
+- The passwordless email sender now shows "SynqMusic" instead of the gateway's
+default sender name.
+
+---
+
 ## [1.0.4] - 2026-12-06: A studio in the player
 
 ### Added
