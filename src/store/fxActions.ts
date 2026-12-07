@@ -18,7 +18,7 @@ import {
   type FxChainState,
   type FxInstance,
 } from "@/lib/fx/catalog";
-import { makeChain, presetById } from "@/lib/fx/presets";
+import { makeChain, presetById, type FxChainRecipe } from "@/lib/fx/presets";
 import {
   loadFxChains,
   saveFxChains,
@@ -40,6 +40,8 @@ export interface FxStoreShape {
   resetChain(): void;
   setFxBypass(bypass: boolean): void;
   applyFxPreset(presetId: string): void;
+  /** Install a recipe from the marketplace; clamped through makeChain. */
+  applyChainRecipe(recipe: FxChainRecipe): void;
   saveCurrentChain(name: string): SavedFxChain | null;
   applySavedChain(id: string): void;
   deleteSavedChain(id: string): void;
@@ -189,6 +191,11 @@ export function createFxActions(set: SetState, get: GetState): FxStoreShape {
       const preset = presetById(presetId);
       if (!preset) return;
       commitFx(makeChain(preset.chain), preset.id);
+    },
+
+    applyChainRecipe(recipe) {
+      if (!recipe || !Array.isArray(recipe.effects)) return;
+      commitFx(makeChain(recipe), "shared");
     },
 
     saveCurrentChain(name) {

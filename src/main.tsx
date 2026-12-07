@@ -126,6 +126,9 @@ import Stats from "./pages/Stats.tsx";
 import Recap from "./pages/Recap.tsx";
 import Recent from "./pages/Recent.tsx";
 import Social from "./pages/Social.tsx";
+import Vibes from "./pages/Vibes.tsx";
+import Marketplace from "./pages/Marketplace.tsx";
+import Journal from "./pages/Journal.tsx";
 import Profile from "./pages/Profile.tsx";
 import Settings from "./pages/Settings.tsx";
 import NotFound from "./pages/NotFound.tsx";
@@ -644,6 +647,36 @@ createRoot(document.getElementById("root")!).render(
                       <RequireAuth>
                         <PageBoundary>
                           <Social />
+                        </PageBoundary>
+                      </RequireAuth>
+                    }
+                  />
+                  <Route
+                    path="/vibes"
+                    element={
+                      <RequireAuth>
+                        <PageBoundary>
+                          <Vibes />
+                        </PageBoundary>
+                      </RequireAuth>
+                    }
+                  />
+                  <Route
+                    path="/marketplace"
+                    element={
+                      <RequireAuth>
+                        <PageBoundary>
+                          <Marketplace />
+                        </PageBoundary>
+                      </RequireAuth>
+                    }
+                  />
+                  <Route
+                    path="/journal"
+                    element={
+                      <RequireAuth>
+                        <PageBoundary>
+                          <Journal />
                         </PageBoundary>
                       </RequireAuth>
                     }

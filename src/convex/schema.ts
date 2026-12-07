@@ -465,6 +465,40 @@ const schema = defineSchema(
       prefs: v.any(),
       updatedAt: v.number(),
     }).index("byUser", ["userId"]),
+
+    // Timestamped notes attached to a track: the listener's own record of
+    // something worth remembering at a moment in a song. Scoped to its owner
+    // and never read by the recommender.
+    trackNotes: defineTable({
+      userId: v.id("users"),
+      trackId: v.string(),
+      title: v.string(),
+      artistName: v.string(),
+      coverUrl: v.optional(v.string()),
+      youtubeId: v.optional(v.string()),
+      /** Position in the track, in seconds, when the note was written. */
+      atSeconds: v.number(),
+      body: v.string(),
+      createdAt: v.number(),
+    })
+      .index("by_user", ["userId"])
+      .index("by_user_createdAt", ["userId", "createdAt"]),
+
+    // Effect chains published by listeners for others to install. The chain is
+    // the same recipe shape the built-in presets use, stored opaquely so the
+    // catalog can grow without a schema migration here.
+    sharedChains: defineTable({
+      userId: v.id("users"),
+      authorName: v.optional(v.string()),
+      name: v.string(),
+      description: v.string(),
+      chain: v.any(),
+      tags: v.array(v.string()),
+      uses: v.number(),
+      createdAt: v.number(),
+    })
+      .index("by_createdAt", ["createdAt"])
+      .index("by_user", ["userId"]),
   },
   {
     schemaValidation: false,

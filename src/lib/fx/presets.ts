@@ -19,7 +19,7 @@ export interface FxPreset {
   chain: FxChainRecipe;
 }
 
-type FxChainRecipe = {
+export type FxChainRecipe = {
   bypass?: boolean;
   effects: {
     id: string;

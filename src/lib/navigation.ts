@@ -6,10 +6,13 @@ import {
   History,
   House,
   Library,
+  NotebookPen,
   Radio,
   Search,
   Sparkles,
+  Store,
   UserRound,
+  Wand2,
 } from "lucide-react";
 
 import { nativeDownloadsSupported } from "@/lib/nativeDownloads";
@@ -35,7 +38,10 @@ export const PRIMARY_NAV: readonly NavEntry[] = [
 /** Secondary destinations in the sidebar's "More" nav. */
 export const SECONDARY_NAV: readonly NavEntry[] = [
   { to: "/discover", label: "Discover", icon: Sparkles },
+  { to: "/vibes", label: "Vibe mixes", icon: Wand2 },
   { to: "/social", label: "Listening rooms", icon: Radio },
+  { to: "/marketplace", label: "Chain market", icon: Store },
+  { to: "/journal", label: "Journal", icon: NotebookPen },
   { to: "/stats", label: "Stats", icon: BarChart3 },
 ];
 
