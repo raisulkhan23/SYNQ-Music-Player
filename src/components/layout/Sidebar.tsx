@@ -1,21 +1,13 @@
 import { useEffect, useRef, useState } from "react";
 import { NavLink, useLocation } from "react-router";
 import {
-  BarChart3,
-  Disc3,
-  Heart,
-  History,
   House,
   Library,
   ListVideo,
   Plus,
-  Radio,
   Settings,
-  SlidersHorizontal,
-  Sparkles,
-  UserRound,
-  FolderClosed,
   ShieldCheck,
+  UserRound,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 
@@ -25,7 +17,7 @@ import { CommandPaletteHint } from "@/components/core/CommandPalette";
 import { PlaylistDialog } from "@/components/playlists/PlaylistDialog";
 import { usePlayerStore } from "@/store/player";
 import { useAuth } from "@/hooks/use-auth";
-import { nativeDownloadsSupported } from "@/lib/nativeDownloads";
+import { PRIMARY_NAV, SECONDARY_NAV } from "@/lib/navigation";
 import { useShellStore } from "@/lib/shell";
 
 /**
@@ -40,22 +32,6 @@ import { useShellStore } from "@/lib/shell";
  * "Queue" opens the queue sheet rather than a page: the sheet owns reordering,
  * Play Next and remove, and a second queue surface would drift out of sync.
  */
-
-const PRIMARY_NAV = [
-  { to: "/home", label: "Home", icon: House },
-  { to: "/liked", label: "Favorites", icon: Heart },
-  { to: "/albums", label: "Albums", icon: Disc3 },
-  ...(nativeDownloadsSupported()
-    ? [{ to: "/downloads", label: "My files", icon: FolderClosed }]
-    : []),
-  { to: "/recent", label: "History", icon: History },
-] as const;
-
-const SECONDARY_NAV = [
-  { to: "/discover", label: "Discover", icon: Sparkles },
-  { to: "/social", label: "Listening rooms", icon: Radio },
-  { to: "/stats", label: "Stats", icon: BarChart3 },
-] as const;
 
 const itemCls = (active: boolean) =>
   cn(
@@ -227,12 +203,6 @@ export function Sidebar() {
       <div className="my-2 h-px bg-white/[0.06]" role="separator" />
 
       <nav className="flex flex-col gap-0.5" aria-label="Library and sound">
-        <NavItem
-          to="/settings"
-          label="Audio presets"
-          icon={SlidersHorizontal}
-          collapsed={sidebarCollapsed}
-        />
         {/* Playlists carries its own "new" button, so it cannot be a plain
             row: the wrapper is what the button positions against. */}
         <div className="relative">

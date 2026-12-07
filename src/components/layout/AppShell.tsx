@@ -5,7 +5,7 @@ import {
   type PointerEvent,
   type RefObject,
 } from "react";
-import { Outlet, useLocation, useNavigate } from "react-router";
+import { NavLink, Outlet, useLocation, useNavigate } from "react-router";
 import { toast } from "sonner";
 import * as ytEngine from "@/lib/youtubePlayer";
 import {
@@ -18,6 +18,7 @@ import { PlayerBar } from "@/components/player/PlayerBar";
 import { QueuePanel } from "@/components/player/QueuePanel";
 import { useIntroTrim } from "@/components/player/useIntroTrim";
 import { Sidebar } from "@/components/layout/Sidebar";
+import { BOTTOM_NAV } from "@/lib/navigation";
 import { TopBar } from "@/components/shell/TopBar";
 import { DesktopMediaKeys } from "@/components/player/DesktopMediaKeys";
 import { DiscordPresence } from "@/components/player/DiscordPresence";
@@ -36,7 +37,7 @@ import { useTrayBridge } from "@/lib/trayBridge";
 import { api } from "@/convex/_generated/api";
 import { cn } from "@/lib/utils";
 import { useMutation, useQuery } from "convex/react";
-import { BookOpen, Briefcase, Moon, WifiOff } from "lucide-react";
+import { BookOpen, Briefcase, Moon, MoreHorizontal, WifiOff } from "lucide-react";
 import { usePlayerStore, type RemoteLikeSnapshot } from "@/store/player";
 import { shuffleStateOf, shuffleToastFor } from "@/lib/shuffleState";
 import { track } from "@/lib/analytics";
@@ -192,6 +193,7 @@ export function AppShell() {
   const navigate = useNavigate();
   const location = useLocation();
   const [offline, setOffline] = useState(!navigator.onLine);
+  const [inputFocused, setInputFocused] = useState(false);
   const [sceneTheme, setSceneTheme] = useState(
     () => localStorage.getItem("ss.sceneTheme") ?? "studio",
   );
@@ -391,6 +393,37 @@ export function AppShell() {
     return () => {
       window.removeEventListener("online", on);
       window.removeEventListener("offline", off);
+    };
+  }, []);
+
+  // Hide the mobile bottom nav while a text field is focused, so it can't
+  // cover inputs or submit buttons on a phone.
+  useEffect(() => {
+    const isField = (el: EventTarget | null) => {
+      const node = el as HTMLElement | null;
+      if (!node) return false;
+      const tag = node.tagName;
+      return (
+        tag === "INPUT" ||
+        tag === "TEXTAREA" ||
+        tag === "SELECT" ||
+        node.isContentEditable
+      );
+    };
+    const onFocusIn = (e: FocusEvent) => {
+      if (isField(e.target)) setInputFocused(true);
+    };
+    const onFocusOut = (e: FocusEvent) => {
+      // Only clear if focus is leaving a field entirely.
+      if (isField(e.target) && !isField(e.relatedTarget)) {
+        setInputFocused(false);
+      }
+    };
+    document.addEventListener("focusin", onFocusIn);
+    document.addEventListener("focusout", onFocusOut);
+    return () => {
+      document.removeEventListener("focusin", onFocusIn);
+      document.removeEventListener("focusout", onFocusOut);
     };
   }, []);
   const accent = usePlayerStore((s) => s.accent);
@@ -1072,6 +1105,55 @@ export function AppShell() {
           from its own header; the preference persists. */}
       {rightPanelOpen && <RightPanel />}
       </div>
+
+      {/* Mobile bottom navigation: quick access to the essential destinations
+          on a phone, where the docked sidebar is a drawer. Hidden on desktop,
+          where the rail already carries these, and while the fullscreen player
+          is open. */}
+      {!fullscreen && !mobileNavOpen && !inputFocused && (
+        <nav
+          aria-label="Mobile navigation"
+          className="flex shrink-0 items-center justify-around border-t border-white/[0.06] bg-background/90 px-2 py-1.5 pb-[max(0.375rem,env(safe-area-inset-bottom))] backdrop-blur lg:hidden"
+        >
+        {BOTTOM_NAV.map(({ to, label, icon: Icon }) => (
+          <NavLink
+            key={to}
+            to={to}
+            className={({ isActive }) =>
+              cn(
+                "relative flex flex-col items-center gap-0.5 rounded-lg px-3 py-1.5 text-[11px] font-medium transition-colors",
+                isActive
+                  ? "text-[rgb(var(--tint-fill))]"
+                  : "text-muted-foreground hover:text-foreground",
+              )
+            }
+          >
+            {({ isActive }) => (
+              <>
+                <Icon className="size-5" />
+                <span>{label}</span>
+                {isActive && (
+                  <span
+                    aria-hidden="true"
+                    className="absolute bottom-0.5 left-1/2 h-0.5 w-4 -translate-x-1/2 rounded-full bg-[rgb(var(--tint-fill))]"
+                  />
+                )}
+              </>
+            )}
+          </NavLink>
+        ))}
+        <button
+          type="button"
+          onClick={() => setMobileNavOpen(true)}
+          aria-label="Open navigation menu"
+          title="More"
+          className="flex flex-col items-center gap-0.5 rounded-lg px-3 py-1.5 text-[11px] font-medium text-muted-foreground transition-colors hover:text-foreground"
+        >
+          <MoreHorizontal className="size-5" />
+          <span>More</span>
+        </button>
+      </nav>
+      )}
 
       <PlayerBar
         compact={

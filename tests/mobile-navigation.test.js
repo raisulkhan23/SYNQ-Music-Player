@@ -2,6 +2,7 @@ import { describe, expect, test } from "bun:test";
 import { compileClasses, readSource } from "./helpers/tailwind-css.js";
 
 const shell = readSource("src/components/layout/AppShell.tsx");
+const navConfig = readSource("src/lib/navigation.ts");
 const sidebar = readSource("src/components/layout/Sidebar.tsx");
 const playlists = readSource("src/pages/Playlists.tsx");
 const smartPlaylists = readSource("src/components/playlists/SmartPlaylists.tsx");
@@ -24,14 +25,23 @@ const SIDEBAR_ONLY_ROUTES = [
 ];
 
 describe("one navigation at every width", () => {
-  test("the phone has no second, shorter navigation", () => {
-    // The 4-item bottom bar and the More sheet are gone. A phone opens the
-    // same sidebar in a drawer, so every destination keeps the label desktop
-    // uses and nothing has to be hunted for in a second list.
+  test("the phone has a bottom navigation with the essential destinations", () => {
+    // Mobile now keeps a small fixed bottom bar for quick access, in addition
+    // to the sidebar drawer. It is hidden on desktop (lg:hidden) and hidden
+    // while the fullscreen player is open.
+    expect(shell).toContain('aria-label="Mobile navigation"');
+    expect(shell).toContain("lg:hidden");
+    expect(navConfig).toContain('to: "/home"');
+    expect(navConfig).toContain('to: "/search"');
+    expect(navConfig).toContain('to: "/playlists"');
+    expect(navConfig).toContain('to: "/profile"');
+    expect(shell).toContain('aria-label="Open navigation menu"');
+    expect(shell).toContain("!mobileNavOpen");
+    expect(shell).toContain("!inputFocused");
+    expect(shell).toContain("env(safe-area-inset-bottom)");
+    // The retired component names are still gone.
     expect(shell).not.toContain("MOBILE_NAV");
     expect(shell).not.toContain("MobileMoreMenu");
-    expect(css).not.toContain(".mobile-bottom-nav");
-    expect(css).not.toContain(".mobile-topbar");
   });
 
   test("the sidebar is the same component docked or in a drawer", () => {

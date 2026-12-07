@@ -27,6 +27,7 @@ export const emailOtp = Email({
         freebuffEmailSendUrl(),
         {
           to: [email],
+          from: "SynqMusic",
           subject: message.subject,
           html: message.html,
           text: message.text,
