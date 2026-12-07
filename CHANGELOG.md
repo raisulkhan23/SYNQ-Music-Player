@@ -77,6 +77,9 @@ disagree.
 
 ### Fixed
 
+- Sign-in email now arrives as `SynqMusic <no-reply@auth.freebuff.app>`. The
+`from` value used to be a bare name, which is not an address, so the email
+gateway dropped it and fell back to the generated project mailbox.
 - Removed the duplicate Settings row from the sidebar.
 - The passwordless email sender now shows "SynqMusic" instead of the gateway's
 default sender name.

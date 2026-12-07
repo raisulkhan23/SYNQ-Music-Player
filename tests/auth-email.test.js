@@ -3,6 +3,7 @@ import {
   buildSignInEmail,
   formatExpiry,
 } from "../src/convex/auth/signInEmail";
+import { signInSender } from "../src/convex/auth/emailOtp";
 
 const NOW = new Date("2026-11-29T12:00:00.000Z");
 
@@ -66,5 +67,28 @@ describe("branded sign-in email", () => {
 
     expect(html).toContain("a&amp;b&quot;&lt;c&gt;@example.com");
     expect(html).not.toContain('a&b"<c>@example.com');
+  });
+});
+
+describe("sign-in email sender", () => {
+  test("sends a display name with an address, never a bare name", () => {
+    const sender = signInSender();
+    // `Client <address>` is the only form the gateway keeps. A bare name was
+    // dropped, and the inbox fell back to the generated project mailbox.
+    expect(sender).toMatch(/^SynqMusic <[^<>@\s]+@[^<>\s]+>$/);
+    expect(sender).toContain("@auth.freebuff.app");
+  });
+
+  test("the app name comes from the deployment, with a SynqMusic fallback", () => {
+    const previous = process.env.VLY_APP_NAME;
+    try {
+      process.env.VLY_APP_NAME = "SynqMusic";
+      expect(signInSender().startsWith("SynqMusic ")).toBe(true);
+      delete process.env.VLY_APP_NAME;
+      expect(signInSender().startsWith("SynqMusic ")).toBe(true);
+    } finally {
+      if (previous === undefined) delete process.env.VLY_APP_NAME;
+      else process.env.VLY_APP_NAME = previous;
+    }
   });
 });

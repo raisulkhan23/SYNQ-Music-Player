@@ -27,7 +27,11 @@ export const emailOtp = Email({
         freebuffEmailSendUrl(),
         {
           to: [email],
-          from: "SynqMusic",
+          // The From value must be `Display Name <address>`. A bare name is
+          // not an address, so the gateway discarded it and fell back to its
+          // own project mailbox, which is why the inbox showed the generated
+          // project slug ("famous-cloths-sip") instead of the product name.
+          from: signInSender(),
           subject: message.subject,
           html: message.html,
           text: message.text,
@@ -39,6 +43,21 @@ export const emailOtp = Email({
     }
   },
 });
+
+/**
+ * The From header for sign-in codes.
+ *
+ * The display name comes from VLY_APP_NAME ("SynqMusic"), and the address is
+ * the relay the gateway already delivers under. Both parts are required:
+ * `Client <address>` is the only form that keeps the name, and the address has
+ * to authenticate or receiving providers bin the message.
+ */
+export function signInSender(): string {
+  const appName = process.env.VLY_APP_NAME?.trim() || "SynqMusic";
+  const address =
+    process.env.EMAIL_FROM_ADDRESS?.trim() || "no-reply@auth.freebuff.app";
+  return `${appName} <${address}>`;
+}
 
 // Sign-in codes are sent by the Freebuff integrations gateway, which knows
 // this project by its own key: VLY_INTEGRATION_KEY, a Convex environment
