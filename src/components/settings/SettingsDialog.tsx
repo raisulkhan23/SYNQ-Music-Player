@@ -71,6 +71,8 @@ import {
   crossfadeSelfTest,
   playbackSelfTest,
   prewarmYoutubeStream,
+  retryStudioAudio,
+  soundIsOnAudioElement,
   usePlayerStore,
 } from "@/store/player";
 import { cn } from "@/lib/utils";
@@ -1422,6 +1424,35 @@ export function SettingsDialog({
               if (next) toast(AUDIO_EFFECT_DELAY_MESSAGE);
             }}
           />
+
+          {/* YouTube plays inside a cross-origin frame, so Web Audio cannot
+              tap it. The studio path resolves a direct stream instead; this is
+              the manual retry for when every automatic attempt was refused. */}
+          <div className="rounded-xl border border-white/[0.07] bg-white/[0.03] px-3 py-2.5">
+            <p className="text-sm font-medium">Studio audio for YouTube</p>
+            <p className="mt-1 text-[11px] leading-relaxed text-muted-foreground/80">
+              YouTube plays in a frame the EQ cannot reach. SYNQ resolves a
+              direct stream so effects apply; when that fails, retry here.
+            </p>
+            <div className="mt-2 flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                onClick={() => retryStudioAudio()}
+                className="rounded-full bg-[rgb(var(--tint-fill))] px-3 py-1.5 text-xs font-semibold text-black"
+              >
+                Retry studio audio
+              </button>
+              <span className="text-[11px] text-muted-foreground">
+                {!currentTrack
+                  ? "Nothing playing"
+                  : currentTrack.youtubeId
+                    ? soundIsOnAudioElement()
+                      ? "On the studio path"
+                      : "Playing through YouTube"
+                    : "This track already uses the deck"}
+              </span>
+            </div>
+          </div>
 
           {/* vibe presets: one press sets speed, pitch, reverb and distortion */}
           <div className="rounded-xl border border-white/[0.07] bg-white/[0.03] px-3 py-2.5">

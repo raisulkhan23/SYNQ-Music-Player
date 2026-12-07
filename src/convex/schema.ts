@@ -162,6 +162,10 @@ const schema = defineSchema(
       ownerId: v.id("users"),
       recipientId: v.id("users"),
       saved: v.boolean(),
+      // Optional so rows created before collaborator roles stay valid: a
+      // missing role is read as "view". "edit" lets the recipient add and
+      // remove songs, never delete or re-share the playlist.
+      role: v.optional(v.union(v.literal("view"), v.literal("edit"))),
       createdAt: v.number(),
     })
       .index("by_playlist", ["playlistId"])
@@ -487,6 +491,52 @@ const schema = defineSchema(
     // Effect chains published by listeners for others to install. The chain is
     // the same recipe shape the built-in presets use, stored opaquely so the
     // catalog can grow without a schema migration here.
+    // Last known playback per device, so a listener can pick a song up on
+    // another device. One row per (user, device); the newest row for a user is
+    // what another device offers to resume. Deliberately small: identity and
+    // position, never the queue or a stream URL.
+    playbackStates: defineTable({
+      userId: v.id("users"),
+      deviceId: v.string(),
+      trackId: v.string(),
+      title: v.string(),
+      artistName: v.string(),
+      coverUrl: v.optional(v.string()),
+      source: v.string(),
+      youtubeId: v.optional(v.string()),
+      soundcloudId: v.optional(v.string()),
+      audioUrl: v.optional(v.string()),
+      position: v.number(),
+      duration: v.number(),
+      updatedAt: v.number(),
+    })
+      .index("by_user", ["userId"])
+      .index("by_user_device", ["userId", "deviceId"]),
+
+    // Podcast subscriptions. The feed is fetched once when it is added and
+    // its episodes are stored with the show, so opening the page never depends
+    // on the publisher's server being reachable.
+    podcastShows: defineTable({
+      userId: v.id("users"),
+      feedUrl: v.string(),
+      title: v.string(),
+      description: v.optional(v.string()),
+      image: v.optional(v.string()),
+      episodes: v.array(
+        v.object({
+          id: v.string(),
+          title: v.string(),
+          audioUrl: v.string(),
+          duration: v.number(),
+          publishedAt: v.optional(v.number()),
+          image: v.optional(v.string()),
+        }),
+      ),
+      createdAt: v.number(),
+    })
+      .index("by_user", ["userId"])
+      .index("by_user_feed", ["userId", "feedUrl"]),
+
     sharedChains: defineTable({
       userId: v.id("users"),
       authorName: v.optional(v.string()),

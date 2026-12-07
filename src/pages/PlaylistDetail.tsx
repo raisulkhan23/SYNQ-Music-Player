@@ -561,6 +561,9 @@ export default function PlaylistDetail() {
   // Every destructive control below keys off this local boolean purely for
   // rendering; the mutations it gates re-check ownership server-side anyway.
   const isOwner = user != null && user._id === playlist.userId;
+  // A recipient the owner gave the edit role may add and remove songs; the
+  // server re-checks that role on every mutation, so this is rendering only.
+  const canEdit = isOwner || (playlist as { canEdit?: boolean }).canEdit === true;
   const sharedBy = !isOwner && playlist.userId != null ? "shared with you" : null;
 
   return (
@@ -677,8 +680,9 @@ export default function PlaylistDetail() {
         <div className="flex items-center gap-2 rounded-2xl border border-[rgb(var(--tint)_/_0.3)] bg-[rgb(var(--tint)_/_0.08)] px-4 py-2.5 text-sm">
           <UserRound className="size-4 shrink-0 text-[rgb(var(--tint))]" />
           <span className="min-w-0 truncate text-muted-foreground">
-            Shared with you — you can play it, but only its owner can edit or
-            delete it.
+            {canEdit
+              ? "Shared with you with edit access — you can add and remove songs. Only the owner can delete it."
+              : "Shared with you — you can play it, but only its owner can edit or delete it."}
           </span>
         </div>
       )}
@@ -711,7 +715,7 @@ export default function PlaylistDetail() {
                 onPlay={() => void playRow(track)}
                 source="youtube"
                 menuItems={
-                  isOwner ? (
+                  canEdit ? (
                     <DropdownMenuItem
                       className="gap-2"
                       onSelect={(event) => {

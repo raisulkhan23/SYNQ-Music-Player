@@ -71,6 +71,29 @@ const requireUser = async (ctx: MutationCtx) => {
   return userId;
 };
 
+/**
+ * The playlist, if this caller is allowed to change its songs.
+ *
+ * Owner always; a shared recipient only when the owner gave the "edit" role.
+ * Delete and re-sharing do NOT go through here and stay owner-only.
+ */
+async function editablePlaylist(
+  ctx: MutationCtx,
+  playlistId: Id<"playlists">,
+  userId: Id<"users">,
+) {
+  const playlist = await ctx.db.get(playlistId);
+  if (playlist === null) return null;
+  if (playlist.userId === userId) return playlist;
+  const grants = await ctx.db
+    .query("playlistShares")
+    .withIndex("by_grant", (q) =>
+      q.eq("playlistId", playlistId).eq("recipientId", userId),
+    )
+    .collect();
+  return grants.some((grant) => grant.role === "edit") ? playlist : null;
+}
+
 async function logEvent(
   ctx: MutationCtx,
   userId: Id<"users">,
@@ -183,8 +206,8 @@ export const addTrack = mutation({
   },
   handler: async (ctx, { playlistId, trackId, detail, track }) => {
     const userId = await requireUser(ctx);
-    const playlist = await ctx.db.get(playlistId);
-    if (playlist === null || playlist.userId !== userId) {
+    const playlist = await editablePlaylist(ctx, playlistId, userId);
+    if (playlist === null) {
       throw new ConvexError("Playlist not found");
     }
     if (!playlist.trackIds.includes(trackId)) {
@@ -216,8 +239,8 @@ export const removeTrack = mutation({
   },
   handler: async (ctx, { playlistId, trackId, detail }) => {
     const userId = await requireUser(ctx);
-    const playlist = await ctx.db.get(playlistId);
-    if (playlist === null || playlist.userId !== userId) {
+    const playlist = await editablePlaylist(ctx, playlistId, userId);
+    if (playlist === null) {
       throw new ConvexError("Playlist not found");
     }
     const removed = playlist.trackIds.includes(trackId);
@@ -522,17 +545,20 @@ export const get = query({
     if (playlist === null) {
       return null;
     }
-    if (playlist.userId !== userId) {
-      // view-only sharing: an existing grant row is the whole permission.
-      const grant = await ctx.db
+    let canEdit = playlist.userId === userId;
+    if (!canEdit) {
+      // An existing grant row is the whole read permission; "edit" is what
+      // additionally unlocks add/remove in the UI (the mutations re-check it).
+      const grants = await ctx.db
         .query("playlistShares")
         .withIndex("by_grant", (q) =>
           q.eq("playlistId", playlistId).eq("recipientId", userId),
         )
         .collect();
-      if (grant.length === 0) return null;
+      if (grants.length === 0) return null;
+      canEdit = grants.some((grant) => grant.role === "edit");
     }
-    return playlist;
+    return { ...playlist, canEdit };
   },
 });
 

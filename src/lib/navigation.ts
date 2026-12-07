@@ -6,6 +6,7 @@ import {
   History,
   House,
   Library,
+  Mic,
   NotebookPen,
   Radio,
   Search,
@@ -39,6 +40,7 @@ export const PRIMARY_NAV: readonly NavEntry[] = [
 export const SECONDARY_NAV: readonly NavEntry[] = [
   { to: "/discover", label: "Discover", icon: Sparkles },
   { to: "/vibes", label: "Vibe mixes", icon: Wand2 },
+  { to: "/podcasts", label: "Podcasts", icon: Mic },
   { to: "/social", label: "Listening rooms", icon: Radio },
   { to: "/marketplace", label: "Chain market", icon: Store },
   { to: "/journal", label: "Journal", icon: NotebookPen },

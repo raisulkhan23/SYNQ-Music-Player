@@ -8,10 +8,10 @@ import type { Id } from "./_generated/dataModel";
  * Cross-account playlist sharing.
  *
  * Model: one row per grant in the `playlistShares` table (see schema.ts).
- * Sharing is VIEW-ONLY by design: the owner keeps every edit right, and each
- * existing playlist mutation already re-checks ownership against
- * `playlist.userId` — a recipient's grant never extends to editing, so view
- * is the only permission this module has to reason about.
+ * Two roles: "view" (the default) lets the recipient open and play the
+ * playlist, and "edit" additionally lets them add and remove songs. Delete
+ * and re-sharing stay with the owner, and every mutation re-checks the role
+ * server-side rather than trusting the UI.
  *
  * Two separate recipient-side concepts, deliberately kept apart:
  *  - ACCESS: the grant row itself. Lets the recipient open the playlist.
@@ -53,8 +53,9 @@ export const sharePlaylist = mutation({
   args: {
     playlistId: v.id("playlists"),
     recipientId: v.id("users"),
+    role: v.optional(v.union(v.literal("view"), v.literal("edit"))),
   },
-  handler: async (ctx, { playlistId, recipientId }) => {
+  handler: async (ctx, { playlistId, recipientId, role }) => {
     const ownerId = await requireUser(ctx);
 
     // The playlist must belong to the caller. Non-owners share nothing.
@@ -81,13 +82,21 @@ export const sharePlaylist = mutation({
         q.eq("playlistId", playlistId).eq("recipientId", recipientId),
       )
       .collect();
-    if (existing[0]) return existing[0]._id;
+    if (existing[0]) {
+      // Re-sharing is how the role is changed, so an existing grant is
+      // updated instead of silently keeping view-only access.
+      if (role && (existing[0].role ?? "view") !== role) {
+        await ctx.db.patch(existing[0]._id, { role });
+      }
+      return existing[0]._id;
+    }
 
     return await ctx.db.insert("playlistShares", {
       playlistId,
       ownerId,
       recipientId,
       saved: false,
+      role: role ?? "view",
       createdAt: Date.now(),
     });
   },
@@ -146,10 +155,43 @@ export const accessList = query({
           name: recipient?.name ?? "SYNQ listener",
           image: recipient?.image,
           saved: grant.saved,
+          role: grant.role ?? "view",
           sharedAt: grant.createdAt,
         };
       }),
     );
+  },
+});
+
+/**
+ * Change an existing grant's role. Owner only; a recipient can never promote
+ * themselves, and a forged playlist id belongs to somebody else and fails the
+ * ownership check above the write.
+ */
+export const setShareRole = mutation({
+  args: {
+    playlistId: v.id("playlists"),
+    recipientId: v.id("users"),
+    role: v.union(v.literal("view"), v.literal("edit")),
+  },
+  handler: async (ctx, { playlistId, recipientId, role }) => {
+    const ownerId = await requireUser(ctx);
+    const playlist = await ctx.db.get(playlistId);
+    if (playlist === null || playlist.userId !== ownerId) {
+      throw new ConvexError("You can only manage your own playlist");
+    }
+    const grants = await ctx.db
+      .query("playlistShares")
+      .withIndex("by_grant", (q) =>
+        q.eq("playlistId", playlistId).eq("recipientId", recipientId),
+      )
+      .collect();
+    const grant = grants[0];
+    if (grant === undefined) {
+      throw new ConvexError("This playlist isn't shared with that person");
+    }
+    await ctx.db.patch(grant._id, { role });
+    return role;
   },
 });
 

@@ -32,6 +32,7 @@ import { PwaManager } from "@/components/pwa/PwaManager";
 import { BackToTop } from "@/components/core/BackToTop";
 import { CommandPalette } from "@/components/core/CommandPalette";
 import { NotificationBridge } from "@/components/player/NotificationBridge";
+import { PlaybackSyncBridge } from "@/components/player/PlaybackSyncBridge";
 import { TasteOnboarding } from "@/components/onboarding/TasteOnboarding";
 import { useTrayBridge } from "@/lib/trayBridge";
 import { api } from "@/convex/_generated/api";
@@ -1166,6 +1167,7 @@ export function AppShell() {
           have something to show, so neither can affect layout. */}
       <CommandPalette />
       <NotificationBridge />
+      <PlaybackSyncBridge />
       <TasteOnboarding />
       <BackToTop />
       <FullscreenPlayer />

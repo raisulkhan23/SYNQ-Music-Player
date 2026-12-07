@@ -129,6 +129,7 @@ import Social from "./pages/Social.tsx";
 import Vibes from "./pages/Vibes.tsx";
 import Marketplace from "./pages/Marketplace.tsx";
 import Journal from "./pages/Journal.tsx";
+import Podcasts from "./pages/Podcasts.tsx";
 import Profile from "./pages/Profile.tsx";
 import Settings from "./pages/Settings.tsx";
 import NotFound from "./pages/NotFound.tsx";
@@ -677,6 +678,16 @@ createRoot(document.getElementById("root")!).render(
                       <RequireAuth>
                         <PageBoundary>
                           <Journal />
+                        </PageBoundary>
+                      </RequireAuth>
+                    }
+                  />
+                  <Route
+                    path="/podcasts"
+                    element={
+                      <RequireAuth>
+                        <PageBoundary>
+                          <Podcasts />
                         </PageBoundary>
                       </RequireAuth>
                     }

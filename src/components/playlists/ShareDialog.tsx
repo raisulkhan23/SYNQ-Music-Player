@@ -59,10 +59,33 @@ export function ShareDialog({
   );
   const share = useMutation(api.sharing.sharePlaylist);
   const revoke = useMutation(api.sharing.revokeShare);
+  const setRole = useMutation(api.sharing.setShareRole);
+  // New shares start view-only: adding songs to somebody else's playlist is
+  // the kind of thing that should be granted on purpose, not by default.
+  const [role, setNewRole] = useState<"view" | "edit">("view");
+
+  const handleRole = async (
+    recipientId: Id<"users">,
+    name: string,
+    next: "view" | "edit",
+  ) => {
+    try {
+      await setRole({ playlistId, recipientId, role: next });
+      toast.success(
+        next === "edit"
+          ? `${name} can now add songs`
+          : `${name} can now only listen`,
+      );
+    } catch (error) {
+      toast.error(
+        error instanceof Error ? error.message : "Couldn't change access",
+      );
+    }
+  };
 
   const handleShare = async (recipientId: Id<"users">, name: string) => {
     try {
-      await share({ playlistId, recipientId });
+      await share({ playlistId, recipientId, role });
       toast.success(`Shared “${playlistName}” with ${name}`, {
         description: "They can open it from their library.",
       });
@@ -93,8 +116,8 @@ export function ShareDialog({
             Share “{playlistName}”
           </DialogTitle>
           <DialogDescription>
-            People you share with can play this playlist and see its songs.
-            Only you can change or delete it.
+            People you share with can play this playlist. Give someone edit
+            access to let them add and remove songs. Only you can delete it.
           </DialogDescription>
         </DialogHeader>
 
@@ -110,6 +133,30 @@ export function ShareDialog({
                 minLength={2}
                 className="h-10 w-full rounded-full border border-white/10 bg-white/[0.05] pr-4 pl-9 text-sm outline-none placeholder:text-muted-foreground/60 focus:border-[rgb(var(--tint)_/_0.6)]"
               />
+            </div>
+
+            <div className="flex items-center gap-1 rounded-full border border-white/10 bg-white/[0.03] p-1">
+              {(
+                [
+                  { id: "view" as const, label: "Can listen" },
+                  { id: "edit" as const, label: "Can edit" },
+                ]
+              ).map((option) => (
+                <button
+                  key={option.id}
+                  type="button"
+                  onClick={() => setNewRole(option.id)}
+                  aria-pressed={role === option.id}
+                  className={cn(
+                    "flex-1 rounded-full px-3 py-1.5 text-xs font-semibold transition-colors",
+                    role === option.id
+                      ? "bg-[rgb(var(--tint-fill))] text-black"
+                      : "text-muted-foreground hover:text-foreground",
+                  )}
+                >
+                  {option.label}
+                </button>
+              ))}
             </div>
 
             {needle.trim().length >= 2 ? (
@@ -185,9 +232,24 @@ export function ShareDialog({
                         {entry.name}
                       </span>
                       <span className="block text-[11px] text-muted-foreground">
-                        {entry.saved ? "In their library" : "Sent · not added"}
+                        {entry.role === "edit" ? "Can edit" : "Can listen"}
+                        {" · "}
+                        {entry.saved ? "In their library" : "Not added"}
                       </span>
                     </span>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        void handleRole(
+                          entry.recipientId,
+                          entry.name,
+                          entry.role === "edit" ? "view" : "edit",
+                        )
+                      }
+                      className="shrink-0 rounded-full border border-white/10 px-2.5 py-1 text-[11px] font-semibold text-muted-foreground transition-colors hover:text-foreground"
+                    >
+                      {entry.role === "edit" ? "Make view-only" : "Allow edits"}
+                    </button>
                     <button
                       type="button"
                       aria-label={`Remove ${entry.name}'s access`}

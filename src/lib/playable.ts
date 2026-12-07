@@ -29,7 +29,7 @@ export interface Playable {
    * decks play them directly; the stream is resolved per play through the
    * Convex action and delivered via /audio-proxy. See `src/convex/soundcloud.ts`.
    */
-  source: "youtube" | "soundcloud";
+  source: "youtube" | "soundcloud" | "podcast";
   /** Set when this track plays through the YouTube IFrame engine (by video id). */
   youtubeId?: string;
   /**
@@ -117,6 +117,33 @@ export interface SoundCloudItem {
   artwork: string;
   permalinkUrl: string;
   explicit: boolean;
+}
+
+export interface PodcastEpisodeInput {
+  id: string;
+  title: string;
+  audioUrl: string;
+  duration: number;
+  image?: string;
+  showTitle: string;
+}
+
+/**
+ * A podcast episode plays from its own RSS enclosure through the audio deck.
+ * The id is namespaced so an episode guid can never collide with a YouTube or
+ * SoundCloud id.
+ */
+export function toPlayablePodcast(episode: PodcastEpisodeInput): Playable {
+  return {
+    id: `podcast:${episode.id}`,
+    title: episode.title,
+    artistName: episode.showTitle,
+    albumName: episode.showTitle,
+    coverUrl: episode.image ?? "",
+    audioUrl: episode.audioUrl,
+    duration: episode.duration,
+    source: "podcast",
+  };
 }
 
 export function toPlayableSoundcloud(item: SoundCloudItem): Playable {

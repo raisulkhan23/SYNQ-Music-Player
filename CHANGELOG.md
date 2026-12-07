@@ -32,6 +32,38 @@ before an AudioParam sees it. Backed by the new `sharedChains` table
 morning, night drive) into an ordered queue built from a live search instead of
 a hand-maintained list that goes stale.
 
+#### Podcasts
+
+`/podcasts` follows any RSS feed. A feed is parsed once when it is added and
+its episodes are stored with the show, so the page keeps working when the
+publisher's server does not. Episodes play on the same deck as music, which
+means speed, sleep timer and resume position apply without a second player.
+
+#### Collaborative playlists
+
+A share can now carry an edit role. A recipient with edit access can add and
+remove songs; deleting the playlist and re-sharing stay with the owner, and
+every mutation re-checks the role server-side.
+
+#### Continue on another device
+
+Each device records the track and position it is playing. Another signed-in
+device offers to continue from that spot once per session. It never starts
+playback on its own and never stops the other device.
+
+#### Smart volume ducking
+
+A now-playing notification briefly lowers the deck so it is audible over the
+music, then restores the exact level that was playing. The volume setting
+itself never moves.
+
+#### Studio audio retry for YouTube
+
+Effects cannot tap YouTube's cross-origin player, so SYNQ resolves a direct
+stream. When every automatic resolver attempt is refused, Settings → Audio now
+has a retry that discards the cached answer first, and the effect toast offers
+the same action.
+
 #### Raster logo everywhere
 
 The sidebar, collapsed rail, auth page and dropdown use the same `logo.png` as

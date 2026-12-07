@@ -1187,8 +1187,9 @@ interface PersistedPlayable {
    * how to rebuild YouTube rows. Reloading the app therefore erased every
    * SoundCloud track from the queue.
    */
-  source?: "youtube" | "soundcloud";
+  source?: "youtube" | "soundcloud" | "podcast";
   soundcloudId?: string;
+  audioUrl?: string;
   title?: string;
   artistName?: string;
   coverUrl?: string;
@@ -1230,6 +1231,7 @@ const persistPlayable = (p: Playable): PersistedPlayable => ({
   youtubeId: p.youtubeId,
   source: p.source,
   soundcloudId: p.soundcloudId,
+  audioUrl: p.audioUrl,
   title: p.title,
   artistName: p.artistName,
   coverUrl: p.coverUrl,
@@ -1316,6 +1318,19 @@ function readSavedQueue(): { items: Playable[]; queueIndex: number } | null {
           coverUrl: p.coverUrl ?? "",
           duration: p.duration ?? 0,
           audioUrl: SOUNDCLOUD_RESOLVE_MARKER,
+        } as Playable);
+        continue;
+      }
+      if (p.source === "podcast" && p.audioUrl) {
+        items.push({
+          id: p.id,
+          source: "podcast",
+          title: p.title,
+          artistName: p.artistName ?? "",
+          albumName: "",
+          coverUrl: p.coverUrl ?? "",
+          duration: p.duration ?? 0,
+          audioUrl: p.audioUrl,
         } as Playable);
         continue;
       }
@@ -1635,7 +1650,7 @@ export interface LastPlayedSnapshot {
    * row re-resolves through the same source it recorded, so a track never
    * comes back labelled as playing through an engine that cannot play it.
    */
-  source: "youtube" | "soundcloud";
+  source: "youtube" | "soundcloud" | "podcast";
   youtubeId?: string;
   soundcloudId?: string;
   audioUrl: string;
@@ -2423,6 +2438,8 @@ export function audioElementIsSource(
     // a proxied MP3 and never plays through the IFrame engine.
     t.audioUrl === SOUNDCLOUD_RESOLVE_MARKER ||
     t.source === "soundcloud" ||
+    // Podcast episodes are direct RSS enclosure URLs, played by the deck.
+    t.source === "podcast" ||
     t.audioUrl.includes("audio-proxy") ||
     t.audioUrl.includes("googlevideo") ||
     t.audioUrl.includes("videoplayback") ||
@@ -5539,6 +5556,12 @@ export const usePlayerStore = create<PlayerStore>()((set, get) => {
             id: "fx-fallback",
             description:
               "Resolving an audio stream \u2014 it kicks in automatically",
+            // A resolver that keeps refusing is not something to wait out
+            // silently: give the listener a way to force a fresh attempt.
+            action: {
+              label: "Retry now",
+              onClick: () => retryStudioAudio(),
+            },
           });
           scheduleEffectRetry(videoId);
         }
@@ -6412,3 +6435,35 @@ export const usePlayerStore = create<PlayerStore>()((set, get) => {
     toggleLike,
   };
 });
+
+/**
+ * Force a fresh attempt at the studio audio path for the current YouTube
+ * track.
+ *
+ * A YouTube track normally plays in the cross-origin IFrame, which Web Audio
+ * cannot tap, so the EQ and effect chain have nothing to act on. The deck path
+ * fixes that by resolving a direct stream, but resolution is the fragile part:
+ * YouTube bot-checks datacenter IPs and public Piped instances intermittently
+ * return nothing. When every automatic attempt has failed, this gives the
+ * listener an explicit retry that throws away the cached answer first, so a
+ * remembered failure cannot short-circuit it.
+ */
+export function retryStudioAudio(): void {
+  const s = usePlayerStore.getState();
+  const track = s.current;
+  if (!track?.youtubeId) {
+    toast("Play a YouTube track first", {
+      id: "studio-retry",
+      description:
+        "Studio effects need a track playing through the audio deck. Start a song, then retry.",
+    });
+    return;
+  }
+  ytResolveCache.delete(track.youtubeId);
+  forgetCachedStream(track.youtubeId);
+  toast("Retrying studio audio", {
+    id: "studio-retry",
+    description: "Looking for a direct stream for this track.",
+  });
+  s.playViaStream(track, s.currentTime);
+}

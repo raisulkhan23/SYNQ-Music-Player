@@ -1,6 +1,7 @@
 import { useEffect, useRef } from "react";
 import { usePlayerStore } from "@/store/player";
 import { notificationPermission, notifyTrackChange } from "@/lib/notifications";
+import { duckVolume } from "@/lib/volumeDucking";
 
 /**
  * Fires a Web/PWA notification when the playing track changes and the tab is
@@ -25,7 +26,11 @@ export function NotificationBridge() {
       hidden: typeof document !== "undefined" ? document.hidden : true,
       lastNotifiedId: lastNotifiedId.current,
     });
-    if (id) lastNotifiedId.current = id;
+    if (id) {
+      lastNotifiedId.current = id;
+      // Duck so the notice is audible over the music, then restore.
+      duckVolume();
+    }
   }, [current, enabled]);
 
   return null;
