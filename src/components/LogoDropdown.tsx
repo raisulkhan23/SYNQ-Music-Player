@@ -9,9 +9,12 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { useAuth } from "@/hooks/use-auth";
+import { publicAsset } from "@/lib/publicAsset";
 import { Home, LogOut } from "lucide-react";
 import { useNavigate } from "react-router";
 import { cn } from "@/lib/utils";
+
+const LOGO_SRC = publicAsset("logo.png?v=6");
 
 export function LogoDropdown() {
   const { isAuthenticated, signOut } = useAuth();
@@ -36,9 +39,15 @@ export function LogoDropdown() {
         <Button
           variant="ghost"
           size="icon"
-          className="h-10 w-10 font-display text-[15px] font-bold tracking-tight"
+          className="h-10 w-10"
         >
-          S
+          <img
+            src={LOGO_SRC}
+            alt="SYNQ logo"
+            className="h-7 w-auto shrink-0"
+            width={104}
+            height={104}
+          />
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="start" className="w-48">
